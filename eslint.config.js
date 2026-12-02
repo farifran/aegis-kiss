@@ -74,6 +74,15 @@ if (process.env.AEGIS_ESLINT_INCLUDE_DELEGATED !== '1') {
   }
 }
 
+const runtimeGlobals = Object.fromEntries([
+  'window', 'document', 'self', 'navigator', 'location', 'localStorage', 'sessionStorage',
+  'indexedDB', 'caches', 'fetch', 'Request', 'Response', 'Headers', 'URL', 'URLSearchParams',
+  'AbortController', 'AbortSignal', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval',
+  'queueMicrotask', 'structuredClone', 'crypto', 'TextEncoder', 'TextDecoder', 'console',
+  'importScripts', 'clients', 'registration', 'process', 'Buffer', 'globalThis',
+  'DOMException', 'CustomEvent', 'Event', 'MessageEvent', 'Worker',
+].map((name) => [name, 'readonly']));
+
 export default [
   {
     ignores: [
@@ -94,6 +103,10 @@ export default [
 
   {
     files: jsAndTsProductFiles,
+
+    languageOptions: {
+      globals: runtimeGlobals,
+    },
 
     rules: {
       'no-console': ['error', { allow: ['warn', 'error'] }],

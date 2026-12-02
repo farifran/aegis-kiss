@@ -6,7 +6,7 @@
 
 ## 2. Parcimônia PonyTail & Mudanças Cirúrgicas
 - Antes de escrever código novo, pare no primeiro degrau que resolva: YAGNI (não precisa existir) → reusar do repo → stdlib/plataforma nativa → dep já instalada (nunca adicionar dep por poucas linhas) → código mínimo suficiente.
-- Preguiçoso na solução, nunca na mudança: trace chamadores e efeitos colaterais; nunca corte validação em fronteiras de confiança, segurança ou perda de dados.
+- Preguiçoso na solução, nunca na mudança: trace chamadores (inclusive de tipos exportados) e efeitos colaterais; nunca corte validação em fronteiras de confiança, segurança ou perda de dados (use *type guards* runtime em fronteiras `unknown`, sem *cast* cego).
 - Mudanças cirúrgicas: altere apenas o ligado à demanda; não reformate nem refatore código ou comentários adjacentes.
 - Exponha e corrija conflitos com estas regras ou regras `[hard]` de `ARCHITECTURE.md` (inclusive parafraseados) — nunca os ofereça como alternativa válida.
 
@@ -16,5 +16,5 @@
 - Pergunte apenas sobre lacunas materiais com resultados públicos distintos (ou exceções `[default]`): apresente contexto, alternativas no mesmo cenário e recomendação justificada, sem responder pelo usuário.
 
 ## 4. Provas Falsificáveis
-- Cada teste `AC-*` deve poder refutar exatamente a propriedade alegada (sucesso, falha e limites); evite asserções rasas (ex.: apenas `.toBeDefined()`).
+- Cada teste `AC-*` deve poder refutar exatamente a propriedade alegada (sucesso, falha, limites e entradas malformadas) cobrindo todo módulo executável alterado; leia o setup dos testes antes de editar e evite asserções rasas (ex.: apenas `.toBeDefined()`).
 - Ao finalizar, reporte honestamente o que foi podado, não verificado ou deixou risco residual.

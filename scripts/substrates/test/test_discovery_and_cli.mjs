@@ -1960,6 +1960,94 @@ try {
       rmSync(initRepo, { recursive: true, force: true });
     }
   }
+
+  // 22. Aviso de módulo executável sem cobertura, globais SW/browser em .js e discovery curto (sw.js)
+  {
+    const polishRepo = mkdtempSync(resolve(tmpdir(), 'aegis-polish-'));
+    try {
+      cpSync(resolve(rootDir, 'eslint.config.js'), resolve(polishRepo, 'eslint.config.js'));
+      symlinkSync(resolve(rootDir, 'node_modules'), resolve(polishRepo, 'node_modules'), 'dir');
+      mkdirSync(resolve(polishRepo, 'src'), { recursive: true });
+      mkdirSync(resolve(polishRepo, '.harness/runtime'), { recursive: true });
+      writeFileSync(resolve(polishRepo, '.gitignore'), 'node_modules\n.harness/runtime/\n');
+      writeFileSync(resolve(polishRepo, 'package.json'), JSON.stringify({ name: 'polish-demo', type: 'module' }));
+      writeFileSync(resolve(polishRepo, 'tsconfig.json'), JSON.stringify({
+        compilerOptions: { target: 'ES2022', module: 'NodeNext', moduleResolution: 'NodeNext', strict: true, noEmit: true },
+        include: ['src'],
+      }));
+      writeFileSync(resolve(polishRepo, 'src/types.ts'), 'export type Payload = { value: number };\n');
+      writeFileSync(resolve(polishRepo, 'src/calc.ts'), 'export function doubleVal(n: number): number { return n * 2; }\n');
+      writeFileSync(resolve(polishRepo, 'src/worker_rpc.ts'), 'export function dispatchRpc(x: string): string { return x; }\n');
+      writeFileSync(resolve(polishRepo, 'src/sw.js'), 'self.addEventListener("fetch", (e) => { void caches; void e; });\n');
+      writeFileSync(resolve(polishRepo, 'src/calc.test.ts'), [
+        "import test from 'node:test';",
+        "import assert from 'node:assert/strict';",
+        "import { doubleVal } from './calc.js';",
+        "test('AC-1: doubles', () => { assert.equal(doubleVal(3), 6); });",
+        "test('AC-2: zero', () => { assert.equal(doubleVal(0), 0); });",
+      ].join('\n') + '\n');
+
+      const gitEnv = {
+        ...process.env,
+        GIT_AUTHOR_NAME: 'Test', GIT_AUTHOR_EMAIL: 'test@example.com',
+        GIT_COMMITTER_NAME: 'Test', GIT_COMMITTER_EMAIL: 'test@example.com',
+      };
+      execFileSync('git', ['init', '-b', 'main'], { cwd: polishRepo, env: gitEnv });
+      execFileSync('git', ['add', '.gitignore', 'package.json', 'tsconfig.json', 'eslint.config.js', 'src'], { cwd: polishRepo, env: gitEnv });
+      execFileSync('git', ['commit', '-m', 'chore: init'], { cwd: polishRepo, env: gitEnv });
+
+      // Discovery de termos curtos/offline encontra src/sw.js
+      const swObs = observeWorkspace(polishRepo);
+      const swBrief = buildDemandBrief({
+        repositoryRoot: polishRepo,
+        intent: 'Atualizar estratégia de cache offline do Service Worker',
+        workspaceObservation: swObs,
+      });
+      assert.ok(swBrief.coverage.excerptedPaths.includes('src/sw.js'), `Expected src/sw.js in brief, got: ${JSON.stringify(swBrief.coverage.excerptedPaths)}`);
+
+      // Altera types.ts (só tipo), calc.ts (testado), worker_rpc.ts (executável SEM teste) e sw.js (usa self/caches)
+      const contractPath = resolve(polishRepo, '.harness/runtime/contract.md');
+      const contractText = [
+        '## Escopo', '- Atualizar módulos',
+        '## Arquivos', '- `src/types.ts`', '- `src/calc.ts`', '- `src/worker_rpc.ts`', '- `src/sw.js`', '- `src/calc.test.ts`',
+        '## Casos de prova',
+        '### AC-1', '- Dado: a', '- Quando: b', '- Então: c',
+        '### AC-2', '- Dado: d', '- Quando: e', '- Então: f',
+      ].join('\n') + '\n';
+      writeFileSync(contractPath, contractText);
+      await writeContractVerificationStamp({
+        stampPath: resolve(polishRepo, '.harness/runtime/contract-verified.json'),
+        contractText,
+        sourceRoots: ['src'],
+        authorizedPaths: ['src/types.ts', 'src/calc.ts', 'src/worker_rpc.ts', 'src/sw.js', 'src/calc.test.ts'],
+        baseCommitSha: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: polishRepo, encoding: 'utf8' }).trim(),
+      });
+      writeFileSync(resolve(polishRepo, 'src/types.ts'), 'export type Payload = { value: number; tag?: string };\n');
+      writeFileSync(resolve(polishRepo, 'src/calc.ts'), 'export function doubleVal(n: number): number { return n + n; }\n');
+      writeFileSync(resolve(polishRepo, 'src/worker_rpc.ts'), 'export function dispatchRpc(x: string): string { return x.trim(); }\n');
+      writeFileSync(resolve(polishRepo, 'src/sw.js'), 'self.addEventListener("fetch", (e) => { void caches; void fetch; void e; });\n');
+      writeFileSync(resolve(polishRepo, 'src/calc.test.ts'), [
+        "import test from 'node:test';",
+        "import assert from 'node:assert/strict';",
+        "import { doubleVal } from './calc.js';",
+        "test('AC-1: doubles updated', () => { assert.equal(doubleVal(4), 8); });",
+        "test('AC-2: zero updated', () => { assert.equal(doubleVal(0), 0); });",
+      ].join('\n') + '\n');
+
+      const polishRes = runProductCheck({
+        repositoryRoot: polishRepo,
+        contractPath,
+      });
+      assert.equal(polishRes.ok, true, `Expected polishRepo check to pass, got: ${JSON.stringify(polishRes.results)}`);
+      assert.ok(polishRes.results.some((r) => r.name === 'eslint' && r.ok), 'Expected sw.js globals to pass eslint');
+      assert.ok(polishRes.warnings.some((w) => w.includes('src/worker_rpc.ts')), `Expected uncovered module warning for src/worker_rpc.ts, got: ${JSON.stringify(polishRes.warnings)}`);
+      assert.equal(polishRes.warnings.some((w) => w.includes('src/types.ts')), false, 'Type-only module must not trigger uncovered warning');
+      assert.equal(polishRes.warnings.some((w) => w.includes('src/calc.ts')), false, 'Tested module must not trigger uncovered warning');
+      process.stdout.write('  PASS: Short-term sw.js discovery, SW/browser globals, and uncovered-module warning verified\n');
+    } finally {
+      rmSync(polishRepo, { recursive: true, force: true });
+    }
+  }
 } finally {
   rmSync(fixtureDir, { recursive: true, force: true });
 }

@@ -25,7 +25,9 @@ import {
 import { loadProjectConfig, resolveSourceRoots } from './workspace_observer.mjs';
 import {
   extractActiveTestCases,
+  extractAstIdentifierLines,
   extractAstImports,
+  extractFileSymbols,
   inspectTestFileAssertions,
   loadTsconfigPathAliases,
 } from './workspace_skeleton.mjs';
@@ -702,6 +704,34 @@ function inspectTestFiles(testPaths) {
   return { declaredTestCases: activeTestTitles.length, activeTestTitles };
 }
 
+function findUncoveredChangedModules({ repositoryRoot, changedProductFiles, changedTestFiles }) {
+  if (changedProductFiles.length === 0 || changedTestFiles.length === 0) return [];
+  const testIds = new Set();
+  const testImportStems = new Set();
+  for (const absTest of changedTestFiles) {
+    const content = readFileSync(absTest, 'utf8');
+    for (const id of extractAstIdentifierLines(absTest, content).keys()) testIds.add(id);
+    for (const imp of extractAstImports(absTest, content)) {
+      const seg = imp.specifier.split('/').pop()?.replace(codeFilePattern, '');
+      if (seg) testImportStems.add(seg);
+    }
+  }
+  const uncovered = [];
+  for (const rel of changedProductFiles) {
+    if (!codeFilePattern.test(rel)) continue;
+    const abs = resolve(repositoryRoot, rel);
+    if (!existsSync(abs)) continue;
+    const runtimeExports = extractFileSymbols(rel, readFileSync(abs, 'utf8'))
+      .filter((s) => s.exported && s.kind !== 'INTERFACE' && s.kind !== 'TYPE_ALIAS')
+      .map((s) => s.name);
+    if (runtimeExports.length === 0) continue;
+    const stem = basename(rel).replace(codeFilePattern, '');
+    const referenced = testImportStems.has(stem) || runtimeExports.some((name) => testIds.has(name));
+    if (!referenced) uncovered.push(rel);
+  }
+  return uncovered;
+}
+
 /**
  * Executa a verificação mecânica pós-implementação (0 tokens):
  * 1. Escopo git completo (fail-closed, bloqueia symlinks, fora da fronteira, testes alheios e contrato inválido)
@@ -953,6 +983,10 @@ export function runProductCheck({
         const changedSet = new Set(changedTestRels);
         for (let idx = 0; idx < changedTestFiles.length; idx += 1) {
           coverageFailures.push(...inspectTestFileAssertions(changedTestRels[idx], readFileSync(changedTestFiles[idx], 'utf8')).assertionViolations);
+        }
+        const uncoveredModules = findUncoveredChangedModules({ repositoryRoot, changedProductFiles, changedTestFiles });
+        if (uncoveredModules.length > 0) {
+          warnings.push(`Módulo(s) executável(is) alterado(s) sem referência nos testes modificados: ${uncoveredModules.join(', ')}`);
         }
 
         if (structuredTests !== null) {

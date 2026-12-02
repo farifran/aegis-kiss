@@ -49,7 +49,11 @@ const genericPtEnAliases = {
   assinatura: ['signature'], pagina: ['page'], paginas: ['page'],
   rede: ['network'], conexao: ['network', 'online'], binario: ['bit', 'bitmask'],
   importar: ['import'], exportar: ['export'],
+  offline: ['sw', 'offline', 'cache'], cache: ['cache', 'sw'],
+  serviceworker: ['sw'], pwa: ['sw', 'manifest'],
 };
+
+const shortCodeTerms = new Set(['ai', 'sw', 'db', 'ui', 'io']);
 
 const stopwords = new Set([
   'para', 'com', 'sem', 'sob', 'sobre', 'entre', 'como', 'onde', 'quando', 'enquanto',
@@ -115,7 +119,7 @@ function extractIntentQuery(intent) {
   const terms = new Map();
   const addTerm = (canonical, literal = null, boost = 1.0, isCodeLit = false, isSplitPart = false) => {
     const c = isCodeLit ? stripDiacritics(canonical) : normalizeMorph(canonical);
-    if (!c || (c.length < 3 && c !== 'ai') || stopwords.has(c)) return;
+    if (!c || (c.length < 3 && !shortCodeTerms.has(c)) || stopwords.has(c)) return;
     const entry = terms.get(c) ?? { literals: new Set(), boost, isCodeLit, isSplitPart };
     entry.boost = Math.max(entry.boost, boost);
     if (isCodeLit) entry.isCodeLit = true;
@@ -158,7 +162,7 @@ function extractIntentQuery(intent) {
     if (Object.hasOwn(genericPtEnAliases, low)) {
       const al = genericPtEnAliases[low];
       for (const a of (Array.isArray(al) ? al : [al])) addTerm(a, a, 1.35);
-    } else if (low.length >= 3) addTerm(low, low, 1.0);
+    } else if (low.length >= 3 || shortCodeTerms.has(low)) addTerm(low, low, 1.0);
   }
   for (const k of [...terms.keys()]) {
     if (!terms.get(k)?.isCodeLit && k.length >= 5 && k.endsWith('o') && terms.has(k.slice(0, -1))) terms.delete(k);
