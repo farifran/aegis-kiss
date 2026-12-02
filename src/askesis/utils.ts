@@ -156,19 +156,18 @@ export function setupMidnightLoop() {
     }, msToMidnight + 1000);
 }
 
+const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
 export function parseUTCIsoDate(isoString: string): Date {
-    if (!isoString || typeof isoString !== 'string') return new Date(NaN);
+    if (!isoString || typeof isoString !== 'string' || !ISO_DATE_REGEX.test(isoString)) return new Date(NaN);
     const date = new Date(`${isoString}T00:00:00.000Z`);
     if (isNaN(date.getTime())) return date;
-    // Fast path validation
-    if (isoString.length === 10) {
-        const year = date.getUTCFullYear();
-        const month = date.getUTCMonth() + 1;
-        const day = date.getUTCDate();
-        if (year !== parseInt(isoString.substring(0, 4)) || 
-            month !== parseInt(isoString.substring(5, 7)) || 
-            day !== parseInt(isoString.substring(8, 10))) return new Date(NaN);
-    }
+    const year = date.getUTCFullYear();
+    const month = date.getUTCMonth() + 1;
+    const day = date.getUTCDate();
+    if (year !== parseInt(isoString.substring(0, 4)) ||
+        month !== parseInt(isoString.substring(5, 7)) ||
+        day !== parseInt(isoString.substring(8, 10))) return new Date(NaN);
     return date;
 }
 
@@ -178,7 +177,6 @@ export function addDays(date: Date, days: number): Date {
     return result;
 }
 
-const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 export function getSafeDate(date: string | undefined | null): string {
     if (!date || !ISO_DATE_REGEX.test(date)) return getTodayUTCIso();
     return date;

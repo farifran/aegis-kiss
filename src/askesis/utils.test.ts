@@ -174,11 +174,15 @@ describe('🧰 Utilitários de Infraestrutura (utils.ts)', () => {
                 expect(isNaN(parseUTCIsoDate(undefined as any).getTime())).toBe(true);
             });
 
-            it('deve validar data real (rejeitar 2025-02-30)', () => {
-                const date = parseUTCIsoDate('2025-02-30');
-                // Fevereiro não tem 30 dias, o Date irá rolar para março
-                // A validação do fast path deve detectar isso
-                expect(isNaN(date.getTime())).toBe(true);
+            it('AC-1: deve parsear ISO date string estrita YYYY-MM-DD', () => {
+                const date = parseUTCIsoDate('2025-02-28');
+                expect(date.toISOString()).toBe('2025-02-28T00:00:00.000Z');
+            });
+
+            it('AC-2: deve validar data real e rejeitar formato fora de YYYY-MM-DD (ex.: 2025-02-30, espaços ou sem zero à esquerda)', () => {
+                expect(isNaN(parseUTCIsoDate('2025-02-30').getTime())).toBe(true);
+                expect(isNaN(parseUTCIsoDate('2025-02-30 ').getTime())).toBe(true);
+                expect(isNaN(parseUTCIsoDate('2025-2-5').getTime())).toBe(true);
             });
         });
 
