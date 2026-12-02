@@ -1,7 +1,7 @@
 # Aegis
 
 ## 1. Fluxo
-- Leia `.harness/runtime/brief.md` antes de buscar no código.
+- Leia `.harness/runtime/brief.md` antes de buscar no código (se atuar sobre o produto sem `brief.md`, leia `ARCHITECTURE.md` primeiro).
 - Resolva lacunas materiais e conflitos com `ARCHITECTURE.md` junto ao humano; escreva `.harness/runtime/contract.md` (`Escopo`, `Arquivos`, `Decisões`, `Casos de prova` com `AC-*` e `Dado:`/`Quando:`/`Então:` em linhas separadas), valide com `./aegis verify-contract --dry-run` e pare aguardando aprovação humana.
 
 ## 2. Parcimônia PonyTail & Mudanças Cirúrgicas
