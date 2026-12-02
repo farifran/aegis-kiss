@@ -131,19 +131,24 @@ export function sanitizeHtmlToFragment(html: string): DocumentFragment {
     const template = document.createElement('template');
     template.innerHTML = clean;
 
-    // Extra hardening: garantir que qualquer atributo 'on*' e href/src javascript: sejam removidos
+    // Extra hardening: garantir que qualquer atributo 'on*' e URIs perigosas sejam removidos
     const elements = template.content.querySelectorAll('*');
     for (const el of elements) {
         const attrs = Array.from(el.attributes);
         for (const attr of attrs) {
             const attrName = attr.name.toLowerCase();
-            const attrValue = (attr.value || '').trim().toLowerCase();
             if (attrName.startsWith('on')) {
                 el.removeAttribute(attr.name);
                 continue;
             }
-            if ((attrName === 'href' || attrName === 'src' || attrName === 'xlink:href') && attrValue.startsWith('javascript:')) {
-                el.removeAttribute(attr.name);
+            if (attrName === 'href' || attrName === 'src' || attrName === 'xlink:href') {
+                const normalizedUri = Array.from(attr.value || '')
+                    .filter((ch) => ch.charCodeAt(0) > 32)
+                    .join('')
+                    .toLowerCase();
+                if (normalizedUri.startsWith('javascript:') || normalizedUri.startsWith('vbscript:') || normalizedUri.startsWith('data:')) {
+                    el.removeAttribute(attr.name);
+                }
             }
         }
     }
