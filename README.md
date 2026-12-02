@@ -68,15 +68,22 @@ Em vez de misturar postura do agente, regras de arquitetura do software e comand
 ./aegis help            # Lista opções (--dry-run, --json, --files, --allow, --allow-outside, --skip-diff)
 ```
 
-**Snippet de integração em hooks `PreToolUse` / `PostToolUse` (IDEs / agentes):**
+**Integração com hooks de IDE (`PreToolUse` + `Stop`, contrato agnóstico `--json`):**
+- **`PreToolUse` (edição de arquivo):** chama `./aegis guard-path <alvo> --json` (~40ms) para bloquear *fail-closed* antes da escrita.
+- **`Stop` (fim de turno, em vez de `PostToolUse` a cada edição):** dispara `./aegis check --json` uma única vez quando `.harness/runtime/contract.md` **e** `.harness/runtime/contract-verified.json` existem (evitando rodar testes a cada edição parcial e evitando deadlock antes da aprovação humana).
+
+Exemplo concreto no **Antigravity** (já incluído em [`.agents/hooks.json`](.agents/hooks.json) + [`.agents/aegis_hook.mjs`](.agents/aegis_hook.mjs)):
 ```json
 {
-  "hooks": {
+  "aegis-integrity-gate": {
     "PreToolUse": [
-      { "matcher": "Edit|Write", "command": "./aegis guard-path \"$TOOL_INPUT_FILE\" --json" }
+      {
+        "matcher": "edit_file|write_file|write_to_file|replace_file_content|multi_replace_file_content",
+        "hooks": [{ "type": "command", "command": "node ./aegis_hook.mjs", "timeout": 15 }]
+      }
     ],
-    "PostToolUse": [
-      { "matcher": "Edit|Write", "command": "./aegis check --json" }
+    "Stop": [
+      { "type": "command", "command": "node ./aegis_hook.mjs", "timeout": 120 }
     ]
   }
 }
@@ -84,7 +91,7 @@ Em vez de misturar postura do agente, regras de arquitetura do software e comand
 
 **Modelo de ameaça (camadas preventiva vs. detetiva):**
 - **Controle preventivo (`./aegis guard-path`):** atua nos hooks de ferramentas de edição da IDE (`PreToolUse`), bloqueando *fail-closed* qualquer escrita fora de `.harness/runtime/contract.md` ou dos arquivos autorizados em `contract.md` após o selo humano (`verify-contract` sem `--dry-run`).
-- **Controle detetivo (`./aegis check`):** cobre alterações feitas via terminal/shell, `git commit` antecipado, `amend`/`rebase`, supressões cegas no diff (`diff_guard`) e integridade real da suíte de testes após a implementação — devendo rodar antes de aceitar/commitar a entrega (ex.: `PostToolUse` ou `pre-commit` hook).
+- **Controle detetivo (`./aegis check`):** cobre alterações feitas via terminal/shell, `git commit` antecipado, `amend`/`rebase`, supressões cegas no diff (`diff_guard`) e integridade real da suíte de testes após a implementação — devendo rodar antes de encerrar/commitar a entrega (ex.: `Stop` hook ou `git pre-commit`).
 
 *(Opcional — `git pre-commit` hook automático apenas quando houver contrato ativo:)*
 ```bash
