@@ -5,6 +5,8 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 import { state } from './state';
 
 // Precisamos acessar as funções internas após alimentar o state manualmente
@@ -249,6 +251,45 @@ describe('🌍 Internacionalização (i18n.ts)', () => {
             await setLanguage('en');
             expect(t('habitCount', { count: 1 })).toBe('1 habit');
             expect(t('habitCount', { count: 3 })).toBe('3 habits');
+        });
+
+        it('AC-1: garante paridade de pluralização e {count} para syncPendingOfflineCount em PT, EN e ES', async () => {
+            const readLocale = (code: string) =>
+                JSON.parse(fs.readFileSync(path.join(process.cwd(), 'locales', `${code}.json`), 'utf8'));
+            const dicts: Record<string, unknown> = {
+                pt: readLocale('pt'),
+                en: readLocale('en'),
+                es: readLocale('es'),
+            };
+            vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) => {
+                const match = url.match(/\/(pt|en|es)\.json$/);
+                const dict = match ? dicts[match[1]] : null;
+                return Promise.resolve({
+                    ok: Boolean(dict),
+                    status: dict ? 200 : 404,
+                    json: () => Promise.resolve(dict ?? {}),
+                });
+            }));
+            vi.resetModules();
+            const realI18n = await import('./i18n');
+
+            await realI18n.setLanguage('pt');
+            expect(realI18n.t('syncPendingOfflineCount', { count: 1 })).toBe('1 alteração pendente offline');
+            expect(realI18n.t('syncPendingOfflineCount', { count: 3 })).toBe('3 alterações pendentes offline');
+
+            await realI18n.setLanguage('en');
+            expect(realI18n.t('syncPendingOfflineCount', { count: 1 })).toBe('1 pending offline change');
+            expect(realI18n.t('syncPendingOfflineCount', { count: 3 })).toBe('3 pending offline changes');
+
+            await realI18n.setLanguage('es');
+            expect(realI18n.t('syncPendingOfflineCount', { count: 1 })).toBe('1 cambio pendiente sin conexión');
+            expect(realI18n.t('syncPendingOfflineCount', { count: 3 })).toBe('3 cambios pendientes sin conexión');
+        });
+
+        it('AC-2: aplica fallback seguro para chave ausente e chave plural sem count', async () => {
+            await setLanguage('pt');
+            expect(t('syncPendingOfflineCount')).toBe('syncPendingOfflineCount');
+            expect(t('missingOfflineKey')).toBe('missingOfflineKey');
         });
     });
 });

@@ -342,6 +342,10 @@
         "one": "week",
         "other": "weeks"
     },
+    "syncPendingOfflineCount": {
+        "one": "{count} pending offline change",
+        "other": "{count} pending offline changes"
+    },
     "weekdayFri": "Friday",
     "weekdayMon": "Monday",
     "weekdaySat": "Saturday",

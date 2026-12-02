@@ -343,6 +343,10 @@
         "one": "semana",
         "other": "semanas"
     },
+    "syncPendingOfflineCount": {
+        "one": "{count} alteração pendente offline",
+        "other": "{count} alterações pendentes offline"
+    },
     "weekdayFri": "Sexta",
     "weekdayMon": "Segunda",
     "weekdaySat": "Sábado",
