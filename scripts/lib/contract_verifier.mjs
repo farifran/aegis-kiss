@@ -413,7 +413,7 @@ export function verifyContractMarkdown({
   // Casos falsificáveis Dado / Quando / Então (ou Given / When / Then) + IDs AC-*
   const completeScenarios = countContractScenarios(markdown);
   if (completeScenarios < 2) {
-    errors.push(`Exige ao menos 2 cenários completos Dado/Quando/Então (sucesso e falha/limite); encontrados: ${completeScenarios}.`);
+    errors.push(`Exige ao menos 2 cenários completos Dado:/Quando:/Então: (sucesso e falha/limite; use rótulos com ":" em linhas separadas, ex.: "- Dado: ... / - Quando: ... / - Então: ..."); encontrados: ${completeScenarios}.`);
   }
   const scenarioIds = extractScenarioIds(markdown);
   if (completeScenarios > 0 && scenarioIds.length < completeScenarios) {

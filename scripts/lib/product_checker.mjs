@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { isBuiltin } from 'node:module';
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, delimiter, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { escapeRegex } from './canonical_json.mjs';
@@ -51,7 +51,47 @@ function matchesScenarioId(title, id) {
   return new RegExp(`(?<![A-Za-z0-9-])${escapeRegex(id)}(?![A-Za-z0-9-])`, 'u').test(title);
 }
 
+let cachedNodeProbe = null;
+
+function buildChildNodeEnv(overrides = null) {
+  const env = overrides ? { ...process.env, ...overrides } : { ...process.env };
+  const rawPath = env.PATH || '';
+  if (!cachedNodeProbe || cachedNodeProbe.rawPath !== rawPath) {
+    let major = Number.parseInt(process.versions.node, 10);
+    let preferredDir = null;
+    if (major < 22) {
+      const bin = process.platform === 'win32' ? 'node.exe' : 'node';
+      const dirs = rawPath.split(delimiter).filter(Boolean);
+      const curDir = dirname(process.execPath);
+      for (const dir of dirs) {
+        if (dir === curDir) continue;
+        const candidate = resolve(dir, bin);
+        if (!existsSync(candidate)) continue;
+        try {
+          const altMajor = Number.parseInt(execFileSync(candidate, ['-p', 'process.versions.node'], { encoding: 'utf8', timeout: 5_000 }), 10);
+          if (altMajor >= 22) {
+            preferredDir = dir;
+            major = altMajor;
+            break;
+          }
+        } catch { /* ignora candidato quebrado */ }
+      }
+    }
+    cachedNodeProbe = { rawPath, preferredDir, major };
+  }
+  if (cachedNodeProbe.preferredDir) {
+    const curDir = dirname(process.execPath);
+    const dirs = rawPath.split(delimiter).filter(Boolean);
+    env.PATH = [cachedNodeProbe.preferredDir, ...dirs.filter((d) => d !== cachedNodeProbe.preferredDir && d !== curDir)].join(delimiter);
+  }
+  if (cachedNodeProbe.major >= 25 && !(env.NODE_OPTIONS || '').includes('webstorage')) {
+    env.NODE_OPTIONS = `${env.NODE_OPTIONS ? `${env.NODE_OPTIONS} ` : ''}--no-experimental-webstorage`;
+  }
+  return env;
+}
+
 function runStep(command, args, cwd, { trimOutput = true, env } = {}) {
+  const effectiveEnv = buildChildNodeEnv(env);
   try {
     const stdout = execFileSync(command, args, {
       cwd,
@@ -59,7 +99,7 @@ function runStep(command, args, cwd, { trimOutput = true, env } = {}) {
       stdio: ['ignore', 'pipe', 'pipe'],
       timeout: stepTimeoutMs,
       maxBuffer: stepMaxBufferBytes,
-      ...(env ? { env } : {}),
+      env: effectiveEnv,
     });
     return { ok: true, output: trimOutput ? stdout.trimEnd() : stdout };
   } catch (error) {
@@ -432,6 +472,15 @@ function checkGitScope({ repositoryRoot, contractPath, sourceRoots, protectedPat
     if (!structural.ok) violations.push(...structural.errors.map((err) => `Contrato inválido: ${err}`));
   }
 
+  if (baseCommitSha && violations.length > 0) {
+    const currentHead = resolveGitHeadSha(repositoryRoot);
+    if (currentHead && currentHead !== baseCommitSha) {
+      warnings.push(
+        `HEAD atual (${currentHead.slice(0, 12)}) avançou desde o selo (${baseCommitSha.slice(0, 12)}). Se houve git pull ou commit manual, reexecute ./aegis brief e ./aegis verify-contract; caso contrário, reverta commits/arquivos fora do escopo.`,
+      );
+    }
+  }
+
   return { skipped: false, ok: violations.length === 0, changedProductFiles, changedTestFiles, baseCommitSha, untrackedFiles, violations, warnings };
 }
 
@@ -527,7 +576,7 @@ function checkScenarioCoverage({ scenarios, scenarioIds, titles, contextLabel, t
 function executeProductTests({ repositoryRoot, projectDir, projectConfig, productTests, runtimeReportPath }) {
   mkdirSync(dirname(runtimeReportPath), { recursive: true });
   rmSync(runtimeReportPath, { force: true });
-  const env = { ...process.env, TZ: 'UTC', NODE_ENV: process.env.NODE_ENV || 'test', CI: 'true' };
+  const env = { TZ: 'UTC', NODE_ENV: process.env.NODE_ENV || 'test', CI: 'true' };
 
   if (Array.isArray(projectConfig.testCommand)) {
     const [bin, ...args] = projectConfig.testCommand;
@@ -700,7 +749,7 @@ export function runProductCheck({
       const eslintBin = resolve(repositoryRoot, 'node_modules/.bin/eslint');
       const cmd = existsSync(eslintBin) ? eslintBin : 'eslint';
       const res = runStep(cmd, existingRoots, repositoryRoot, {
-        env: { ...process.env, AEGIS_SRC_DIRS: existingRoots.join(',') },
+        env: { AEGIS_SRC_DIRS: existingRoots.join(',') },
       });
       results.push({
         name: 'eslint',

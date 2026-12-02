@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import process from 'node:process';
 import { loadArchitectureRules } from '../../lib/architecture_rules.mjs';
 import { buildDemandBrief, renderBriefMarkdown } from '../../lib/brief_renderer.mjs';
-import { extractScenarioIds, verifyContractMarkdown } from '../../lib/contract_verifier.mjs';
+import { extractScenarioIds, verifyContractMarkdown, writeContractVerificationStamp } from '../../lib/contract_verifier.mjs';
 import { evaluateGuardPath } from '../../lib/path_guard.mjs';
 import { runProductCheck } from '../../lib/product_checker.mjs';
 import { buildTopographicalMap, shouldShowTopography } from '../../lib/topography.mjs';
@@ -1672,6 +1672,52 @@ try {
       assert.equal(makeAc8('sem-usar', 'Sem bibliotecas externas, usar Date.now()').ok, false, '"Sem bibliotecas externas, usar Date.now()" must fail');
       assert.equal(makeAc8('evitar', 'Evitar Date.now() e new Date()').ok, true, '"Evitar Date.now() e new Date()" must pass');
       assert.equal(makeAc8('nao-utilizar', 'Não utilizar relógio implícito do sistema nem Date.now() ou new Date()').ok, true, '"Não utilizar ... nem Date.now() ou new Date()" must pass');
+
+      // Regressões QA pós-auditoria: rodapé --dry-run, erro orientativo Dado:/Quando:/Então: e aviso de HEAD divergente pós-pull
+      const briefMd = renderBriefMarkdown(buildDemandBrief({
+        repositoryRoot: mdTemp,
+        intent: 'Ajustar src/a.ts',
+        workspaceObservation: observeWorkspace(mdTemp),
+      }));
+      assert.ok(briefMd.includes('./aegis verify-contract --dry-run'), 'brief.md footer must instruct --dry-run before human approval');
+
+      const noColonContract = resolve(mdTemp, 'no-colon.md');
+      writeFileSync(noColonContract, '## Escopo\n- x\n## Arquivos\n- `src/a.ts`\n## Casos de prova\n### AC-1\n- Dado x\n- Quando y\n- Então z\n');
+      const noColonRes = verifyContractMarkdown({ repositoryRoot: mdTemp, contractPath: noColonContract });
+      assert.equal(noColonRes.ok, false);
+      assert.ok(noColonRes.errors.some((e) => e.includes('Dado:') && e.includes('Quando:') && e.includes('Então:')), 'scenario error must hint colon format');
+
+      const pullRepo = mkdtempSync(resolve(tmpdir(), 'aegis-pull-hint-'));
+      try {
+        mkdirSync(resolve(pullRepo, 'src'), { recursive: true });
+        mkdirSync(resolve(pullRepo, '.harness', 'runtime'), { recursive: true });
+        writeFileSync(resolve(pullRepo, 'src', 'a.mjs'), 'export const a = 1;\n');
+        writeFileSync(resolve(pullRepo, 'src', 'a.test.mjs'), "import test from 'node:test';\ntest('AC-1', () => {});\n");
+        execFileSync('git', ['init', '-q'], { cwd: pullRepo });
+        execFileSync('git', ['config', 'user.email', 'qa@example.com'], { cwd: pullRepo });
+        execFileSync('git', ['config', 'user.name', 'QA'], { cwd: pullRepo });
+        execFileSync('git', ['add', '-A'], { cwd: pullRepo });
+        execFileSync('git', ['commit', '-qm', 'init'], { cwd: pullRepo });
+        const pullContract = resolve(pullRepo, '.harness', 'runtime', 'contract.md');
+        const pullContractText = '## Escopo\n- x\n## Arquivos\n- `src/a.mjs`\n- `src/a.test.mjs`\n## Casos de prova\n### AC-1\n- Dado: a\n- Quando: b\n- Então: c\n### AC-2\n- Dado: d\n- Quando: e\n- Então: f\n';
+        writeFileSync(pullContract, pullContractText);
+        const headBefore = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: pullRepo, encoding: 'utf8' }).trim();
+        await writeContractVerificationStamp({
+          stampPath: resolve(pullRepo, '.harness', 'runtime', 'contract-verified.json'),
+          contractText: pullContractText,
+          sourceRoots: ['src'],
+          authorizedPaths: ['src/a.mjs', 'src/a.test.mjs'],
+          baseCommitSha: headBefore,
+        });
+        writeFileSync(resolve(pullRepo, 'PULLED.md'), '# pulled\n');
+        execFileSync('git', ['add', 'PULLED.md'], { cwd: pullRepo });
+        execFileSync('git', ['commit', '-qm', 'simulated git pull'], { cwd: pullRepo });
+        const pullCheck = runProductCheck({ repositoryRoot: pullRepo, contractPath: pullContract });
+        assert.equal(pullCheck.ok, false, 'out-of-scope file from HEAD advance must remain fail-closed');
+        assert.ok(pullCheck.warnings.some((w) => w.includes('HEAD atual') && w.includes('git pull')), 'must warn clearly about HEAD advancing since stamp');
+      } finally {
+        rmSync(pullRepo, { recursive: true, force: true });
+      }
 
       process.stdout.write('  PASS: AC-7 (Markdown fences/hierarchy/PT-BR todo/scoped AC-*) and AC-8 (hard rules negation/exception hardening) verified\n');
     } finally {
