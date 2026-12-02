@@ -1,23 +1,25 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { escapeRegex } from './canonical_json.mjs';
 
 const bulletRulePattern = /^\s*[-*]\s+(?:`|\*\*)?([A-Z][A-Z0-9_-]+)(?:`|\*\*)?\s*[([]\s*(hard|default)\s*[)\]]\s*(?:\[\s*forbid\s*:\s*([^\]]+)\])?\s*:\s*(.+)$/iu;
-const outOfScopePrefixPattern = /\b(?:fora do escopo|out of scope|podad[oa]\s+por\s+kiss|exce[cç][aã]o aprovada)\b/iu;
-const negationBeforeTokenPattern = /\b(?:proibid[oa]s?|proibi[cç][aã]o|vedad[oa]s?|n[aã]o\s+(?:usar|acoplar|chamar|introduzir)|nunca|sem|rejeitar|rejeitad[oa]s?|remov(?:er|endo|id[oa]s?)|elimin(?:ar|ando|ad[oa]s?)|evitar|evitando|substitu(?:ir|indo|id[oa]s?))\b/iu;
-
-function escapeRegex(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-}
+const outOfScopePrefixPattern = /^\s*(?:[-*]|\d+\.)?\s*(?:\*\*|`)?(?:fora do escopo|out of scope|podad[oa]\s+por\s+kiss)\b/iu;
+const governedVerbSuffix = '(?:\\s+(?:de\\s+)?(?:usar|utilizar|acoplar|chamar|invocar|introduzir|aplicar|atribuir|use|call))?';
+const negationBeforeTokenPattern = new RegExp(
+  `\\b(?:proibid[oa]s?${governedVerbSuffix}|proibi[cç][aã]o${governedVerbSuffix}|vedad[oa]s?${governedVerbSuffix}|n[aã]o\\s+(?:usar|utilizar|acoplar|chamar|invocar|introduzir|aplicar|atribuir)|nunca${governedVerbSuffix}|sem${governedVerbSuffix}|rejeitar|rejeitad[oa]s?|remov(?:er|endo|id[oa]s?)|elimin(?:ar|ando|ad[oa]s?)|evitar${governedVerbSuffix}|evitando${governedVerbSuffix}|substitu(?:ir|indo|id[oa]s?)|fora do escopo|out of scope|podad[oa]\\s+por\\s+kiss)\\b`,
+  'iu',
+);
+const affirmativeVerbPattern = /\b(?:usar|utilizar|chamar|invocar|aplicar|introduzir|atribuir|use|call)\b/iu;
 
 function buildForbiddenTokenRegex(rawToken) {
   const token = rawToken.trim();
   if (!token) return null;
   if (token.endsWith('()')) {
     const base = token.slice(0, -2).trim().split(/\s+/u).map(escapeRegex).join('\\s+');
-    return new RegExp(`(?<![A-Za-z0-9_$])${base}\\s*\\(\\s*\\)`, 'u');
+    return new RegExp(`(?<![A-Za-z0-9_$])${base}\\s*\\(\\s*\\)`, 'gu');
   }
   const escaped = token.split(/\s+/u).map(escapeRegex).join('\\s+');
-  return new RegExp(`(?<![A-Za-z0-9_$])${escaped}(?![A-Za-z0-9_$])`, 'u');
+  return new RegExp(`(?<![A-Za-z0-9_$])${escaped}(?![A-Za-z0-9_$])`, 'gu');
 }
 
 /**
@@ -92,13 +94,19 @@ export function findContractArchitectureViolations(rules, contractMarkdown) {
     const line = lines[i];
     if (outOfScopePrefixPattern.test(line)) continue;
     for (const { ruleId, token, regex } of checks) {
-      const match = line.match(regex);
-      if (!match || match.index === undefined) continue;
-      // Verifica negação apenas no trecho ANTERIOR ao token (na mesma cláusula após `;`)
-      const before = line.slice(0, match.index);
-      const lastClause = before.slice(before.lastIndexOf(';') + 1);
-      if (negationBeforeTokenPattern.test(lastClause)) continue;
-      errors.push(`Violação de ${ruleId} em contract.md:L${i + 1}: termo proibido '${token}' citado fora de contexto de negação/exclusão.`);
+      for (const match of line.matchAll(regex)) {
+        if (match.index === undefined) continue;
+        // Isola a cláusula anterior sem quebrar identificadores (Date.now()) nem caminhos (src/clock.ts)
+        const before = line.slice(0, match.index);
+        const lastClause = before.split(/;|\.(?:\s+|$)/u).at(-1) ?? '';
+        const negMatch = lastClause.match(negationBeforeTokenPattern);
+        if (negMatch && negMatch.index !== undefined) {
+          const between = lastClause.slice(negMatch.index + negMatch[0].length);
+          if (!affirmativeVerbPattern.test(between)) continue;
+        }
+        errors.push(`Violação de ${ruleId} em contract.md:L${i + 1}: termo proibido '${token}' citado fora de contexto de negação/exclusão.`);
+        break;
+      }
     }
   }
 

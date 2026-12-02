@@ -375,90 +375,167 @@ export function extractAstImports(path, text) {
   return imports;
 }
 
-function hasDisabledTestOption(optionsArg) {
-  if (!optionsArg || !ts.isObjectLiteralExpression(optionsArg)) return false;
-  for (const prop of optionsArg.properties) {
-    if (!ts.isPropertyAssignment(prop)) continue;
-    const key = ts.isIdentifier(prop.name) ? prop.name.text : (ts.isStringLiteral(prop.name) ? prop.name.text : '');
-    if (key !== 'skip' && key !== 'todo') continue;
-    const init = prop.initializer;
-    if (init.kind === ts.SyntaxKind.FalseKeyword
-      || init.kind === ts.SyntaxKind.NullKeyword
-      || (ts.isIdentifier(init) && init.text === 'undefined')
-      || (ts.isNumericLiteral(init) && init.text === '0')
-      || (ts.isStringLiteral(init) && init.text.length === 0)) {
-      continue;
-    }
-    return true;
+const testCalleeRoots = new Set(['test', 'it', 'describe', 'suite', 'context', 't', 'ctx']);
+const assertionHelperPattern = /^(?:assert|expect|verify|check)[A-Z_]/u;
+const twoArgAssertMethods = new Set([
+  'equal', 'strictEqual', 'deepEqual', 'deepStrictEqual',
+  'notEqual', 'notStrictEqual', 'notDeepEqual', 'notDeepStrictEqual', 'match', 'doesNotMatch',
+]);
+
+const isEmptyCallback = (fn) => !fn || ((ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) && ts.isBlock(fn.body) && fn.body.statements.length === 0);
+const isFalsyInit = (n) => n.kind === ts.SyntaxKind.FalseKeyword || n.kind === ts.SyntaxKind.NullKeyword
+  || (ts.isIdentifier(n) && n.text === 'undefined')
+  || (ts.isNumericLiteral(n) && n.text === '0')
+  || (ts.isStringLiteral(n) && n.text.length === 0);
+
+function isTestOnlyAccess(node) {
+  if (!ts.isPropertyAccessExpression(node) || node.name.text !== 'only') return false;
+  let base = node.expression;
+  while (ts.isPropertyAccessExpression(base)) base = base.expression;
+  return ts.isIdentifier(base) && testCalleeRoots.has(base.text);
+}
+
+function hasOnlyOption(obj) {
+  if (!obj || !ts.isObjectLiteralExpression(obj)) return false;
+  return obj.properties.some((p) => (
+    (ts.isShorthandPropertyAssignment(p) && p.name.text === 'only')
+    || (ts.isPropertyAssignment(p) && ((ts.isIdentifier(p.name) || ts.isStringLiteral(p.name)) && p.name.text === 'only') && !isFalsyInit(p.initializer))
+  ));
+}
+
+function isPureLiteral(raw) {
+  let n = raw;
+  while (n && ts.isParenthesizedExpression(n)) n = n.expression;
+  if (!n) return false;
+  if (ts.isPrefixUnaryExpression(n) && [ts.SyntaxKind.MinusToken, ts.SyntaxKind.PlusToken, ts.SyntaxKind.ExclamationToken].includes(n.operator)) {
+    return isPureLiteral(n.operand);
   }
+  if (ts.isLiteralExpression(n) || n.kind === ts.SyntaxKind.TrueKeyword || n.kind === ts.SyntaxKind.FalseKeyword
+    || n.kind === ts.SyntaxKind.NullKeyword || (ts.isIdentifier(n) && n.text === 'undefined')) return true;
+  if (ts.isArrayLiteralExpression(n)) return n.elements.every(isPureLiteral);
+  if (ts.isObjectLiteralExpression(n)) return n.properties.every((p) => ts.isPropertyAssignment(p) && isPureLiteral(p.initializer));
   return false;
 }
 
-function isEmptyCallbackBody(callbackArg) {
-  if (!callbackArg) return true;
-  if (ts.isArrowFunction(callbackArg) || ts.isFunctionExpression(callbackArg)) {
-    return ts.isBlock(callbackArg.body) && callbackArg.body.statements.length === 0;
+function getTestCallMeta(node) {
+  if (!ts.isCallExpression(node)) return null;
+  const expr = node.expression;
+  if (ts.isPropertyAccessExpression(expr) && (expr.name.text === 'skip' || expr.name.text === 'todo')) return { kind: 'skipped' };
+  const isDirect = ts.isIdentifier(expr) && (expr.text === 'test' || expr.text === 'it' || expr.text === 'describe');
+  const isSubtest = ts.isPropertyAccessExpression(expr) && ts.isIdentifier(expr.expression) && expr.name.text === 'test';
+  if (!isDirect && !isSubtest) return null;
+
+  const [a0, a1, a2] = node.arguments;
+  const firstIsObj = Boolean(a0 && ts.isObjectLiteralExpression(a0));
+  const title = a0 && (ts.isStringLiteral(a0) || ts.isNoSubstitutionTemplateLiteral(a0)) ? a0.text : null;
+  const optionsArg = firstIsObj ? a0 : (a2 && a1 && ts.isObjectLiteralExpression(a1) ? a1 : null);
+  const callbackArg = firstIsObj ? (a1 ?? null) : (optionsArg ? a2 : (a1 && !ts.isObjectLiteralExpression(a1) ? a1 : null));
+  const callee = isDirect ? expr.text : 't.test';
+  return { kind: callee === 'describe' ? 'describe' : 'test', callee, title, optionsArg, callbackArg };
+}
+
+function classifyAssertionCall(node) {
+  const { expression: expr, arguments: args } = node;
+  if (ts.isIdentifier(expr)) {
+    if (expr.text === 'assert') return args.length >= 1 && isPureLiteral(args[0]) ? 'tautology' : 'ok';
+    return (expr.text === 'should' || assertionHelperPattern.test(expr.text)) ? 'ok' : null;
   }
-  return false;
+  if (!ts.isPropertyAccessExpression(expr)) return null;
+
+  const method = expr.name.text;
+  const obj = expr.expression;
+  if (ts.isIdentifier(obj) && obj.text === 'expect' && (method === 'assertions' || method === 'hasAssertions')) return 'ok';
+
+  // Cadeia expect(subj)...matcher(expected?) ou *.should.*(...)
+  let cur = obj;
+  while (ts.isPropertyAccessExpression(cur)) {
+    if (cur.name.text === 'should') return 'ok';
+    cur = cur.expression;
+  }
+  if (ts.isCallExpression(cur) && ts.isIdentifier(cur.expression) && cur.expression.text === 'expect') {
+    const subj = cur.arguments[0];
+    return subj && isPureLiteral(subj) && (args.length === 0 || isPureLiteral(args[0])) ? 'tautology' : 'ok';
+  }
+  if (ts.isIdentifier(cur) && cur.text === 'should') return 'ok';
+
+  // assert.<m>(...) / t.assert.<m>(...)
+  if ((ts.isIdentifier(obj) && obj.text === 'assert') || (ts.isPropertyAccessExpression(obj) && obj.name.text === 'assert')) {
+    if (method === 'fail') return 'ok';
+    if (method === 'ok') return args.length >= 1 && isPureLiteral(args[0]) ? 'tautology' : 'ok';
+    if (twoArgAssertMethods.has(method)) return args.length >= 2 && isPureLiteral(args[0]) && isPureLiteral(args[1]) ? 'tautology' : 'ok';
+    return 'ok';
+  }
+  if (method === 'assert' || method === 'throws' || method === 'rejects' || assertionHelperPattern.test(method)) return 'ok';
+  return null;
 }
 
 /**
- * Extrai casos de teste ativos (`test('...', fn)`, `it('...', fn)`, `t.test('...', fn)`)
- * herdando títulos de `describe('...', fn)` apenas quando houver casos ativos dentro.
- * Ignora comentários, `.skip`/`.todo`, opções `{ skip/todo: truthy }`, callbacks vazios e chamadas sem callback.
+ * Inspeciona um arquivo de teste via AST TypeScript:
+ * 1. Bloqueio universal de `.only` e `{ only: true }` / `{ only }` shorthand (Node, Jest, Vitest).
+ * 2. Bloqueio de testes ocos e tautologias bilaterais de literais puros em `test`/`it`/`t.test`.
+ */
+export function inspectTestFileAssertions(path, text) {
+  const onlyViolations = [];
+  const assertionViolations = [];
+  if (!tsExtensions.has(extname(path).toLowerCase())) return { onlyViolations, assertionViolations };
+  const sf = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
+
+  function inspectCallback(fn, label, startLine) {
+    if (isEmptyCallback(fn)) {
+      assertionViolations.push(`teste vazio sem asserções ('${label}') em ${path}:L${startLine}`);
+      return;
+    }
+    if (!ts.isArrowFunction(fn) && !ts.isFunctionExpression(fn)) return;
+    let hasSubtests = false;
+    let validCount = 0;
+    let tautologyCount = 0;
+    const scan = (n) => {
+      if (ts.isCallExpression(n)) {
+        if (getTestCallMeta(n)?.callee === 't.test') { hasSubtests = true; return; }
+        const kind = classifyAssertionCall(n);
+        if (kind === 'tautology') {
+          tautologyCount += 1;
+          assertionViolations.push(`tautologia bilateral (${n.getText(sf).replace(/\s+/gu, ' ').slice(0, 60)}) em ${path}:L${getLine(sf, n.getStart(sf))}`);
+        } else if (kind === 'ok') {
+          validCount += 1;
+        }
+      }
+      ts.forEachChild(n, scan);
+    };
+    scan(fn.body);
+    if (!hasSubtests && validCount === 0 && tautologyCount === 0) {
+      assertionViolations.push(`teste sem asserção reconhecível ('${label}') em ${path}:L${startLine}`);
+    }
+  }
+
+  const visit = (n) => {
+    if (isTestOnlyAccess(n)) onlyViolations.push(`uso de '.only' proibido em ${path}:L${getLine(sf, n.getStart(sf))}`);
+    const meta = getTestCallMeta(n);
+    if (meta && meta.kind !== 'skipped') {
+      if (hasOnlyOption(meta.optionsArg)) onlyViolations.push(`opção '{ only }' proibida em ${path}:L${getLine(sf, n.getStart(sf))}`);
+      if (meta.kind === 'test' && meta.callbackArg) inspectCallback(meta.callbackArg, meta.title ?? meta.callee, getLine(sf, n.getStart(sf)));
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+  return { onlyViolations, assertionViolations };
+}
+
+/**
+ * Extrator AST enxuto de fallback para runners customizados sem relatório JSON estruturado.
  */
 export function extractActiveTestCases(path, text) {
-  const ext = extname(path).toLowerCase();
-  if (!tsExtensions.has(ext)) return { caseCount: 0, titles: [] };
-  const sourceFile = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
-  let caseCount = 0;
+  if (!tsExtensions.has(extname(path).toLowerCase())) return { caseCount: 0, titles: [] };
+  const sf = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
   const titles = [];
-  const describeStack = [];
-
-  function visit(node) {
-    if (ts.isCallExpression(node)) {
-      const expr = node.expression;
-      // Ignora subárvore inteira de describe.skip / test.skip / it.todo etc.
-      if (ts.isPropertyAccessExpression(expr) && (expr.name.text === 'skip' || expr.name.text === 'todo')) {
-        return;
-      }
-
-      const isDirectCallee = ts.isIdentifier(expr)
-        && (expr.text === 'test' || expr.text === 'it' || expr.text === 'describe');
-      const isSubtestCallee = ts.isPropertyAccessExpression(expr)
-        && ts.isIdentifier(expr.expression)
-        && expr.name.text === 'test';
-
-      if (isDirectCallee || isSubtestCallee) {
-        const args = node.arguments;
-        const firstArg = args[0];
-        const hasTitle = firstArg && (ts.isStringLiteral(firstArg) || ts.isNoSubstitutionTemplateLiteral(firstArg));
-        const optionsArg = args.length >= 3 && ts.isObjectLiteralExpression(args[1]) ? args[1] : null;
-        const callbackArg = optionsArg ? args[2] : (args.length >= 2 && !ts.isObjectLiteralExpression(args[1]) ? args[1] : null);
-
-        if (hasDisabledTestOption(optionsArg) || !callbackArg || isEmptyCallbackBody(callbackArg)) {
-          return;
-        }
-        const calleeName = isDirectCallee ? expr.text : 'test';
-        if (calleeName === 'describe') {
-          if (hasTitle) describeStack.push(firstArg.text);
-          ts.forEachChild(callbackArg, visit);
-          if (hasTitle) describeStack.pop();
-          return;
-        }
-        if (hasTitle) {
-          caseCount += 1;
-          const fullTitle = describeStack.length > 0
-            ? `${describeStack.join(' > ')} > ${firstArg.text}`
-            : firstArg.text;
-          titles.push(fullTitle);
-        }
-      }
-    }
-    ts.forEachChild(node, visit);
-  }
-  visit(sourceFile);
-  return { caseCount, titles };
+  const visit = (n) => {
+    const meta = getTestCallMeta(n);
+    if (meta?.kind === 'skipped') return;
+    if (meta?.kind === 'test' && meta.title && meta.callbackArg && !isEmptyCallback(meta.callbackArg)) titles.push(meta.title);
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+  return { caseCount: titles.length, titles };
 }
 
 /**

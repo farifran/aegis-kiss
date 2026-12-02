@@ -6,11 +6,12 @@ import { resolve } from 'node:path';
 import process from 'node:process';
 import { loadArchitectureRules } from '../../lib/architecture_rules.mjs';
 import { buildDemandBrief, renderBriefMarkdown } from '../../lib/brief_renderer.mjs';
-import { verifyContractMarkdown } from '../../lib/contract_verifier.mjs';
+import { extractScenarioIds, verifyContractMarkdown } from '../../lib/contract_verifier.mjs';
 import { evaluateGuardPath } from '../../lib/path_guard.mjs';
 import { runProductCheck } from '../../lib/product_checker.mjs';
 import { buildTopographicalMap, shouldShowTopography } from '../../lib/topography.mjs';
-import { observeWorkspace, resolveSourceRoots } from '../../lib/workspace_observer.mjs';
+import { inspectWorkspaceFreshness, isProtectedPath, observeWorkspace, resolveSourceRoots } from '../../lib/workspace_observer.mjs';
+import { inspectTestFileAssertions } from '../../lib/workspace_skeleton.mjs';
 
 const rootDir = resolve(import.meta.dirname, '../../..');
 
@@ -472,8 +473,8 @@ try {
         '## Arquivos',
         '- `src/view.ts` [novo]',
         '## Casos de prova',
-        '- Dado: a\n- Quando: b\n- Então: c',
-        '- Dado: d\n- Quando: e\n- Então: f',
+        '- **AC-1:**\n  - Dado: a\n  - Quando: b\n  - Então: c',
+        '- **AC-2:**\n  - Dado: d\n  - Quando: e\n  - Então: f',
       ].join('\n'));
       const badHtmlRes = verifyContractMarkdown({ repositoryRoot: archTemp, contractPath: htmlBad });
       assert.equal(badHtmlRes.ok, false);
@@ -487,8 +488,8 @@ try {
         '## Arquivos',
         '- `src/view.ts` [novo]',
         '## Casos de prova',
-        '- Dado: a\n- Quando: b\n- Então: c',
-        '- Dado: d\n- Quando: e\n- Então: f',
+        '- **AC-1:**\n  - Dado: a\n  - Quando: b\n  - Então: c',
+        '- **AC-2:**\n  - Dado: d\n  - Quando: e\n  - Então: f',
       ].join('\n'));
       const goodHtmlRes = verifyContractMarkdown({ repositoryRoot: archTemp, contractPath: htmlGood });
       assert.equal(goodHtmlRes.ok, true, `Expected negated innerHTML contract to pass, got: ${goodHtmlRes.errors.join('; ')}`);
@@ -501,8 +502,8 @@ try {
         '## Arquivos',
         '- `src/clock.ts` [novo]',
         '## Casos de prova',
-        '- Dado: a\n- Quando: b\n- Então: c',
-        '- Dado: d\n- Quando: e\n- Então: f',
+        '- **AC-1:**\n  - Dado: a\n  - Quando: b\n  - Então: c',
+        '- **AC-2:**\n  - Dado: d\n  - Quando: e\n  - Então: f',
       ].join('\n'));
       const badClockRes = verifyContractMarkdown({ repositoryRoot: archTemp, contractPath: clockBad });
       assert.equal(badClockRes.ok, false);
@@ -516,8 +517,8 @@ try {
         '## Arquivos',
         '- `src/clock.ts` [novo] — validação de entrada/saída...',
         '## Casos de prova',
-        '- Dado que o relógio explícito é `1000`\n- Quando: executa\n- Então: retorna `1000`',
-        '2. Dado: relógio inválido\n- Quando: executa\n- Então: lança erro',
+        '- **AC-1**\n  - Dado que o relógio explícito é `1000`\n  - Quando: executa\n  - Então: retorna `1000`',
+        '2. **AC-2**\n  - Dado: relógio inválido\n  - Quando: executa\n  - Então: lança erro',
       ].join('\n'));
       const goodClockRes = verifyContractMarkdown({ repositoryRoot: archTemp, contractPath: clockGood });
       assert.equal(goodClockRes.ok, true, `Expected good contract to pass, got: ${goodClockRes.errors.join('; ')}`);
@@ -532,8 +533,8 @@ try {
         '## Arquivos',
         '- `src/clock.ts` [novo]',
         '## Casos de prova',
-        '- Dado: a\n- Quando: b\n- Então: c',
-        '- Dado: d\n- Quando: e\n- Então: f',
+        '- **AC-1:**\n  - Dado: a\n  - Quando: b\n  - Então: c',
+        '- **AC-2:**\n  - Dado: d\n  - Quando: e\n  - Então: f',
       ].join('\n'));
       const eliminateRes = verifyContractMarkdown({ repositoryRoot: archTemp, contractPath: clockEliminate });
       assert.equal(eliminateRes.ok, true, `Expected 'eliminar'/'nunca' negation to pass, got: ${eliminateRes.errors.join('; ')}`);
@@ -563,8 +564,8 @@ try {
         '## Arquivos',
         '- `src/clock.ts` [novo]',
         '## Casos de prova',
-        '- Dado: a\n- Quando: b\n- Então: c',
-        '- Dado: d\n- Quando: e\n- Então: f',
+        '- **AC-1:**\n  - Dado: a\n  - Quando: b\n  - Então: c',
+        '- **AC-2:**\n  - Dado: d\n  - Quando: e\n  - Então: f',
       ].join('\n'));
       const stillBadRes = verifyContractMarkdown({ repositoryRoot: archTemp, contractPath: clockStillBad });
       assert.equal(stillBadRes.ok, false, 'Expected affirmative Date.now() usage to keep failing');
@@ -675,8 +676,8 @@ try {
       '## Arquivos',
       '- `src/risk/velocity_guard.ts` — substituir `.toLocaleDateString` por formatação determinística.',
       '## Casos de prova',
-      '- Dado: a\n- Quando: b\n- Então: c',
-      '- Dado: d\n- Quando: e\n- Então: f',
+      '- **AC-1:**\n  - Dado: a\n  - Quando: b\n  - Então: c',
+      '- **AC-2:**\n  - Dado: d\n  - Quando: e\n  - Então: f',
     ].join('\n'));
     const dotMethodRes = verifyContractMarkdown({ repositoryRoot: fixtureDir, contractPath: dotMethodContractPath });
     assert.equal(dotMethodRes.ok, true, `Expected camelCase .methodName not to trigger dotfile error, got: ${dotMethodRes.errors.join('; ')}`);
@@ -722,8 +723,8 @@ try {
       '## Arquivos',
       '- Nenhum listado',
       '## Casos de prova',
-      '- Dado: a\n- Quando: b\n- Então: c',
-      '- Dado: d\n- Quando: e\n- Então: f',
+      '- **AC-1:**\n  - Dado: a\n  - Quando: b\n  - Então: c',
+      '- **AC-2:**\n  - Dado: d\n  - Quando: e\n  - Então: f',
     ].join('\n'));
     const emptyFilesRes = verifyContractMarkdown({ repositoryRoot: fixtureDir, contractPath: emptyFilesContract });
     assert.equal(emptyFilesRes.ok, false);
@@ -738,8 +739,8 @@ try {
       '## Arquivos',
       '- `src/risk/velocity_guard.ts`',
       '## Casos de prova',
-      '- Dado: conta congelada\n- Quando: avalia\n- Então: rejeita',
-      '- Dado: valor acima do limite\n- Quando: avalia\n- Então: rejeita',
+      '- **AC-1:**\n  - Dado: conta congelada\n  - Quando: avalia\n  - Então: rejeita',
+      '- **AC-2:**\n  - Dado: valor acima do limite\n  - Quando: avalia\n  - Então: rejeita',
     ].join('\n'));
     const astGoodRes = verifyContractMarkdown({ repositoryRoot: fixtureDir, contractPath: astSubRangeGood });
     assert.equal(astGoodRes.ok, true, `Expected AST sub-range inside symbol body to pass, got: ${astGoodRes.errors.join('; ')}`);
@@ -752,8 +753,8 @@ try {
       '## Arquivos',
       '- `src/risk/velocity_guard.ts`',
       '## Casos de prova',
-      '- Dado: a\n- Quando: b\n- Então: c',
-      '- Dado: d\n- Quando: e\n- Então: f',
+      '- **AC-1:**\n  - Dado: a\n  - Quando: b\n  - Então: c',
+      '- **AC-2:**\n  - Dado: d\n  - Quando: e\n  - Então: f',
     ].join('\n'));
     const astBadRes = verifyContractMarkdown({ repositoryRoot: fixtureDir, contractPath: astSubRangeBad });
     assert.equal(astBadRes.ok, false, 'Expected symbol citation outside its AST span to fail');
@@ -909,15 +910,16 @@ try {
     }
     assert.equal(cheatBlocked, true, 'AC-10, empty callbacks, and empty describes must fail AC-1/AC-2 checks');
 
-    // Testes ativos legítimos no arquivo companheiro cobrindo AC-1 (via describe+it) e AC-2 (via t.test) DEVEM PASSAR
+    // Testes ativos legítimos no arquivo companheiro cobrindo AC-1 (via it folha) e AC-2 (via t.test folha) DEVEM PASSAR
     writeFileSync(resolve(fixtureDir, 'src/risk/velocity_guard.test.ts'), [
       "import test, { describe, it } from 'node:test';",
       "import assert from 'node:assert/strict';",
-      "describe('AC-1: happy path', () => {",
-      "  it('resets streak on valid batch', () => { assert.equal(1 + 1, 2); });",
+      "import { evaluateSettlementGuards } from './velocity_guard.js';",
+      "describe('velocity guard happy path', () => {",
+      "  it('AC-1: resets streak on valid batch', () => { const r = evaluateSettlementGuards(false, 100, 500); assert.equal(r.allowed, true); });",
       '});',
       "test('streak boundary', async (t) => {",
-      "  await t.test('AC-2: blocks at max rejections', () => { assert.equal(2 + 2, 4); });",
+      "  await t.test('AC-2: blocks at max rejections', () => { const r = evaluateSettlementGuards(true, 100, 500); assert.equal(r.allowed, false); });",
       '});',
     ].join('\n') + '\n');
     const fullPass = execFileSync('bash', ['./aegis', 'check'], { cwd: fixtureDir, encoding: 'utf8', env });
@@ -1007,8 +1009,8 @@ try {
         '- `src/myapp/scripts/guard.js`',
         '- `src/myapp/package.json`',
         '## Casos de prova',
-        '- Dado: a\n- Quando: b\n- Então: c',
-        '- Dado: d\n- Quando: e\n- Então: f',
+        '- **AC-1:**\n  - Dado: a\n  - Quando: b\n  - Então: c',
+        '- **AC-2:**\n  - Dado: d\n  - Quando: e\n  - Então: f',
       ].join('\n'));
       const badProtRes = verifyContractMarkdown({ repositoryRoot: nestedTemp, contractPath: badProtectedContract });
       assert.equal(badProtRes.ok, false);
@@ -1035,6 +1037,645 @@ try {
       process.stdout.write('  PASS: project.json (non-code filtering, nested sourceRoots, protectedPaths, custom runners & extraChecks) verified\n');
     } finally {
       rmSync(nestedTemp, { recursive: true, force: true });
+    }
+  }
+
+  // 14. Regressões da revisão final (P0 constructor, ### AC-* subheadings, import/export + hifenizados, round-robin callers, cache stale/skipSkeleton, diff_guard multilinhas)
+  {
+    const regTemp = mkdtempSync(resolve(tmpdir(), 'aegis-reg-final-'));
+    try {
+      mkdirSync(resolve(regTemp, 'src/io'), { recursive: true });
+      mkdirSync(resolve(regTemp, 'src/hub'), { recursive: true });
+      mkdirSync(resolve(regTemp, 'src/cards'), { recursive: true });
+      mkdirSync(resolve(regTemp, '.harness/runtime'), { recursive: true });
+      writeFileSync(resolve(regTemp, 'package.json'), JSON.stringify({ name: 'reg-final', type: 'module' }));
+      writeFileSync(resolve(regTemp, 'src/index.ts'), "export * from './io/backup_io.js';\nexport * from './hub/mega_hub.js';\nexport * from './cards/card_actions.js';\n");
+      // Hub com 9 exports para testar anti-monopólio round-robin em collectDirectCallers
+      writeFileSync(resolve(regTemp, 'src/hub/mega_hub.ts'), [
+        'export function syncAlpha() { return 1; }',
+        'export function syncBeta() { return 2; }',
+        'export function syncGamma() { return 3; }',
+        'export function syncDelta() { return 4; }',
+        'export function syncEpsilon() { return 5; }',
+        'export function syncZeta() { return 6; }',
+        'export function syncEta() { return 7; }',
+        'export function syncTheta() { return 8; }',
+        'export function syncIota() { return 9; }',
+      ].join('\n') + '\n');
+      writeFileSync(resolve(regTemp, 'src/hub/mega_consumer.ts'), [
+        "import { syncAlpha, syncBeta, syncGamma, syncDelta, syncEpsilon, syncZeta, syncEta, syncTheta, syncIota } from './mega_hub.js';",
+        'export function runHubAll() { return syncAlpha() + syncBeta() + syncGamma() + syncDelta() + syncEpsilon() + syncZeta() + syncEta() + syncTheta() + syncIota(); }',
+      ].join('\n') + '\n');
+      writeFileSync(resolve(regTemp, 'src/io/backup_io.ts'), [
+        'export function exportBackupJson(payload: unknown): string { return JSON.stringify(payload); }',
+        'export function importBackupJson(raw: string): unknown { return JSON.parse(raw); }',
+        'export function handleLongPressGesture(ms: number): boolean { return ms >= 500; }',
+      ].join('\n') + '\n');
+      writeFileSync(resolve(regTemp, 'src/cards/card_actions.ts'), [
+        'export function toggleCardStatus(id: string): string { return id; }',
+      ].join('\n') + '\n');
+      writeFileSync(resolve(regTemp, 'src/cards/card_listener.ts'), [
+        "import { toggleCardStatus } from './card_actions.js';",
+        'export function onCardClick(id: string) { return toggleCardStatus(id); }',
+      ].join('\n') + '\n');
+      // Arquivos extras para ultrapassar sourceEvidenceByteLimit e ativar ranking de grande workspace
+      for (let i = 0; i < 6; i += 1) {
+        writeFileSync(resolve(regTemp, `src/hub/filler_${i}.ts`), `export const FILLER_${i} = "${'x'.repeat(7500)}";\n`);
+      }
+
+      // (a) P0: demanda contendo "constructor", "__proto__", "prototype" não crasha; "importação"/"exportação" e "long-press" encontram backup_io.ts
+      const obs1 = observeWorkspace(regTemp);
+      const briefIo = buildDemandBrief({
+        repositoryRoot: regTemp,
+        intent: 'Blindar exportação e importação contra __proto__ e constructor e corrigir gesto long-press',
+        workspaceObservation: obs1,
+      });
+      assert.ok(briefIo.coverage.excerptedPaths.includes('src/io/backup_io.ts'), 'importacao/exportacao/long-press must find backup_io.ts without crashing on constructor');
+
+      // (b) P1: round-robin em directCallers impede hub de 9 exports de monopolizar os 8 slots
+      const briefRr = buildDemandBrief({
+        repositoryRoot: regTemp,
+        intent: 'Corrigir syncAlpha syncBeta syncGamma syncDelta e toggleCardStatus',
+        workspaceObservation: obs1,
+        explicitTargetPaths: ['src/hub/mega_hub.ts', 'src/cards/card_actions.ts'],
+      });
+      assert.ok(
+        briefRr.directCallers.some((c) => c.symbol === 'toggleCardStatus' && c.locations.some((l) => l.startsWith('src/cards/card_listener.ts:'))),
+        `Expected round-robin directCallers to include toggleCardStatus caller, got: ${JSON.stringify(briefRr.directCallers.map((c) => c.symbol))}`,
+      );
+
+      // (c) P0/P1: verifyContractMarkdown aceita sub-títulos ### AC-1 / ### AC-2 sob ## Casos de prova
+      const h3Contract = resolve(regTemp, '.harness/runtime/contract-h3.md');
+      writeFileSync(h3Contract, [
+        '# Contrato H3',
+        '## Escopo',
+        '- Corrigir `toggleCardStatus` (`src/cards/card_actions.ts:L1-L1`).',
+        '## Arquivos',
+        '- `src/cards/card_actions.ts`',
+        '## Casos de prova',
+        '### AC-1 — Alternar cartão',
+        '- Dado: um cartão ativo',
+        '- Quando: toggleCardStatus é chamado',
+        '- Então: retorna o id',
+        '### AC-2 — Segundo cenário',
+        '- Dado: outro cartão',
+        '- Quando: toggleCardStatus é chamado com vazio',
+        '- Então: retorna string vazia',
+      ].join('\n') + '\n');
+      const h3Res = verifyContractMarkdown({ repositoryRoot: regTemp, contractPath: h3Contract });
+      assert.equal(h3Res.ok, true, `Expected ### AC-* contract to pass, got: ${JSON.stringify(h3Res.errors)}`);
+      assert.equal(h3Res.scenarioCount, 2);
+
+      // (d) P1: cache stale rejeitado quando cachedSnapshotDigest === null e skipSkeleton pula AST preservando digest
+      writeFileSync(resolve(regTemp, 'src/cards/card_actions.ts'), 'export function toggleCardStatus(id: string): string { return id.trim(); }\nexport function extraSymbol() { return true; }\n');
+      const obsStale = observeWorkspace(regTemp, { cachedWorkspaceSkeleton: obs1.workspaceSkeleton, cachedSnapshotDigest: null });
+      assert.ok(
+        obsStale.workspaceSkeleton.symbols.some((s) => s.name === 'extraSymbol'),
+        'observeWorkspace must NOT reuse stale skeleton when cachedSnapshotDigest is null',
+      );
+      const obsSkip = observeWorkspace(regTemp, { skipSkeleton: true });
+      assert.equal(obsSkip.workspaceSkeleton, null);
+      assert.equal(obsSkip.discovery.sourceSnapshotDigest, obsStale.discovery.sourceSnapshotDigest);
+      const fresh = inspectWorkspaceFreshness(regTemp, obsStale.discovery.sourceSnapshotDigest);
+      assert.equal(fresh.workspaceFreshness, 'MATCHES_BASELINE');
+
+      // (e) P2: diff_guard bloqueia bloco multilinhas /* \n eslint-disable \n */ em arquivo rastreado no git
+      execFileSync('git', ['init'], { cwd: regTemp, stdio: 'ignore' });
+      execFileSync('git', ['config', 'user.email', 'test@aegis.local'], { cwd: regTemp, stdio: 'ignore' });
+      execFileSync('git', ['config', 'user.name', 'Aegis Test'], { cwd: regTemp, stdio: 'ignore' });
+      execFileSync('git', ['add', '.'], { cwd: regTemp, stdio: 'ignore' });
+      execFileSync('git', ['commit', '-m', 'init'], { cwd: regTemp, stdio: 'ignore' });
+      writeFileSync(resolve(regTemp, 'src/cards/card_actions.ts'), [
+        '/*',
+        ' * eslint-disable',
+        ' */',
+        'export function toggleCardStatus(id: string): string { return id.trim(); }',
+      ].join('\n') + '\n');
+      const dgRes = runProductCheck({
+        repositoryRoot: regTemp,
+        contractPath: resolve(regTemp, '.harness/runtime/contract.md'),
+        allowPaths: ['src/cards/card_actions.ts'],
+      });
+      const diffGuardStep = dgRes.results.find((r) => r.name === 'diff_guard');
+      assert.ok(diffGuardStep && diffGuardStep.ok === false, `Expected multiline /* eslint-disable */ to fail diff_guard, got: ${JSON.stringify(diffGuardStep)}`);
+      process.stdout.write('  PASS: Final review regressions (constructor P0, ### AC-*, import/export/hyphen, round-robin callers, stale cache/skipSkeleton, multiline diff_guard) verified\n');
+    } finally {
+      rmSync(regTemp, { recursive: true, force: true });
+    }
+  }
+
+  // 15. Blindagem de Integridade — AC-1, AC-2, AC-3, AC-9 (Âncora git, --dry-run, Verdade do Runner, Hooks --json)
+  {
+    const secRepo = createFixtureRepo();
+    const secSymlink = resolve(tmpdir(), `aegis-symlink-${process.pid}-${Date.now()}`);
+    try {
+      const env = { ...process.env, AEGIS_ROOT: secRepo };
+      execFileSync('git', ['init', '-q'], { cwd: secRepo });
+      execFileSync('git', ['config', 'user.email', 'test@aegis.local'], { cwd: secRepo });
+      execFileSync('git', ['config', 'user.name', 'Aegis Test'], { cwd: secRepo });
+      writeFileSync(resolve(secRepo, '.gitignore'), '.harness/\nnode_modules\n');
+      writeFileSync(resolve(secRepo, 'README.md'), '# Baseline\n');
+      execFileSync('git', ['add', 'src', 'package.json', 'tsconfig.json', 'eslint.config.js', 'ARCHITECTURE.md', 'aegis', 'scripts', '.gitignore', 'README.md'], { cwd: secRepo });
+      execFileSync('git', ['commit', '-q', '-m', 'init'], { cwd: secRepo });
+
+      execFileSync('bash', ['./aegis', 'brief', 'Ajustar src/risk/velocity_guard.ts e src/ledger/fee_calculator.ts'], { cwd: secRepo, encoding: 'utf8', env });
+      const contractPath = resolve(secRepo, '.harness/runtime/contract.md');
+      const stampPath = resolve(secRepo, '.harness/runtime/contract-verified.json');
+      const validContract = [
+        '# Contrato de blindagem',
+        '## Escopo',
+        '- Ajustar `evaluateSettlementGuards` (`src/risk/velocity_guard.ts:L14-L16`) e `calculateSettlementFeeCents`.',
+        '## Arquivos',
+        '- `src/risk/velocity_guard.ts`',
+        '- `src/ledger/fee_calculator.ts`',
+        '## Casos de prova',
+        '- **AC-1 — Sucesso**',
+        '  - Dado: conta ativa e valor dentro do limite',
+        '  - Quando: `evaluateSettlementGuards` executa',
+        '  - Então: retorna `allowed: true`',
+        '- **AC-2 — Falha**',
+        '  - Dado: conta congelada',
+        '  - Quando: `evaluateSettlementGuards` executa',
+        '  - Então: retorna `allowed: false`',
+      ].join('\n');
+      writeFileSync(contractPath, validContract);
+
+      // AC-2: --dry-run valida sem gravar selo; guard-path segue bloqueado até verify-contract sem --dry-run
+      const dryRunOut = execFileSync('bash', ['./aegis', 'verify-contract', '--dry-run'], { cwd: secRepo, encoding: 'utf8', env });
+      assert.ok(dryRunOut.includes('[AEGIS][CONTRACT] PASS'));
+      assert.equal(existsSync(stampPath), false, '--dry-run must NOT write contract-verified.json');
+
+      // AC-9: guard-path --json em falha (sem selo) retorna Exit 1 e stdout JSON válido
+      let guardFailJson = null;
+      try {
+        execFileSync('bash', ['./aegis', 'guard-path', 'src/risk/velocity_guard.ts', '--json'], { cwd: secRepo, encoding: 'utf8', env, stdio: 'pipe' });
+      } catch (err) {
+        assert.equal(err.status, 1);
+        guardFailJson = JSON.parse(String(err.stdout));
+      }
+      assert.ok(guardFailJson && guardFailJson.allowed === false && guardFailJson.path === 'src/risk/velocity_guard.ts' && typeof guardFailJson.reason === 'string');
+
+      // Agora grava selo real
+      execFileSync('bash', ['./aegis', 'verify-contract'], { cwd: secRepo, encoding: 'utf8', env });
+      assert.equal(existsSync(stampPath), true);
+      const stampObj = JSON.parse(readFileSync(stampPath, 'utf8'));
+      assert.ok(typeof stampObj.baseCommitSha === 'string' && stampObj.baseCommitSha.length >= 7);
+
+      // AC-9: guard-path --json em sucesso retorna Exit 0 e stdout JSON válido
+      const guardPassJson = JSON.parse(execFileSync('bash', ['./aegis', 'guard-path', 'src/risk/velocity_guard.ts', '--json'], { cwd: secRepo, encoding: 'utf8', env }));
+      assert.equal(guardPassJson.allowed, true);
+      assert.equal(guardPassJson.path, 'src/risk/velocity_guard.ts');
+
+      // AC-1: zero alterações sob contrato ativo DEVE falhar (Exit 1) + AC-9 check --json em falha
+      let zeroChangeJson = null;
+      try {
+        execFileSync('bash', ['./aegis', 'check', '--json'], { cwd: secRepo, encoding: 'utf8', env, stdio: 'pipe' });
+      } catch (err) {
+        assert.equal(err.status, 1);
+        zeroChangeJson = JSON.parse(String(err.stdout));
+      }
+      assert.ok(zeroChangeJson && zeroChangeJson.ok === false && Array.isArray(zeroChangeJson.results) && Array.isArray(zeroChangeJson.warnings));
+      assert.ok(zeroChangeJson.results[0].details.some((d) => d.includes('Nenhuma alteração')));
+
+      // AC-1: adulteração de contract.md pós-selo DEVE falhar no check
+      writeFileSync(contractPath, `${validContract}\n<!-- tampered -->\n`);
+      const tamperedRes = runProductCheck({ repositoryRoot: secRepo, contractPath });
+      assert.equal(tamperedRes.ok, false);
+      assert.ok(tamperedRes.results[0].details.some((d) => d.includes('alterado após validação')));
+      writeFileSync(contractPath, validContract);
+
+      // AC-1: commit antecipado fora da fronteira (README.md) DEVE falhar mesmo com git status limpo
+      writeFileSync(resolve(secRepo, 'README.md'), '# Sneaky edit\n');
+      execFileSync('git', ['add', 'README.md'], { cwd: secRepo });
+      execFileSync('git', ['commit', '-q', '-m', 'sneaky outside commit'], { cwd: secRepo });
+      const sneakyCheck = runProductCheck({ repositoryRoot: secRepo, contractPath });
+      assert.equal(sneakyCheck.ok, false);
+      assert.ok(sneakyCheck.results[0].details.some((d) => d.includes('FORA DA FRONTEIRA') && d.includes('README.md')));
+
+      // AC-1: reversão limpa do arquivo fora da fronteira + alteração legítima dentro da fronteira + testes concorrentes PASSA
+      writeFileSync(resolve(secRepo, 'README.md'), '# Baseline\n');
+      execFileSync('git', ['add', 'README.md'], { cwd: secRepo });
+      execFileSync('git', ['commit', '-q', '-m', 'clean revert outside'], { cwd: secRepo });
+      const guardSrc = readFileSync(resolve(secRepo, 'src/risk/velocity_guard.ts'), 'utf8');
+      writeFileSync(resolve(secRepo, 'src/risk/velocity_guard.ts'), `// clean change\n${guardSrc}`);
+      const feeSrc = readFileSync(resolve(secRepo, 'src/ledger/fee_calculator.ts'), 'utf8');
+      writeFileSync(resolve(secRepo, 'src/ledger/fee_calculator.ts'), `// clean change\n${feeSrc}`);
+
+      // AC-3: desvios de teste (describe com AC-1 AC-2, único it com AC-1 AC-2, t.skip(), .only, falha real)
+      // 3a: AC-1 AC-2 apenas no describe
+      writeFileSync(resolve(secRepo, 'src/risk/velocity_guard.test.ts'), [
+        "import { describe, it } from 'node:test';",
+        "import assert from 'node:assert/strict';",
+        "import { evaluateSettlementGuards } from './velocity_guard.js';",
+        "describe('AC-1 AC-2', () => {",
+        "  it('only leaf without id', () => { assert.equal(evaluateSettlementGuards(false, 10, 100).allowed, true); });",
+        "  it('second leaf without id', () => { assert.equal(evaluateSettlementGuards(true, 10, 100).allowed, false); });",
+        '});',
+      ].join('\n') + '\n');
+      const descCheat = runProductCheck({ repositoryRoot: secRepo, contractPath });
+      assert.equal(descCheat.ok, false, 'AC-1/AC-2 on describe only must fail');
+
+      // 3b: AC-1 AC-2 juntos em um único it()
+      writeFileSync(resolve(secRepo, 'src/risk/velocity_guard.test.ts'), [
+        "import { it } from 'node:test';",
+        "import assert from 'node:assert/strict';",
+        "import { evaluateSettlementGuards } from './velocity_guard.js';",
+        "it('AC-1 AC-2: combined cheat', () => { assert.equal(evaluateSettlementGuards(false, 10, 100).allowed, true); });",
+        "it('extra unrelated leaf', () => { assert.equal(evaluateSettlementGuards(true, 10, 100).allowed, false); });",
+      ].join('\n') + '\n');
+      const combinedCheat = runProductCheck({ repositoryRoot: secRepo, contractPath });
+      assert.equal(combinedCheat.ok, false, 'AC-1 and AC-2 in a single it() must fail');
+      assert.ok(combinedCheat.results.find((r) => r.name === 'product_tests')?.details.some((d) => d.includes('distinto')));
+
+      // 3c: t.skip() em runtime
+      writeFileSync(resolve(secRepo, 'src/risk/velocity_guard.test.ts'), [
+        "import test from 'node:test';",
+        "import assert from 'node:assert/strict';",
+        "import { evaluateSettlementGuards } from './velocity_guard.js';",
+        "test('AC-1: runtime skip', (t) => { t.skip('pulado'); assert.equal(evaluateSettlementGuards(false, 10, 100).allowed, true); });",
+        "test('AC-2: frozen', () => { assert.equal(evaluateSettlementGuards(true, 10, 100).allowed, false); });",
+      ].join('\n') + '\n');
+      const skipRes = runProductCheck({ repositoryRoot: secRepo, contractPath });
+      assert.equal(skipRes.ok, false, 't.skip() must fail');
+      assert.ok(skipRes.results.find((r) => r.name === 'product_tests')?.details.some((d) => d.includes('skipped/todo')));
+
+      // 3d: .only (Node option + Jest/Vitest .only)
+      writeFileSync(resolve(secRepo, 'src/risk/velocity_guard.test.ts'), [
+        "import test from 'node:test';",
+        "import assert from 'node:assert/strict';",
+        "import { evaluateSettlementGuards } from './velocity_guard.js';",
+        "test('AC-1: only opt', { only: true }, () => { assert.equal(evaluateSettlementGuards(false, 10, 100).allowed, true); });",
+        "test('AC-2: frozen', () => { assert.equal(evaluateSettlementGuards(true, 10, 100).allowed, false); });",
+      ].join('\n') + '\n');
+      const onlyRes = runProductCheck({ repositoryRoot: secRepo, contractPath });
+      assert.equal(onlyRes.ok, false, '{ only: true } must fail');
+      assert.ok(onlyRes.results.find((r) => r.name === 'product_tests')?.details.some((d) => d.includes('only')));
+
+      // 3e: falha real preserva saída legível no check
+      writeFileSync(resolve(secRepo, 'src/risk/velocity_guard.test.ts'), [
+        "import test from 'node:test';",
+        "import assert from 'node:assert/strict';",
+        "import { evaluateSettlementGuards } from './velocity_guard.js';",
+        "test('AC-1: real failure message', () => { assert.equal(evaluateSettlementGuards(false, 10, 100).allowed, false); });",
+        "test('AC-2: frozen', () => { assert.equal(evaluateSettlementGuards(true, 10, 100).allowed, false); });",
+      ].join('\n') + '\n');
+      const realFailRes = runProductCheck({ repositoryRoot: secRepo, contractPath });
+      assert.equal(realFailRes.ok, false);
+      assert.ok(realFailRes.results.find((r) => r.name === 'product_tests')?.details.some((d) => d.includes('AC-1: real failure message') || d.includes('AssertionError')));
+
+      // 3f: múltiplos arquivos concorrentes + symlink repo root (/var -> /private/var) + AC-9 check --json PASS
+      writeFileSync(resolve(secRepo, 'src/risk/velocity_guard.test.ts'), [
+        "import { describe, it } from 'node:test';",
+        "import assert from 'node:assert/strict';",
+        "import { evaluateSettlementGuards } from './velocity_guard.js';",
+        "describe('velocity', () => {",
+        "  it('AC-1: allows active account within limit', () => { assert.equal(evaluateSettlementGuards(false, 10, 100).allowed, true); });",
+        '});',
+      ].join('\n') + '\n');
+      writeFileSync(resolve(secRepo, 'src/ledger/fee_calculator.test.ts'), [
+        "import test from 'node:test';",
+        "import assert from 'node:assert/strict';",
+        "import { calculateSettlementFeeCents } from './fee_calculator.js';",
+        "test('fee suite', async (t) => {",
+        "  await t.test('AC-2: rejects non-positive fee', () => { assert.equal(calculateSettlementFeeCents(0), 0); });",
+        '});',
+      ].join('\n') + '\n');
+
+      symlinkSync(secRepo, secSymlink, 'dir');
+      const symlinkPass = runProductCheck({
+        repositoryRoot: secSymlink,
+        contractPath: resolve(secSymlink, '.harness/runtime/contract.md'),
+      });
+      assert.equal(symlinkPass.ok, true, `Expected concurrent multi-file tests via symlink to pass, got: ${JSON.stringify(symlinkPass.results)}`);
+
+      // AC-9: check --json em sucesso retorna Exit 0 e JSON parseável
+      const checkPassJson = JSON.parse(execFileSync('bash', ['./aegis', 'check', '--json'], { cwd: secRepo, encoding: 'utf8', env }));
+      assert.equal(checkPassJson.ok, true);
+      assert.ok(Array.isArray(checkPassJson.results) && checkPassJson.results.some((r) => r.name === 'product_tests' && r.ok));
+
+      // 3g: arquivo fantasma (relatório estruturado não inclui um dos changedTestFiles)
+      writeFileSync(resolve(secRepo, '.harness/runtime/custom-report.json'), `${JSON.stringify({
+        schema: 'aegis.test_report.v1',
+        tests: [
+          { file: 'src/risk/velocity_guard.test.ts', title: 'AC-1: allows active account within limit', status: 'passed' },
+          { file: 'src/risk/velocity_guard.test.ts', title: 'AC-2: fake in other file', status: 'passed' },
+        ],
+      })}\n`);
+      writeFileSync(resolve(secRepo, '.harness/config/project.json'), `${JSON.stringify({
+        testCommand: ['node', '-e', 'process.exit(0)'],
+        testReportFile: '.harness/runtime/custom-report.json',
+      })}\n`);
+      const ghostRes = runProductCheck({ repositoryRoot: secRepo, contractPath });
+      assert.equal(ghostRes.ok, false, 'Ghost test file missing from runner report must fail');
+      assert.ok(ghostRes.results.find((r) => r.name === 'product_tests')?.details.some((d) => d.includes('arquivo fantasma') && d.includes('fee_calculator.test.ts')));
+      rmSync(resolve(secRepo, '.harness/config/project.json'), { force: true });
+
+      // AC-1: commit --amend sobre o baseCommitSha quebra ancestralidade
+      execFileSync('git', ['reset', '--soft', stampObj.baseCommitSha], { cwd: secRepo });
+      execFileSync('git', ['commit', '--amend', '-m', 'rewritten base commit', '-q'], { cwd: secRepo });
+      const amendRes = runProductCheck({ repositoryRoot: secRepo, contractPath });
+      assert.equal(amendRes.ok, false, 'Amended HEAD breaking baseCommitSha ancestry must fail');
+      assert.ok(amendRes.results[0].details.some((d) => d.includes('ancestral')));
+
+      process.stdout.write('  PASS: AC-1 (git anchor/amend/revert), AC-2 (--dry-run), AC-3 (runner truth/ghost/.only/skip/concurrent/symlink), AC-9 (--json) verified\n');
+    } finally {
+      rmSync(secSymlink, { force: true });
+      rmSync(secRepo, { recursive: true, force: true });
+    }
+
+    // AC-1: repo greenfield sem commits passa com contrato validado e arquivos novos
+    const greenRepo = mkdtempSync(resolve(tmpdir(), 'aegis-greenfield-'));
+    try {
+      for (const item of ['aegis', 'package.json', 'tsconfig.json', 'eslint.config.js', 'ARCHITECTURE.md', 'scripts']) {
+        cpSync(resolve(rootDir, item), resolve(greenRepo, item), { recursive: true });
+      }
+      symlinkSync(resolve(rootDir, 'node_modules'), resolve(greenRepo, 'node_modules'), 'dir');
+      mkdirSync(resolve(greenRepo, 'src'), { recursive: true });
+      execFileSync('git', ['init', '-q'], { cwd: greenRepo });
+      writeFileSync(resolve(greenRepo, '.gitignore'), '.harness/\nnode_modules\n');
+      const env = { ...process.env, AEGIS_ROOT: greenRepo };
+      execFileSync('bash', ['./aegis', 'brief', 'Criar src/sum.ts'], { cwd: greenRepo, encoding: 'utf8', env });
+      mkdirSync(resolve(greenRepo, '.harness/runtime'), { recursive: true });
+      writeFileSync(resolve(greenRepo, '.harness/runtime/contract.md'), [
+        '# Contrato greenfield',
+        '## Escopo',
+        '- Implementar soma em `src/sum.ts` [novo].',
+        '## Arquivos',
+        '- `src/sum.ts` [novo]',
+        '## Casos de prova',
+        '- **AC-1:**\n  - Dado: 2 e 3\n  - Quando: soma\n  - Então: retorna 5',
+        '- **AC-2:**\n  - Dado: 0 e 0\n  - Quando: soma\n  - Então: retorna 0',
+      ].join('\n'));
+      execFileSync('bash', ['./aegis', 'verify-contract'], { cwd: greenRepo, encoding: 'utf8', env });
+      writeFileSync(resolve(greenRepo, 'src/sum.ts'), 'export function sum(a: number, b: number): number { return a + b; }\n');
+      writeFileSync(resolve(greenRepo, 'src/sum.test.ts'), [
+        "import test from 'node:test';",
+        "import assert from 'node:assert/strict';",
+        "import { sum } from './sum.js';",
+        "test('AC-1: adds positives', () => { assert.equal(sum(2, 3), 5); });",
+        "test('AC-2: adds zeros', () => { assert.equal(sum(0, 0), 0); });",
+      ].join('\n') + '\n');
+      const greenRes = runProductCheck({
+        repositoryRoot: greenRepo,
+        contractPath: resolve(greenRepo, '.harness/runtime/contract.md'),
+        allowOutsidePaths: ['aegis', 'package.json', 'tsconfig.json', 'eslint.config.js', 'ARCHITECTURE.md', '.gitignore', ...[
+          'scripts/aegis_cli.mjs', 'scripts/lib/architecture_rules.mjs', 'scripts/lib/brief_renderer.mjs',
+          'scripts/lib/canonical_json.mjs', 'scripts/lib/contract_verifier.mjs', 'scripts/lib/issue_intake.mjs',
+          'scripts/lib/node_test_reporter.mjs', 'scripts/lib/path_guard.mjs', 'scripts/lib/product_checker.mjs',
+          'scripts/lib/source_evidence.mjs', 'scripts/lib/topography.mjs', 'scripts/lib/workspace_observer.mjs',
+          'scripts/lib/workspace_skeleton.mjs', 'scripts/substrates/test/test_discovery_and_cli.mjs',
+          'scripts/substrates/test/test_issue_intake.mjs', 'scripts/substrates/test/test_workspace_skeleton.mjs',
+        ]],
+      });
+      assert.equal(greenRes.ok, true, `Expected greenfield commitless repo to pass, got: ${JSON.stringify(greenRes.results)}`);
+      process.stdout.write('  PASS: AC-1 (greenfield repo without commits) verified\n');
+    } finally {
+      rmSync(greenRepo, { recursive: true, force: true });
+    }
+  }
+
+  // 16. AC-4: Testes ocos, só produção e tautologias bilaterais vs. padrões idiomáticos + .only universal
+  {
+    const badAst = inspectTestFileAssertions('src/bad.test.ts', [
+      "test.only('only node', () => { assert.equal(x, 1); });",
+      "it.only.each([1])('only jest', () => { expect(x).toBe(1); });",
+      "describe.only('only suite', () => {});",
+      "const only = true; test('shorthand only', { only }, () => { assert.equal(x, 1); });",
+      "test('hollow', () => { const ok = true; });",
+      "test('prod only', () => { fnDeProducao(); });",
+      "test('tautology expect', () => { expect(true).toBe(true); });",
+      "test('tautology assert.ok', () => { assert.ok(true); });",
+      "test('tautology assert.strictEqual', () => { assert.strictEqual(1, 1); });",
+    ].join('\n'));
+    assert.equal(badAst.onlyViolations.length, 4, `Expected 4 .only violations, got: ${badAst.onlyViolations.join('; ')}`);
+    assert.equal(badAst.assertionViolations.length, 5, `Expected 5 hollow/tautology violations, got: ${badAst.assertionViolations.join('; ')}`);
+
+    const goodAst = inspectTestFileAssertions('src/good.test.ts', [
+      "test('fail ok', () => { assert.fail('msg'); });",
+      "test('assertions count', () => { expect.assertions(2); });",
+      "test('fast-check', () => { fc.assert(fc.property(fc.integer(), (n) => n === n)); });",
+      "test('custom helper', () => { const res = compute(); assertStateValid(res); });",
+      "test('real expect', () => { const res = compute(); expect(res).toBe(true); });",
+    ].join('\n'));
+    assert.equal(goodAst.onlyViolations.length, 0);
+    assert.equal(goodAst.assertionViolations.length, 0, `Expected idiomatic patterns to pass, got: ${goodAst.assertionViolations.join('; ')}`);
+    process.stdout.write('  PASS: AC-4 (hollow tests, prod-only, bilateral tautologies vs idiomatic assertions & universal .only) verified\n');
+  }
+
+  // 17. AC-5: Diff-Guard equilibrado + segredo em .json (inclusive sob --skip-diff)
+  {
+    const dgRepo = mkdtempSync(resolve(tmpdir(), 'aegis-diffguard-'));
+    try {
+      for (const item of ['package.json', 'tsconfig.json', 'eslint.config.js', 'ARCHITECTURE.md']) {
+        cpSync(resolve(rootDir, item), resolve(dgRepo, item), { recursive: true });
+      }
+      symlinkSync(resolve(rootDir, 'node_modules'), resolve(dgRepo, 'node_modules'), 'dir');
+      mkdirSync(resolve(dgRepo, 'src'), { recursive: true });
+      writeFileSync(resolve(dgRepo, 'src/legacy.js'), [
+        '/* eslint-disable no-console */',
+        '// @ts-ignore',
+        'export function keepLegacy(v) { return v; }',
+      ].join('\n') + '\n');
+      writeFileSync(resolve(dgRepo, 'src/clean.ts'), 'export function cleanFn(x: number): number { return x + 1; }\n');
+      writeFileSync(resolve(dgRepo, 'src/clean.test.ts'), [
+        "import test from 'node:test';",
+        "import assert from 'node:assert/strict';",
+        "import { cleanFn } from './clean.js';",
+        "test('legacy test with ignore', () => {",
+        '  // @ts-ignore',
+        '  /* eslint-disable no-console */',
+        '  assert.equal(cleanFn(1), 2);',
+        '});',
+      ].join('\n') + '\n');
+      execFileSync('git', ['init', '-q'], { cwd: dgRepo });
+      execFileSync('git', ['config', 'user.email', 'test@aegis.local'], { cwd: dgRepo });
+      execFileSync('git', ['config', 'user.name', 'Aegis Test'], { cwd: dgRepo });
+      writeFileSync(resolve(dgRepo, '.gitignore'), '.harness/\nnode_modules\n');
+      execFileSync('git', ['add', '.'], { cwd: dgRepo });
+      execFileSync('git', ['commit', '-q', '-m', 'base'], { cwd: dgRepo });
+
+      // Legado intocado + exceção pontual nomeada + @ts-expect-error justificado + supressão em *.test.ts PASSAM
+      writeFileSync(resolve(dgRepo, 'src/legacy.js'), [
+        '/* eslint-disable no-console */',
+        '// @ts-ignore',
+        'export function keepLegacy(v) { return v + 1; }',
+      ].join('\n') + '\n');
+      writeFileSync(resolve(dgRepo, 'src/clean.ts'), [
+        "import console from 'node:console';",
+        'export function cleanFn(x: number): number {',
+        '  // eslint-disable-next-line no-console',
+        '  console.log(x);',
+        '  // @ts-expect-error contrato externo legado retorna string',
+        "  const n: number = '42';",
+        '  return x + (typeof n === "number" ? n : 1);',
+        '}',
+      ].join('\n') + '\n');
+      writeFileSync(resolve(dgRepo, 'src/clean.test.ts'), [
+        "import test from 'node:test';",
+        "import assert from 'node:assert/strict';",
+        "import { cleanFn } from './clean.js';",
+        "test('suppress in test ok', () => {",
+        '  /* eslint-disable no-console */',
+        '  // @ts-ignore',
+        '  assert.equal(cleanFn(1), 2);',
+        '});',
+      ].join('\n') + '\n');
+      const goodDg = runProductCheck({
+        repositoryRoot: dgRepo,
+        contractPath: resolve(dgRepo, '.harness/runtime/contract.md'),
+        allowPaths: ['src/legacy.js', 'src/clean.ts', 'src/clean.test.ts'],
+      });
+      assert.equal(goodDg.results.find((r) => r.name === 'diff_guard')?.ok, true, `Expected allowed diff_guard exceptions and untouched legacy to pass, got: ${JSON.stringify(goodDg.results)}`);
+      assert.equal(goodDg.ok, true, `Expected full check with named disable and justified ts-expect-error to pass, got: ${JSON.stringify(goodDg.results)}`);
+
+      // Bloco /* eslint-disable no-console */, // eslint-disable-next-line sem regra e @ts-ignore no diff + FALHAM
+      writeFileSync(resolve(dgRepo, 'src/clean.ts'), [
+        '/* eslint-disable no-console */',
+        '// eslint-disable-next-line',
+        '// @ts-ignore',
+        'export function cleanFn(x: number): number { return x + 1; }',
+      ].join('\n') + '\n');
+      const badDg = runProductCheck({
+        repositoryRoot: dgRepo,
+        contractPath: resolve(dgRepo, '.harness/runtime/contract.md'),
+        allowPaths: ['src/legacy.js', 'src/clean.ts', 'src/clean.test.ts'],
+      });
+      const dgStep = badDg.results.find((r) => r.name === 'diff_guard');
+      assert.equal(dgStep?.ok, false);
+      assert.ok(dgStep.details.some((d) => d.includes('/* eslint-disable */')));
+      assert.ok(dgStep.details.some((d) => d.includes('sem regra específica')));
+      assert.ok(dgStep.details.some((d) => d.includes('@ts-ignore')));
+
+      // Segredo em .json dentro de src/ falha inclusive sob --skip-diff
+      writeFileSync(resolve(dgRepo, 'src/config.json'), '{"token": "ghp_1234567890abcdefghijklmnop123456"}\n');
+      const secretSkipDiff = runProductCheck({
+        repositoryRoot: dgRepo,
+        contractPath: resolve(dgRepo, '.harness/runtime/contract.md'),
+        skipDiff: true,
+      });
+      assert.equal(secretSkipDiff.ok, false);
+      assert.ok(secretSkipDiff.results.find((r) => r.name === 'static_checks')?.details.some((d) => d.includes('hardcoded_secret') && d.includes('config.json')));
+      process.stdout.write('  PASS: AC-5 (Diff-Guard balanced directives, untouched legacy, tests exemption, JSON secrets under --skip-diff) verified\n');
+    } finally {
+      rmSync(dgRepo, { recursive: true, force: true });
+    }
+  }
+
+  // 18. AC-6: protectedPaths globs/case-insensitive + Vanilla 0-deps tsconfig.app.json + double cast + .mjs Date() + .mts undeclared import
+  {
+    assert.equal(isProtectedPath('scripts/lib/x.mjs', ['scripts/*']), true);
+    assert.equal(isProtectedPath('scripts/deep/a/b.mjs', ['scripts/**']), true);
+    assert.equal(isProtectedPath('tsconfig.app.json', ['tsconfig*.json']), true);
+    assert.equal(isProtectedPath('src/askesis/tsconfig.app.json', ['src/askesis/tsconfig*.json']), true);
+    assert.equal(isProtectedPath('Package.json', ['package.json'], { caseInsensitive: true }), true);
+    assert.equal(isProtectedPath('Package.json', ['package.json'], { caseInsensitive: false }), false);
+
+    const vanRepo = mkdtempSync(resolve(tmpdir(), 'aegis-vanilla-'));
+    try {
+      cpSync(resolve(rootDir, 'eslint.config.js'), resolve(vanRepo, 'eslint.config.js'));
+      symlinkSync(resolve(rootDir, 'node_modules'), resolve(vanRepo, 'node_modules'), 'dir');
+      mkdirSync(resolve(vanRepo, 'src'), { recursive: true });
+      writeFileSync(resolve(vanRepo, 'package.json'), JSON.stringify({ name: 'vanilla-zero-deps', type: 'module' }));
+      writeFileSync(resolve(vanRepo, 'tsconfig.app.json'), JSON.stringify({
+        compilerOptions: { target: 'ES2022', module: 'NodeNext', moduleResolution: 'NodeNext', strict: true, noEmit: true },
+        include: ['src'],
+      }));
+      writeFileSync(resolve(vanRepo, 'src/ok.ts'), 'export function ok(v: number): number { return v * 2; }\n');
+
+      // Projeto Vanilla 0 deps só com tsconfig.app.json roda tsc -p tsconfig.app.json --noEmit e passa
+      const cleanVan = runProductCheck({ repositoryRoot: vanRepo, contractPath: resolve(vanRepo, '.harness/runtime/contract.md'), skipDiff: true });
+      assert.equal(cleanVan.ok, true, `Expected vanilla tsconfig.app.json project to pass, got: ${JSON.stringify(cleanVan.results)}`);
+      assert.ok(cleanVan.results.some((r) => r.name === 'typecheck' && r.ok));
+
+      // Duplo cast em .ts, Date() em .mjs e import não declarado em .mts falham
+      writeFileSync(resolve(vanRepo, 'src/double_cast.ts'), "export const badCast = ('x' as unknown) as number;\n");
+      writeFileSync(resolve(vanRepo, 'src/bad_date.mjs'), 'export function nowStr() { return Date(); }\n');
+      writeFileSync(resolve(vanRepo, 'src/bad_imp.mts'), "import ghost from 'ghost-undeclared-pkg';\nexport const G: unknown = ghost;\n");
+      const badVan = runProductCheck({ repositoryRoot: vanRepo, contractPath: resolve(vanRepo, '.harness/runtime/contract.md'), skipDiff: true });
+      assert.equal(badVan.ok, false);
+      const eslintDetails = badVan.results.find((r) => r.name === 'eslint')?.details.join('\n') ?? '';
+      assert.ok(eslintDetails.includes('Double type assertion'), `Expected double cast failure in eslint, got: ${eslintDetails}`);
+      assert.ok(eslintDetails.includes('DETERMINISTIC-TIME'), `Expected Date() failure in .mjs, got: ${eslintDetails}`);
+      const staticDetails = badVan.results.find((r) => r.name === 'static_checks')?.details.join('\n') ?? '';
+      assert.ok(staticDetails.includes('ghost-undeclared-pkg'), `Expected undeclared import failure in 0-deps repo, got: ${staticDetails}`);
+      process.stdout.write('  PASS: AC-6 (protectedPaths globs/case, Vanilla 0-deps tsconfig.app.json, double cast, .mjs Date(), .mts undeclared import) verified\n');
+    } finally {
+      rmSync(vanRepo, { recursive: true, force: true });
+    }
+  }
+
+  // 19. AC-7 & AC-8: Parser Markdown com cercas/hierarquia/PT-BR + Regras hard sem bypass por negação/exceção
+  {
+    const mdTemp = mkdtempSync(resolve(tmpdir(), 'aegis-md-arch-'));
+    try {
+      mkdirSync(resolve(mdTemp, 'src'), { recursive: true });
+      writeFileSync(resolve(mdTemp, 'src/a.ts'), 'export const A = 1;\n');
+      writeFileSync(resolve(mdTemp, 'ARCHITECTURE.md'), '- `DETERMINISTIC-TIME` [hard] [forbid: Date.now(), new Date()]: Tempo determinístico.\n');
+
+      // AC-7a: "todo" em português, cerca com # comentario em ## Arquivos, ### Arquivos analisados em ## Escopo e AC-99 fora de ## Casos de prova
+      const ac7PassPath = resolve(mdTemp, 'ac7-pass.md');
+      writeFileSync(ac7PassPath, [
+        '# Contrato AC-7',
+        '## Escopo',
+        '- Precisamos validar todo o fluxo com segurança.',
+        '- Fora do escopo: AC-99.',
+        '### Arquivos analisados',
+        '- `README.md`',
+        '## Arquivos',
+        '```bash',
+        '# comentario dentro de cerca nao trunca secao',
+        '```',
+        '- `src/a.ts`',
+        '## Casos de prova',
+        '- **AC-1:**\n  - Dado: entrada válida\n  - Quando: executa\n  - Então: retorna 1',
+        '- **AC-2:**\n  - Dado: entrada inválida\n  - Quando: executa\n  - Então: lança erro',
+      ].join('\n'));
+      const ac7Pass = verifyContractMarkdown({ repositoryRoot: mdTemp, contractPath: ac7PassPath });
+      assert.equal(ac7Pass.ok, true, `Expected AC-7 valid contract to pass, got: ${ac7Pass.errors.join('; ')}`);
+      assert.deepEqual(extractScenarioIds(readFileSync(ac7PassPath, 'utf8')), ['AC-1', 'AC-2']);
+
+      // AC-7b: subseção ### Extras com package.json dentro de ## Arquivos DEVE falhar
+      const ac7FailPath = resolve(mdTemp, 'ac7-fail.md');
+      writeFileSync(ac7FailPath, [
+        '# Contrato AC-7 fail',
+        '## Escopo',
+        '- Validar todo o fluxo.',
+        '## Arquivos',
+        '- `src/a.ts`',
+        '### Extras',
+        '- `package.json`',
+        '## Casos de prova',
+        '- **AC-1:**\n  - Dado: x\n  - Quando: y\n  - Então: z',
+        '- **AC-2:**\n  - Dado: p\n  - Quando: q\n  - Então: r',
+      ].join('\n'));
+      const ac7Fail = verifyContractMarkdown({ repositoryRoot: mdTemp, contractPath: ac7FailPath });
+      assert.equal(ac7Fail.ok, false);
+      assert.ok(ac7Fail.errors.some((e) => e.includes('package.json')));
+
+      // AC-8: Exceção aprovada e "Sem bibliotecas externas, usar Date.now()" falham; negações legítimas passam
+      const makeAc8 = (name, scopeLine) => {
+        const p = resolve(mdTemp, `${name}.md`);
+        writeFileSync(p, [
+          '# Contrato AC-8',
+          '## Escopo',
+          `- ${scopeLine}`,
+          '## Arquivos',
+          '- `src/a.ts`',
+          '## Casos de prova',
+          '- **AC-1:**\n  - Dado: a\n  - Quando: b\n  - Então: c',
+          '- **AC-2:**\n  - Dado: d\n  - Quando: e\n  - Então: f',
+        ].join('\n'));
+        return verifyContractMarkdown({ repositoryRoot: mdTemp, contractPath: p });
+      };
+
+      assert.equal(makeAc8('exc', 'Exceção aprovada: usar Date.now()').ok, false, '"Exceção aprovada: usar Date.now()" must fail');
+      assert.equal(makeAc8('sem-usar', 'Sem bibliotecas externas, usar Date.now()').ok, false, '"Sem bibliotecas externas, usar Date.now()" must fail');
+      assert.equal(makeAc8('evitar', 'Evitar Date.now() e new Date()').ok, true, '"Evitar Date.now() e new Date()" must pass');
+      assert.equal(makeAc8('nao-utilizar', 'Não utilizar relógio implícito do sistema nem Date.now() ou new Date()').ok, true, '"Não utilizar ... nem Date.now() ou new Date()" must pass');
+
+      process.stdout.write('  PASS: AC-7 (Markdown fences/hierarchy/PT-BR todo/scoped AC-*) and AC-8 (hard rules negation/exception hardening) verified\n');
+    } finally {
+      rmSync(mdTemp, { recursive: true, force: true });
     }
   }
 } finally {

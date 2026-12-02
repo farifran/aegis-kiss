@@ -5,9 +5,9 @@ import process from 'node:process';
 import { buildDemandBrief, renderBriefMarkdown } from './lib/brief_renderer.mjs';
 import {
   clearContractVerificationStamp,
-  computeContractDigest,
-  readContractVerificationStamp,
   readSafeContractText,
+  resolveGitHeadSha,
+  validateContractStamp,
   verifyContractMarkdown,
   writeContractVerificationStamp,
 } from './lib/contract_verifier.mjs';
@@ -30,8 +30,8 @@ function printHelp() {
     '  ./aegis brief --issue [id|arquivo]    Captura issue (gh ou arquivo) e gera brief.md',
     '  ./aegis "<demanda>"                   Atalho direto para ./aegis brief "<demanda>"',
     '  ./aegis --issue [id|arquivo]          Atalho direto para ./aegis brief --issue [ref]',
-    '  ./aegis verify-contract [caminho]     Valida caminhos, linhas, fronteira e cenários do contract.md',
-    '  ./aegis check [opções]                Valida fronteira, escopo, tsc, eslint, static_checks e testes',
+    '  ./aegis verify-contract [caminho]     Valida caminhos, linhas, fronteira, AC-* e grava selo',
+    '  ./aegis check [opções]                Valida fronteira, escopo, diff-guard, tsc, eslint, static_checks e testes',
     '  ./aegis guard-path <caminho>          Retorna exit 0 só se a IA puder editar o caminho (hooks de IDE)',
     '  ./aegis status                        Exibe estado atual do brief, contrato e frescor de src/',
     '  ./aegis clean                         Limpa .harness/runtime/ (preserva src/ e lexicon.json)',
@@ -41,10 +41,14 @@ function printHelp() {
     '  --json                                Também imprime o JSON estruturado do brief no stdout',
     '  --files src/a.ts,src/b.ts             Prioriza caminhos específicos no Discovery',
     '',
+    'Opções de verify-contract:',
+    '  --dry-run                             Valida o rascunho sem gravar nem apagar contract-verified.json',
+    '',
     'Opções de check / guard-path:',
+    '  --json                                Imprime resultado estruturado em JSON no stdout (mantém exit 0/1)',
     '  --allow src/a.ts,src/b.ts             Modo rápido (bug trivial) sem exigir contract.md',
     '  --allow-outside arquivo               Exceção humana explícita fora de src/ (somente no check)',
-    '  --skip-diff                           Pula checagem de escopo git no check',
+    '  --skip-diff                           Pula checagem de escopo git e diff-guard no check',
   ].join('\n') + '\n');
 }
 
@@ -111,11 +115,13 @@ async function handleBrief(paths, args) {
     sourceRef,
   });
   const markdown = renderBriefMarkdown(brief);
+  const baseCommitSha = resolveGitHeadSha(paths.root);
 
   await Promise.all([
     writeFileAtomic(paths.briefMdPath, markdown),
     writeFileAtomic(paths.briefMetaPath, `${JSON.stringify({
       schema: 'aegis.brief_meta.v1',
+      baseCommitSha,
       sourceSnapshotDigest: brief.sourceSnapshotDigest,
       sourceRef: brief.sourceRef,
       excerptedPaths: brief.coverage.excerptedPaths,
@@ -140,12 +146,23 @@ async function handleBrief(paths, args) {
 }
 
 async function handleVerifyContract(paths, args) {
-  if (args.length > 1) throw new Error('invalid_verify_contract_arity');
+  let dryRun = false;
+  let rawPath = null;
+  for (const arg of args) {
+    if (arg === '--dry-run') {
+      dryRun = true;
+    } else if (arg.startsWith('--')) {
+      throw new Error(`unknown_flag:${arg}`);
+    } else if (!rawPath) {
+      rawPath = arg;
+    } else {
+      throw new Error('invalid_verify_contract_arity');
+    }
+  }
   let targetPath = paths.contractMdPath;
-  if (args[0]) {
-    if (args[0].startsWith('--')) throw new Error(`unknown_flag:${args[0]}`);
-    const relContract = normalizeRepoRelativePath(paths.root, args[0]);
-    if (!relContract) throw new Error(`invalid_contract_path:${args[0]}`);
+  if (rawPath) {
+    const relContract = normalizeRepoRelativePath(paths.root, rawPath);
+    if (!relContract) throw new Error(`invalid_contract_path:${rawPath}`);
     targetPath = resolve(paths.root, relContract);
   }
   const meta = readBriefMeta(paths);
@@ -156,27 +173,36 @@ async function handleVerifyContract(paths, args) {
   });
 
   const isActiveContract = targetPath === paths.contractMdPath;
+  const currentHead = resolveGitHeadSha(paths.root);
+  if (!dryRun && isActiveContract && meta?.baseCommitSha && meta.baseCommitSha !== currentHead) {
+    result.errors.push(
+      `HEAD atual (${currentHead ?? 'ausente'}) difere do commit base do último brief (${meta.baseCommitSha}); rode ./aegis brief novamente antes de validar o contrato.`,
+    );
+    result.ok = false;
+  }
+
   if (result.ok) {
-    if (isActiveContract) {
+    if (!dryRun && isActiveContract) {
       await writeContractVerificationStamp({
         stampPath: paths.contractVerifiedPath,
         contractText: result.contractText,
         sourceRoots: result.sourceRoots,
         authorizedPaths: result.authorizedPaths,
+        baseCommitSha: meta?.baseCommitSha ?? currentHead,
       });
     }
     process.stdout.write([
-      `[AEGIS][CONTRACT] PASS (${result.scenarioCount} cenários, ${result.authorizedPaths.length} arquivo(s) autorizado(s), workspace: ${result.workspaceFreshness})`,
+      `[AEGIS][CONTRACT] PASS${dryRun ? ' [DRY-RUN]' : ''} (${result.scenarioCount} cenários, ${result.authorizedPaths.length} arquivo(s) autorizado(s), workspace: ${result.workspaceFreshness})`,
       ...result.warnings.map((w) => `- AVISO: ${w}`),
     ].join('\n') + '\n');
     return;
   }
 
-  if (isActiveContract) {
+  if (!dryRun && isActiveContract) {
     clearContractVerificationStamp(paths.contractVerifiedPath);
   }
   process.stderr.write([
-    `[AEGIS][CONTRACT] FAIL (${result.errors.length} erro(s))`,
+    `[AEGIS][CONTRACT] FAIL${dryRun ? ' [DRY-RUN]' : ''} (${result.errors.length} erro(s))`,
     ...result.errors.map((e) => `- ${e}`),
     ...result.warnings.map((w) => `- AVISO: ${w}`),
   ].join('\n') + '\n');
@@ -185,12 +211,15 @@ async function handleVerifyContract(paths, args) {
 
 function handleCheck(paths, args) {
   let skipDiff = false;
+  let emitJson = false;
   const allowPaths = [];
   const allowOutsidePaths = [];
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
     if (arg === '--skip-diff') {
       skipDiff = true;
+    } else if (arg === '--json') {
+      emitJson = true;
     } else if (arg === '--allow' || arg === '--allow-outside') {
       const next = args[i + 1];
       if (!next || next.startsWith('--')) throw new Error(`missing_argument_for:${arg}`);
@@ -208,6 +237,11 @@ function handleCheck(paths, args) {
     allowPaths,
     allowOutsidePaths,
   });
+  if (emitJson) {
+    process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+    if (!report.ok) process.exitCode = 1;
+    return;
+  }
   const formatted = formatCheckReport(report);
   if (report.ok) {
     process.stdout.write(formatted);
@@ -220,9 +254,12 @@ function handleCheck(paths, args) {
 function handleGuardPath(paths, args) {
   const allowPaths = [];
   let targetPath = null;
+  let emitJson = false;
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
-    if (arg === '--allow') {
+    if (arg === '--json') {
+      emitJson = true;
+    } else if (arg === '--allow') {
       const next = args[i + 1];
       if (!next || next.startsWith('--')) throw new Error('missing_argument_for:--allow');
       allowPaths.push(...next.split(',').map((s) => s.trim()).filter(Boolean));
@@ -243,6 +280,11 @@ function handleGuardPath(paths, args) {
     contractVerifiedPath: paths.contractVerifiedPath,
     allowPaths,
   });
+  if (emitJson) {
+    process.stdout.write(`${JSON.stringify(decision, null, 2)}\n`);
+    if (!decision.allowed) process.exitCode = 1;
+    return;
+  }
   if (decision.allowed) {
     process.stdout.write(`[AEGIS][GUARD] ALLOW ${decision.path}\n`);
     return;
@@ -256,8 +298,14 @@ function handleStatus(paths) {
   const hasBrief = existsSync(paths.briefMdPath);
   const contractRead = readSafeContractText(paths.contractMdPath);
   const hasContract = contractRead.status === 'OK';
-  const stamp = hasContract ? readContractVerificationStamp(paths.contractVerifiedPath) : null;
-  const contractVerified = Boolean(stamp && stamp.contractDigest === computeContractDigest(contractRead.text));
+  const stampCheck = hasContract
+    ? validateContractStamp({
+      repositoryRoot: paths.root,
+      contractPath: paths.contractMdPath,
+      stampPath: paths.contractVerifiedPath,
+    })
+    : { ok: false };
+  const contractVerified = stampCheck.ok;
   const freshness = inspectWorkspaceFreshness(paths.root, meta?.sourceSnapshotDigest ?? null);
   process.stdout.write(`${JSON.stringify({
     status: hasContract ? (contractVerified ? 'CONTRACT_VERIFIED' : 'CONTRACT_PRESENT') : (hasBrief ? 'BRIEF_READY' : 'IDLE'),

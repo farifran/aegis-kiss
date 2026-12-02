@@ -43,16 +43,26 @@ function validateCommandArgv(raw, fieldName) {
   return [...raw];
 }
 
+const defaultCaseInsensitiveFs = process.platform === 'darwin' || process.platform === 'win32';
+
+function escapeRegexExceptStar(value) {
+  return value.replace(/[.+?^${}()|[\]\\]/gu, '\\$&').replaceAll('*', '[^/]*');
+}
+
 function normalizeProtectedEntry(raw) {
   if (typeof raw !== 'string') return null;
   const trimmed = raw.trim().replace(/^\.\//u, '');
   if (!trimmed || trimmed.includes('..') || trimmed.startsWith('/')) return null;
+  if (/\/\*+$/u.test(trimmed)) {
+    const base = trimmed.replace(/\/\*+$/u, '').replace(/\/+$/u, '');
+    return base ? `${base}/` : null;
+  }
   return trimmed.endsWith('/') ? `${trimmed.replace(/\/+$/u, '')}/` : trimmed.replace(/\/+$/u, '');
 }
 
 /**
  * Lê configuração opcional do projeto em `.harness/config/project.json` (fora de `src/`).
- * Permite definir `projectRoot`, `sourceRoots`, `protectedPaths` e comandos customizados
+ * Permite definir `projectRoot`, `sourceRoots`, `protectedPaths`, `testReportFile` e comandos customizados
  * (ex.: Vitest, `tsconfig.app.json`, ESLint próprio e guardrails) sem alterar código do harness.
  */
 export function loadProjectConfig(repositoryRoot) {
@@ -60,6 +70,7 @@ export function loadProjectConfig(repositoryRoot) {
     projectRoot: null,
     sourceRoots: null,
     protectedPaths: [],
+    testReportFile: null,
     typecheckCommand: undefined,
     lintCommand: undefined,
     testCommand: undefined,
@@ -101,6 +112,18 @@ export function loadProjectConfig(repositoryRoot) {
     ? [...new Set(parsed.protectedPaths.map(normalizeProtectedEntry).filter(Boolean))]
     : [];
 
+  let testReportFile = null;
+  if (parsed.testReportFile !== undefined && parsed.testReportFile !== null) {
+    if (typeof parsed.testReportFile !== 'string') {
+      throw new Error('invalid_project_config:testReportFile');
+    }
+    const cleanReport = parsed.testReportFile.trim().replace(/^\.\//u, '');
+    if (!cleanReport || cleanReport.startsWith('/') || isAbsolute(cleanReport) || cleanReport.split(/[\\/]/u).includes('..')) {
+      throw new Error(`invalid_project_config:testReportFile:${parsed.testReportFile}`);
+    }
+    testReportFile = cleanReport.replaceAll('\\', '/');
+  }
+
   const extraChecks = [];
   if (Array.isArray(parsed.extraChecks)) {
     for (const item of parsed.extraChecks) {
@@ -117,6 +140,7 @@ export function loadProjectConfig(repositoryRoot) {
     projectRoot,
     sourceRoots,
     protectedPaths,
+    testReportFile,
     typecheckCommand: validateCommandArgv(parsed.typecheckCommand, 'typecheckCommand'),
     lintCommand: validateCommandArgv(parsed.lintCommand, 'lintCommand'),
     testCommand: validateCommandArgv(parsed.testCommand, 'testCommand'),
@@ -226,13 +250,23 @@ export function isInsideProductRoots(relPath, sourceRoots) {
   return sourceRoots.some((root) => relPath === root || relPath.startsWith(`${root}/`));
 }
 
-export function isProtectedPath(relPath, protectedPaths = []) {
-  if (!Array.isArray(protectedPaths) || protectedPaths.length === 0) return false;
-  return protectedPaths.some((entry) => (
-    entry.endsWith('/')
-      ? (relPath === entry.slice(0, -1) || relPath.startsWith(entry))
-      : relPath === entry
-  ));
+export function isProtectedPath(relPath, protectedPaths = [], { caseInsensitive = defaultCaseInsensitiveFs } = {}) {
+  if (!relPath || !Array.isArray(protectedPaths) || protectedPaths.length === 0) return false;
+  const candidate = caseInsensitive ? relPath.toLowerCase() : relPath;
+  return protectedPaths.some((rawEntry) => {
+    const entry = normalizeProtectedEntry(rawEntry);
+    if (!entry) return false;
+    if (entry.endsWith('/')) {
+      const normEntry = caseInsensitive ? entry.toLowerCase() : entry;
+      return candidate === normEntry.slice(0, -1) || candidate.startsWith(normEntry);
+    }
+    if (entry.includes('*')) {
+      const re = new RegExp(`^${escapeRegexExceptStar(entry)}$`, caseInsensitive ? 'iu' : 'u');
+      return re.test(relPath);
+    }
+    const normEntry = caseInsensitive ? entry.toLowerCase() : entry;
+    return candidate === normEntry;
+  });
 }
 
 export function isEditableProductPath(relPath, sourceRoots, protectedPaths = []) {
@@ -376,6 +410,7 @@ export function observeWorkspace(repositoryRoot, {
   cachedSnapshotDigest = null,
   sourceRoots = null,
   singleFileByteLimit = maxSingleFileBytes,
+  skipSkeleton = false,
 } = {}) {
   const effectiveRoots = resolveSourceRoots(repositoryRoot, sourceRoots);
   const projectConfig = loadProjectConfig(repositoryRoot);
@@ -504,10 +539,11 @@ export function observeWorkspace(repositoryRoot, {
 
   const sourceSnapshotDigest = computeSourceSnapshotDigest(files, ignoredEntries, effectiveRoots);
   const canReuseCache = isReusableWorkspaceSkeleton(cachedWorkspaceSkeleton)
-    && (cachedSnapshotDigest === null || cachedSnapshotDigest === sourceSnapshotDigest);
-  const workspaceSkeleton = canReuseCache
-    ? cachedWorkspaceSkeleton
-    : buildWorkspaceSkeleton(sourceRecords);
+    && cachedSnapshotDigest !== null
+    && cachedSnapshotDigest === sourceSnapshotDigest;
+  const workspaceSkeleton = skipSkeleton
+    ? null
+    : (canReuseCache ? cachedWorkspaceSkeleton : buildWorkspaceSkeleton(sourceRecords));
   const hasTextSource = files.some(({ kind }) => kind === 'UTF8_TEXT');
 
   const discovery = {
@@ -535,7 +571,7 @@ export function inspectWorkspaceFreshness(repositoryRoot, expectedSnapshotDigest
     return { workspaceFreshness: 'NO_BASELINE' };
   }
   try {
-    const currentSnapshotDigest = discoverWorkspace(repositoryRoot, options).sourceSnapshotDigest;
+    const currentSnapshotDigest = discoverWorkspace(repositoryRoot, { ...options, skipSkeleton: true }).sourceSnapshotDigest;
     return {
       workspaceFreshness: currentSnapshotDigest === expectedSnapshotDigest
         ? 'MATCHES_BASELINE'

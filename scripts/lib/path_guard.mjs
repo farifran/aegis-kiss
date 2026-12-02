@@ -1,8 +1,7 @@
 import { dirname, resolve } from 'node:path';
 import {
-  computeContractDigest,
-  readContractVerificationStamp,
   readSafeContractText,
+  validateContractStamp,
   verifyContractMarkdown,
 } from './contract_verifier.mjs';
 import {
@@ -26,13 +25,6 @@ export {
   isProtectedPath,
   normalizeRepoRelativePath,
 };
-
-function sameRoots(left, right) {
-  return Array.isArray(left)
-    && Array.isArray(right)
-    && left.length === right.length
-    && left.every((item, idx) => item === right[idx]);
-}
 
 /**
  * Avalia se um caminho pode ser editado pela IA em modo produto (para hooks de IDE).
@@ -126,13 +118,17 @@ export function evaluateGuardPath({
   }
 
   const stampPath = contractVerifiedPath ?? resolve(dirname(contractPath), 'contract-verified.json');
-  const stamp = readContractVerificationStamp(stampPath);
-  const currentDigest = computeContractDigest(contractRead.text);
-  if (!stamp || stamp.contractDigest !== currentDigest || !sameRoots(stamp.sourceRoots, roots)) {
+  const stampCheck = validateContractStamp({
+    repositoryRoot,
+    contractPath,
+    stampPath,
+    sourceRoots: roots,
+  });
+  if (!stampCheck.ok) {
     return {
       allowed: false,
       path: relPath,
-      reason: 'contract.md ainda não foi validado (ou foi alterado após validação); rode ./aegis verify-contract antes de editar arquivos de produto.',
+      reason: stampCheck.reason,
     };
   }
 

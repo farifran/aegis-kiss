@@ -1,12 +1,17 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { isBuiltin } from 'node:module';
-import { join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import process from 'node:process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { escapeRegex } from './canonical_json.mjs';
 import {
   countContractScenarios,
   extractAuthorizedPaths,
   extractScenarioIds,
   readSafeContractText,
+  resolveGitHeadSha,
+  validateContractStamp,
   verifyContractMarkdown,
 } from './contract_verifier.mjs';
 import {
@@ -21,11 +26,17 @@ import { loadProjectConfig, resolveSourceRoots } from './workspace_observer.mjs'
 import {
   extractActiveTestCases,
   extractAstImports,
+  inspectTestFileAssertions,
   loadTsconfigPathAliases,
 } from './workspace_skeleton.mjs';
 
 const stepTimeoutMs = 60_000;
 const stepMaxBufferBytes = 10 * 1024 * 1024;
+const maxSecretScanBytes = 512 * 1024;
+const codeFilePattern = /\.(?:ts|tsx|js|jsx|mjs|cjs|mts|cts)$/u;
+const skippedSecretFilenames = new Set([
+  'package-lock.json', 'yarn.lock', 'pnpm-lock.yaml', 'bun.lock', 'bun.lockb',
+]);
 const secretPatterns = [
   /\b(?:ghp|gho|ghs)_[A-Za-z0-9_]{30,}\b/u,
   /\bgithub_pat_[A-Za-z0-9_]{20,}\b/u,
@@ -36,15 +47,11 @@ const secretPatterns = [
   /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/u,
 ];
 
-function escapeRegex(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-}
-
 function matchesScenarioId(title, id) {
   return new RegExp(`(?<![A-Za-z0-9-])${escapeRegex(id)}(?![A-Za-z0-9-])`, 'u').test(title);
 }
 
-function runStep(command, args, cwd, { trimOutput = true } = {}) {
+function runStep(command, args, cwd, { trimOutput = true, env } = {}) {
   try {
     const stdout = execFileSync(command, args, {
       cwd,
@@ -52,6 +59,7 @@ function runStep(command, args, cwd, { trimOutput = true } = {}) {
       stdio: ['ignore', 'pipe', 'pipe'],
       timeout: stepTimeoutMs,
       maxBuffer: stepMaxBufferBytes,
+      ...(env ? { env } : {}),
     });
     return { ok: true, output: trimOutput ? stdout.trimEnd() : stdout };
   } catch (error) {
@@ -126,22 +134,23 @@ function runStaticChecks({ repositoryRoot, existingRoots, projectDir = repositor
   const violations = [];
   const declared = loadDeclaredPackages(projectDir) ?? loadDeclaredPackages(repositoryRoot);
   const pathAliases = loadTsconfigPathAliases(projectDir);
-  const codeFiles = [];
+  const allFiles = [];
 
   for (const rootRel of existingRoots) {
     collectFilesMatching(
       resolve(repositoryRoot, rootRel),
-      (f) => /\.(?:ts|tsx|js|jsx|mjs|cjs|mts|cts)$/u.test(f),
-      codeFiles,
+      () => true,
+      allFiles,
     );
   }
 
-  for (const absFile of codeFiles) {
+  for (const absFile of allFiles) {
     const relPath = relative(repositoryRoot, absFile).replaceAll(sep, '/');
     if (isProtectedPath(relPath, protectedPaths)) continue;
-    const content = readFileSync(absFile, 'utf8');
+    const isCode = codeFilePattern.test(absFile);
 
-    if (declared && declared.size > 0) {
+    if (isCode && declared) {
+      const content = readFileSync(absFile, 'utf8');
       const seenUndeclared = new Set();
       for (const imp of extractAstImports(relPath, content)) {
         const spec = imp.specifier;
@@ -154,8 +163,12 @@ function runStaticChecks({ repositoryRoot, existingRoots, projectDir = repositor
       }
     }
 
-    if (!isProductTestPath(relPath)) {
-      const lines = content.split('\n');
+    if (!isProductTestPath(relPath) && !skippedSecretFilenames.has(basename(absFile))) {
+      const size = statSync(absFile).size;
+      if (size > maxSecretScanBytes) continue;
+      const buf = readFileSync(absFile);
+      if (buf.includes(0)) continue;
+      const lines = buf.toString('utf8').split('\n');
       for (let i = 0; i < lines.length; i += 1) {
         if (secretPatterns.some((re) => re.test(lines[i]))) {
           violations.push(`hardcoded_secret detectado em ${relPath}:L${i + 1}`);
@@ -167,55 +180,165 @@ function runStaticChecks({ repositoryRoot, existingRoots, projectDir = repositor
   return { ok: violations.length === 0, violations };
 }
 
-function parseGitPorcelainZ(porcelainZOutput) {
-  const tokens = porcelainZOutput.split('\0');
-  const entriesByPath = new Map();
-  const upsert = (path, { deleted }) => {
-    const prev = entriesByPath.get(path);
-    entriesByPath.set(path, {
-      path,
-      deleted: prev ? (prev.deleted && deleted) : deleted,
-    });
-  };
+function upsertGitEntry(entriesByPath, path, deleted) {
+  if (!path) return;
+  const prev = entriesByPath.get(path);
+  entriesByPath.set(path, { path, deleted: prev ? (prev.deleted && deleted) : deleted });
+}
 
+function parseGitPorcelainZ(output) {
+  const tokens = output.split('\0');
+  const entriesByPath = new Map();
+  const untrackedFiles = new Set();
   for (let i = 0; i < tokens.length; i += 1) {
     const entry = tokens[i];
     if (!entry || entry.length < 4) continue;
     const status = entry.slice(0, 2);
     const firstPath = entry.slice(3);
-    if (firstPath) {
-      upsert(firstPath, { deleted: status.includes('D') });
-    }
+    upsertGitEntry(entriesByPath, firstPath, status.includes('D'));
+    if (status === '??' && firstPath) untrackedFiles.add(firstPath);
     if (status.includes('R') || status.includes('C')) {
-      const origPath = tokens[i + 1];
-      if (origPath) {
-        upsert(origPath, { deleted: status.includes('R') });
-      }
+      upsertGitEntry(entriesByPath, tokens[i + 1], status.includes('R'));
+      i += 1;
+    }
+  }
+  return { entries: [...entriesByPath.values()], untrackedFiles };
+}
+
+function parseGitNameStatusZ(output) {
+  const tokens = output.split('\0');
+  const entriesByPath = new Map();
+  for (let i = 0; i < tokens.length; i += 1) {
+    const code = tokens[i]?.[0];
+    if (!code) continue;
+    if (code === 'R' || code === 'C') {
+      upsertGitEntry(entriesByPath, tokens[i + 1], code === 'R');
+      upsertGitEntry(entriesByPath, tokens[i + 2], false);
+      i += 2;
+    } else {
+      upsertGitEntry(entriesByPath, tokens[i + 1], code === 'D');
       i += 1;
     }
   }
   return [...entriesByPath.values()];
 }
 
-/**
- * Vigia TODO o git status do repositório (`--porcelain -z -uall`, fail-closed):
- * - Ignora apenas .harness/runtime/ (artefatos transitórios do Aegis).
- * - Valida tanto origem quanto destino em renames/cópias (`R`/`C`).
- * - Qualquer arquivo fora das raízes de produto (padrão: src/) FALHA, salvo
- *   se explicitamente listado pelo humano em --allow-outside.
- * - Dentro das raízes de produto, bloqueia symlinks, exige aderência a --allow ou contract.md,
- *   impede edição/exclusão de testes alheios e valida estrutura do contrato quando ativo.
- */
-function checkGitScope({
-  repositoryRoot,
-  contractPath,
-  sourceRoots,
-  protectedPaths = [],
-  allowPaths = [],
-  allowOutsidePaths = [],
-}) {
+function checkCommentDirectives(kind, raw, loc, violations) {
+  const clean = kind === 'block' ? raw.replace(/^\/\*/u, '').replace(/\*\/$/u, '') : raw.replace(/^\/\//u, '');
+  if (kind === 'block' && /^\s*\*?\s*eslint-disable\b/iu.test(clean)) {
+    violations.push(`diff_guard: diretiva de bloco /* eslint-disable */ proibida em ${loc}`);
+  } else if (kind === 'line') {
+    const m = clean.match(/^\s*eslint-disable(-next-line|-line)?\b(.*)$/iu);
+    if (m) {
+      const variant = m[1] ?? '';
+      const rules = (m[2] ?? '').split(/\s+--/u)[0].trim();
+      if (!variant) violations.push(`diff_guard: supressão global '// eslint-disable' proibida em ${loc}`);
+      else if (!/^[a-z0-9@/_-]+(?:\s*,\s*[a-z0-9@/_-]+)*$/iu.test(rules)) {
+        violations.push(`diff_guard: '// eslint-disable${variant}' sem regra específica nomeada em ${loc}`);
+      }
+    }
+  }
+  if (/@ts-ignore\b/u.test(clean)) violations.push(`diff_guard: diretiva '@ts-ignore' proibida em ${loc}`);
+  if (/@ts-nocheck\b/u.test(clean)) violations.push(`diff_guard: diretiva '@ts-nocheck' proibida em ${loc}`);
+  const exp = clean.match(/@ts-expect-error\b(.*)$/u);
+  if (exp && exp[1].replace(/^[\s:-]+/u, '').trim().length < 8) {
+    violations.push(`diff_guard: '@ts-expect-error' exige descrição >= 8 caracteres em ${loc}`);
+  }
+}
+
+function inspectFileForDiffGuard(repositoryRoot, relPath, violations, addedLineSet = null) {
+  const absPath = resolve(repositoryRoot, relPath);
+  if (!existsSync(absPath)) return;
+  const lines = readFileSync(absPath, 'utf8').split('\n');
+  let inBlock = false;
+  for (let idx = 0; idx < lines.length; idx += 1) {
+    const line = lines[idx];
+    const lineNum = idx + 1;
+    const loc = `${relPath}:L${lineNum}`;
+    const lineViolations = [];
+    let i = 0;
+    let quote = null;
+    if (inBlock) {
+      const end = line.indexOf('*/');
+      checkCommentDirectives('block', end === -1 ? line : line.slice(0, end + 2), loc, lineViolations);
+      if (end === -1) {
+        if (!addedLineSet || addedLineSet.has(lineNum)) violations.push(...lineViolations);
+        continue;
+      }
+      inBlock = false;
+      i = end + 2;
+    }
+    while (i < line.length) {
+      const ch = line[i];
+      if (quote) {
+        if (ch === '\\') { i += 2; continue; }
+        if (ch === quote) quote = null;
+      } else if (ch === '\'' || ch === '"' || ch === '`') {
+        quote = ch;
+      } else if (ch === '/' && line[i + 1] === '/') {
+        checkCommentDirectives('line', line.slice(i), loc, lineViolations);
+        break;
+      } else if (ch === '/' && line[i + 1] === '*') {
+        const end = line.indexOf('*/', i + 2);
+        checkCommentDirectives('block', end === -1 ? line.slice(i) : line.slice(i, end + 2), loc, lineViolations);
+        if (end === -1) { inBlock = true; break; }
+        i = end + 2;
+        continue;
+      }
+      i += 1;
+    }
+    if (!addedLineSet || addedLineSet.has(lineNum)) violations.push(...lineViolations);
+  }
+}
+
+function runDiffGuard({ repositoryRoot, changedProductFiles, baseCommitSha = null, untrackedFiles = new Set(), protectedPaths = [] }) {
   const violations = [];
+  const targets = changedProductFiles.filter(
+    (rel) => !isProtectedPath(rel, protectedPaths) && !isProductTestPath(rel) && existsSync(resolve(repositoryRoot, rel)),
+  );
+  if (targets.length === 0) return { ok: true, violations };
+
+  const diffRef = baseCommitSha ?? resolveGitHeadSha(repositoryRoot);
+  const tracked = [];
+  for (const rel of targets) {
+    if (!diffRef || untrackedFiles.has(rel)) inspectFileForDiffGuard(repositoryRoot, rel, violations);
+    else tracked.push(rel);
+  }
+
+  if (tracked.length > 0) {
+    const diffRes = runStep('git', ['-c', 'core.quotepath=false', 'diff', '-U0', diffRef, '--', ...tracked], repositoryRoot, { trimOutput: false });
+    if (!diffRes.ok) return { ok: false, violations: [...violations, 'diff_guard: falha ao executar git diff para inspecionar linhas adicionadas.'] };
+    const addedByFile = new Map();
+    let curFile = '';
+    let curLine = 0;
+    for (const raw of diffRes.output.split('\n')) {
+      if (raw.startsWith('+++ b/')) { curFile = raw.slice(6); curLine = 0; }
+      else if (raw.startsWith('@@ ')) { curLine = Number.parseInt(raw.match(/\+(\d+)/u)?.[1] ?? '0', 10); }
+      else if (raw.startsWith('+') && !raw.startsWith('+++') && curFile && curLine > 0) {
+        if (!addedByFile.has(curFile)) addedByFile.set(curFile, new Set());
+        addedByFile.get(curFile).add(curLine);
+        curLine += 1;
+      }
+    }
+    for (const [rel, addedSet] of addedByFile) inspectFileForDiffGuard(repositoryRoot, rel, violations, addedSet);
+  }
+  return { ok: violations.length === 0, violations };
+}
+
+/**
+ * Vigia o escopo git do repositório (ancorado em baseCommitSha quando houver contrato validado, fail-closed).
+ */
+function checkGitScope({ repositoryRoot, contractPath, sourceRoots, protectedPaths = [], allowPaths = [], allowOutsidePaths = [] }) {
+  const violations = [];
+  const warnings = [];
   const normalizedAllow = [];
+  let baseCommitSha = null;
+  let untrackedFiles = new Set();
+  const failScope = (msg) => {
+    violations.push(msg);
+    return { skipped: false, ok: false, changedProductFiles: [], changedTestFiles: [], baseCommitSha, untrackedFiles, violations, warnings };
+  };
+
   for (const raw of allowPaths) {
     const rel = normalizeRepoRelativePath(repositoryRoot, raw);
     if (!rel || !isEditableProductPath(rel, sourceRoots, protectedPaths) || sourceRoots.includes(rel)) {
@@ -224,47 +347,41 @@ function checkGitScope({
       normalizedAllow.push(rel);
     }
   }
+  const normalizedOutside = new Set(allowOutsidePaths.map((raw) => normalizeRepoRelativePath(repositoryRoot, raw)).filter(Boolean));
 
-  const normalizedOutside = new Set(
-    allowOutsidePaths
-      .map((raw) => normalizeRepoRelativePath(repositoryRoot, raw))
-      .filter(Boolean),
-  );
-
-  const gitCheck = runStep('git', ['rev-parse', '--is-inside-work-tree'], repositoryRoot);
-  if (!gitCheck.ok) {
-    violations.push('Repositório git ausente ou inacessível; não é possível validar fronteira de escopo (use --skip-diff se intencional).');
-    return {
-      skipped: false,
-      ok: false,
-      changedProductFiles: [],
-      changedTestFiles: [],
-      violations,
-    };
-  }
-
-  const statusRes = runStep(
-    'git',
-    ['-c', 'core.quotepath=false', 'status', '--porcelain', '-z', '-uall'],
-    repositoryRoot,
-    { trimOutput: false },
-  );
-  if (!statusRes.ok) {
-    violations.push('Falha ao executar git status; não é possível validar fronteira de escopo.');
-    return {
-      skipped: false,
-      ok: false,
-      changedProductFiles: [],
-      changedTestFiles: [],
-      violations,
-    };
+  if (!runStep('git', ['rev-parse', '--is-inside-work-tree'], repositoryRoot).ok) {
+    return failScope('Repositório git ausente ou inacessível; não é possível validar fronteira de escopo (use --skip-diff se intencional).');
   }
 
   const contractRead = readSafeContractText(contractPath);
-  if (contractRead.status === 'SYMLINK_OR_INVALID') {
-    violations.push('contract.md não pode ser symlink ou não-arquivo.');
-  }
+  if (contractRead.status === 'SYMLINK_OR_INVALID') violations.push('contract.md não pode ser symlink ou não-arquivo.');
   const hasContract = contractRead.status === 'OK';
+
+  if (hasContract && normalizedAllow.length > 0) {
+    warnings.push('--allow ativo: contract.md presente foi desativado para esta checagem.');
+  } else if (hasContract) {
+    const stampCheck = validateContractStamp({ repositoryRoot, contractPath, sourceRoots });
+    if (!stampCheck.ok) violations.push(stampCheck.reason);
+    else baseCommitSha = stampCheck.baseCommitSha;
+  }
+
+  let changedEntries = [];
+  if (baseCommitSha) {
+    const diffRes = runStep('git', ['-c', 'core.quotepath=false', 'diff', '--name-status', '-z', baseCommitSha], repositoryRoot, { trimOutput: false });
+    const untRes = runStep('git', ['-c', 'core.quotepath=false', 'ls-files', '--others', '--exclude-standard', '-z'], repositoryRoot, { trimOutput: false });
+    if (!diffRes.ok || !untRes.ok) return failScope('Falha ao executar git diff/ls-files contra baseCommitSha; não é possível validar fronteira de escopo.');
+    const merged = new Map(parseGitNameStatusZ(diffRes.output).map((item) => [item.path, item]));
+    for (const rel of untRes.output.split('\0').filter(Boolean)) {
+      untrackedFiles.add(rel);
+      if (!merged.has(rel)) merged.set(rel, { path: rel, deleted: false });
+    }
+    changedEntries = [...merged.values()];
+  } else {
+    const statusRes = runStep('git', ['-c', 'core.quotepath=false', 'status', '--porcelain', '-z', '-uall'], repositoryRoot, { trimOutput: false });
+    if (!statusRes.ok) return failScope('Falha ao executar git status; não é possível validar fronteira de escopo.');
+    ({ entries: changedEntries, untrackedFiles } = parseGitPorcelainZ(statusRes.output));
+  }
+
   const authorizedPaths = normalizedAllow.length > 0
     ? normalizedAllow
     : (hasContract ? extractAuthorizedPaths(contractRead.text, sourceRoots, repositoryRoot, protectedPaths).authorizedPaths : []);
@@ -272,16 +389,11 @@ function checkGitScope({
   const changedProductFiles = [];
   const changedTestFiles = [];
   const changedInProductRoots = [];
-  const changedEntries = parseGitPorcelainZ(statusRes.output);
 
   for (const { path: relPath, deleted } of changedEntries) {
-    if (relPath === '.harness/runtime' || relPath.startsWith('.harness/runtime/')) {
-      continue;
-    }
+    if (relPath === '.harness/runtime' || relPath.startsWith('.harness/runtime/')) continue;
     if (!isEditableProductPath(relPath, sourceRoots, protectedPaths)) {
-      if (!normalizedOutside.has(relPath)) {
-        violations.push(`FORA DA FRONTEIRA (${sourceRoots.join(', ')}/): ${relPath} alterado sem permissão`);
-      }
+      if (!normalizedOutside.has(relPath)) violations.push(`FORA DA FRONTEIRA (${sourceRoots.join(', ')}/): ${relPath} alterado sem permissão`);
       continue;
     }
     if (hasSymlinkComponent(repositoryRoot, relPath)) {
@@ -292,13 +404,11 @@ function checkGitScope({
     const absPath = resolve(repositoryRoot, relPath);
     const isTest = isProductTestPath(relPath);
     const isDeleted = deleted || !existsSync(absPath);
-
     if (isTest) {
       if (!isDeleted) changedTestFiles.push(absPath);
     } else {
       changedProductFiles.push(relPath);
     }
-
     if (authorizedPaths.length > 0) {
       const sourceLabel = normalizedAllow.length > 0 ? '--allow' : 'contract.md';
       if (!isPathCovered(relPath, authorizedPaths)) {
@@ -309,35 +419,20 @@ function checkGitScope({
     }
   }
 
+  if (hasContract && normalizedAllow.length === 0 && changedInProductRoots.length === 0 && violations.length === 0) {
+    violations.push(`Nenhuma alteração encontrada nas raízes de produto (${sourceRoots.join(', ')}/) sob contract.md ativo.`);
+  }
   if (changedInProductRoots.length > 0 && authorizedPaths.length === 0 && violations.length === 0) {
-    violations.push(
-      hasContract
-        ? `contract.md ativo não declara caminhos autorizados em ${sourceRoots.join(', ')}/ para: ${changedInProductRoots.join(', ')}`
-        : `Alterações em ${sourceRoots.join(', ')}/ sem contract.md ativo nem --allow (${changedInProductRoots.join(', ')})`,
-    );
+    violations.push(hasContract
+      ? `contract.md ativo não declara caminhos autorizados em ${sourceRoots.join(', ')}/ para: ${changedInProductRoots.join(', ')}`
+      : `Alterações em ${sourceRoots.join(', ')}/ sem contract.md ativo nem --allow (${changedInProductRoots.join(', ')})`);
+  }
+  if (hasContract && normalizedAllow.length === 0 && changedInProductRoots.length > 0 && violations.length === 0) {
+    const structural = verifyContractMarkdown({ repositoryRoot, contractPath, sourceRoots, skipFileLineChecks: true });
+    if (!structural.ok) violations.push(...structural.errors.map((err) => `Contrato inválido: ${err}`));
   }
 
-  if (hasContract && normalizedAllow.length === 0 && changedInProductRoots.length > 0) {
-    const structural = verifyContractMarkdown({
-      repositoryRoot,
-      contractPath,
-      sourceRoots,
-      skipFileLineChecks: true,
-    });
-    if (!structural.ok) {
-      for (const err of structural.errors) {
-        violations.push(`Contrato inválido: ${err}`);
-      }
-    }
-  }
-
-  return {
-    skipped: false,
-    ok: violations.length === 0,
-    changedProductFiles,
-    changedTestFiles,
-    violations,
-  };
+  return { skipped: false, ok: violations.length === 0, changedProductFiles, changedTestFiles, baseCommitSha, untrackedFiles, violations, warnings };
 }
 
 function compactErrorLines(rawOutput, maxLines = 15, { fromTail = false } = {}) {
@@ -352,16 +447,118 @@ function compactErrorLines(rawOutput, maxLines = 15, { fromTail = false } = {}) 
   return [...lines.slice(0, maxLines), `... (+${lines.length - maxLines} linhas omitidas)`];
 }
 
-function inspectTestFiles(testPaths) {
-  let declaredTestCases = 0;
-  const activeTestTitles = [];
-  for (const testFile of testPaths) {
-    const content = readFileSync(testFile, 'utf8');
-    const extracted = extractActiveTestCases(testFile, content);
-    declaredTestCases += extracted.caseCount;
-    activeTestTitles.push(...extracted.titles);
+const jestStatusMap = { passed: 'passed', pending: 'skipped', skipped: 'skipped', disabled: 'skipped', todo: 'todo' };
+
+function createTestPathNormalizer(repositoryRoot, projectDir = repositoryRoot) {
+  const realRoot = existsSync(repositoryRoot) ? realpathSync(repositoryRoot) : resolve(repositoryRoot);
+  return (filePath) => {
+    if (typeof filePath !== 'string' || !filePath.trim()) return '';
+    let raw = filePath.trim();
+    if (raw.startsWith('file://')) {
+      try { raw = fileURLToPath(raw); } catch { /* mantém raw */ }
+    }
+    let abs = isAbsolute(raw) ? resolve(raw) : (existsSync(resolve(repositoryRoot, raw)) ? resolve(repositoryRoot, raw) : resolve(projectDir, raw));
+    if (existsSync(abs)) abs = realpathSync(abs);
+    const rel = relative(realRoot, abs);
+    return (sep === '\\' ? rel.replaceAll('\\', '/') : rel).replace(/^\.\//u, '');
+  };
+}
+
+function parseStructuredTestReport(reportPath, normalizePath) {
+  if (!reportPath || !existsSync(reportPath)) return null;
+  try {
+    const parsed = JSON.parse(readFileSync(reportPath, 'utf8'));
+    if (parsed?.schema === 'aegis.test_report.v1' && Array.isArray(parsed.tests)) {
+      return parsed.tests.map((t) => ({ file: normalizePath(t?.file ?? ''), title: String(t?.title ?? ''), status: String(t?.status ?? 'failed') }));
+    }
+    if (Array.isArray(parsed?.testResults)) {
+      return parsed.testResults.flatMap((suite) => {
+        const file = normalizePath(suite?.name ?? '');
+        return (Array.isArray(suite?.assertionResults) ? suite.assertionResults : []).map((a) => ({
+          file,
+          title: String(a?.title ?? ''),
+          status: jestStatusMap[String(a?.status ?? 'failed').toLowerCase()] ?? 'failed',
+        }));
+      });
+    }
+    return null;
+  } catch {
+    return null;
   }
-  return { declaredTestCases, activeTestTitles };
+}
+
+function detectDirectTestRunner(cmd) {
+  if (!Array.isArray(cmd) || cmd.length === 0) return null;
+  const bin = basename(cmd[0]).toLowerCase();
+  if (bin === 'vitest' || bin === 'vitest.cmd' || (bin === 'npx' && cmd[1] === 'vitest')) return 'vitest';
+  if (bin === 'jest' || bin === 'jest.cmd' || (bin === 'npx' && cmd[1] === 'jest')) return 'jest';
+  return null;
+}
+
+function checkScenarioCoverage({ scenarios, scenarioIds, titles, contextLabel, target, enforceDistinct = true }) {
+  if (scenarios > 0 && titles.length < scenarios) {
+    target.push(`contract.md define ${scenarios} cenário(s), mas apenas ${titles.length} caso(s) folha ${contextLabel}`);
+  }
+  if (scenarioIds.length === 0) return;
+  const candidates = scenarioIds.map((id) => ({
+    id,
+    idxs: titles.reduce((acc, t, idx) => (matchesScenarioId(t, id) ? [...acc, idx] : acc), []),
+  }));
+  const missing = candidates.filter((c) => c.idxs.length === 0).map((c) => c.id);
+  if (missing.length > 0) {
+    target.push(`Cenários do contract.md ausentes nos títulos folha ${contextLabel}: ${missing.join(', ')}`);
+    return;
+  }
+  if (!enforceDistinct) return;
+  const owner = new Map();
+  const tryMatch = (si, seen) => candidates[si].idxs.some((ti) => {
+    if (seen.has(ti)) return false;
+    seen.add(ti);
+    if (!owner.has(ti) || tryMatch(owner.get(ti), seen)) { owner.set(ti, si); return true; }
+    return false;
+  });
+  let matched = 0;
+  for (let i = 0; i < candidates.length; i += 1) if (tryMatch(i, new Set())) matched += 1;
+  if (matched < scenarioIds.length) {
+    target.push(`Cada cenário AC-* do contract.md exige um caso de teste folha distinto (${scenarioIds.join(', ')}).`);
+  }
+}
+
+function executeProductTests({ repositoryRoot, projectDir, projectConfig, productTests, runtimeReportPath }) {
+  mkdirSync(dirname(runtimeReportPath), { recursive: true });
+  rmSync(runtimeReportPath, { force: true });
+  const env = { ...process.env, TZ: 'UTC', NODE_ENV: process.env.NODE_ENV || 'test', CI: 'true' };
+
+  if (Array.isArray(projectConfig.testCommand)) {
+    const [bin, ...args] = projectConfig.testCommand;
+    const kind = detectDirectTestRunner(projectConfig.testCommand);
+    if (kind === 'vitest') {
+      return { res: runStep(bin, [...args, '--reporter=default', '--reporter=json', `--outputFile.json=${runtimeReportPath}`], projectDir, { env }), reportPath: runtimeReportPath, direct: true };
+    }
+    if (kind === 'jest') {
+      return { res: runStep(bin, [...args, '--json', `--outputFile=${runtimeReportPath}`], projectDir, { env }), reportPath: runtimeReportPath, direct: true };
+    }
+    const res = runStep(bin, args, projectDir, { env });
+    const reportPath = projectConfig.testReportFile
+      ? (existsSync(resolve(repositoryRoot, projectConfig.testReportFile)) ? resolve(repositoryRoot, projectConfig.testReportFile) : resolve(projectDir, projectConfig.testReportFile))
+      : null;
+    return { res, reportPath, direct: false };
+  }
+
+  const hasTsTests = productTests.some((f) => /\.(?:ts|tsx|mts|cts)$/u.test(f));
+  const reporterUrl = pathToFileURL(resolve(import.meta.dirname, 'node_test_reporter.mjs')).href;
+  const nodeArgs = [
+    ...(hasTsTests ? ['--import', 'tsx'] : []),
+    '--test', '--test-reporter=spec', '--test-reporter-destination=stdout',
+    `--test-reporter=${reporterUrl}`, `--test-reporter-destination=${runtimeReportPath}`,
+    ...productTests,
+  ];
+  return { res: runStep('node', nodeArgs, repositoryRoot, { env }), reportPath: runtimeReportPath, direct: true };
+}
+
+function inspectTestFiles(testPaths) {
+  const activeTestTitles = testPaths.flatMap((f) => extractActiveTestCases(f, readFileSync(f, 'utf8')).titles);
+  return { declaredTestCases: activeTestTitles.length, activeTestTitles };
 }
 
 /**
@@ -392,6 +589,8 @@ export function runProductCheck({
   // 1. Escopo git completo
   let changedProductFiles = [];
   let changedTestFiles = [];
+  let scopeBaseCommitSha = null;
+  let scopeUntrackedFiles = new Set();
   if (!skipDiff) {
     const scope = checkGitScope({
       repositoryRoot,
@@ -403,6 +602,9 @@ export function runProductCheck({
     });
     changedProductFiles = scope.changedProductFiles;
     changedTestFiles = scope.changedTestFiles;
+    scopeBaseCommitSha = scope.baseCommitSha;
+    scopeUntrackedFiles = scope.untrackedFiles;
+    warnings.push(...scope.warnings);
     if (!scope.skipped) {
       results.push({
         name: 'scope',
@@ -416,6 +618,23 @@ export function runProductCheck({
         warnings.push('Demais etapas (typecheck, lint, guardrails, testes) foram puladas por fail-fast devido à violação de fronteira/escopo.');
         return { ok: false, results, warnings };
       }
+    }
+
+    // 1b. Diff-Guard equilibrado (somente linhas adicionadas em arquivos de produção)
+    if (changedProductFiles.length > 0) {
+      const diffGuard = runDiffGuard({
+        repositoryRoot,
+        changedProductFiles,
+        baseCommitSha: scopeBaseCommitSha,
+        untrackedFiles: scopeUntrackedFiles,
+        protectedPaths,
+      });
+      results.push({
+        name: 'diff_guard',
+        ok: diffGuard.ok,
+        summary: diffGuard.ok ? 'limpo (sem supressões cegas no diff)' : `${diffGuard.violations.length} violação(ões) no diff`,
+        details: diffGuard.violations,
+      });
     }
   }
 
@@ -441,17 +660,29 @@ export function runProductCheck({
         summary: res.ok ? '0 erros de tipo' : 'erros de tipo',
         details: res.ok ? [] : compactErrorLines(res.output),
       });
-    } else if (tsFiles.length > 0 && existsSync(resolve(projectDir, 'tsconfig.json'))) {
-      const tscBin = resolve(projectDir, 'node_modules/.bin/tsc');
-      const rootTscBin = resolve(repositoryRoot, 'node_modules/.bin/tsc');
-      const cmd = existsSync(tscBin) ? tscBin : (existsSync(rootTscBin) ? rootTscBin : 'tsc');
-      const res = runStep(cmd, ['--noEmit'], projectDir);
-      results.push({
-        name: 'typecheck',
-        ok: res.ok,
-        summary: res.ok ? '0 erros de tipo' : 'erros de tipo',
-        details: res.ok ? [] : compactErrorLines(res.output),
-      });
+    } else if (tsFiles.length > 0) {
+      const hasTsconfig = existsSync(resolve(projectDir, 'tsconfig.json'));
+      const hasTsconfigApp = !hasTsconfig && existsSync(resolve(projectDir, 'tsconfig.app.json'));
+      if (!hasTsconfig && !hasTsconfigApp) {
+        results.push({
+          name: 'typecheck',
+          ok: false,
+          summary: 'tsconfig ausente',
+          details: ['Arquivos TypeScript encontrados, mas nem tsconfig.json nem tsconfig.app.json existem no projeto.'],
+        });
+      } else {
+        const tscBin = resolve(projectDir, 'node_modules/.bin/tsc');
+        const rootTscBin = resolve(repositoryRoot, 'node_modules/.bin/tsc');
+        const cmd = existsSync(tscBin) ? tscBin : (existsSync(rootTscBin) ? rootTscBin : 'tsc');
+        const tscArgs = hasTsconfig ? ['--noEmit'] : ['-p', 'tsconfig.app.json', '--noEmit'];
+        const res = runStep(cmd, tscArgs, projectDir);
+        results.push({
+          name: 'typecheck',
+          ok: res.ok,
+          summary: res.ok ? '0 erros de tipo' : 'erros de tipo',
+          details: res.ok ? [] : compactErrorLines(res.output),
+        });
+      }
     }
   }
 
@@ -468,7 +699,9 @@ export function runProductCheck({
     } else if (lintableFiles.length > 0 && existingRoots.length > 0) {
       const eslintBin = resolve(repositoryRoot, 'node_modules/.bin/eslint');
       const cmd = existsSync(eslintBin) ? eslintBin : 'eslint';
-      const res = runStep(cmd, existingRoots, repositoryRoot);
+      const res = runStep(cmd, existingRoots, repositoryRoot, {
+        env: { ...process.env, AEGIS_SRC_DIRS: existingRoots.join(',') },
+      });
       results.push({
         name: 'eslint',
         ok: res.ok,
@@ -500,10 +733,12 @@ export function runProductCheck({
     });
   }
 
-  // 5. Testes reais de produto + amarração AST escopada aos testes modificados
+  // 5. Testes reais de produto + verdade do runner + asserção mínima AST
   const contractRead = readSafeContractText(contractPath);
   const hasContract = contractRead.status === 'OK';
-  const enforceContractTests = hasContract && allowPaths.length === 0 && changedProductFiles.length > 0;
+  const enforceContractTests = hasContract
+    && allowPaths.length === 0
+    && (changedProductFiles.length > 0 || changedTestFiles.length > 0);
   if (skipDiff && hasContract && allowPaths.length === 0) {
     warnings.push('--skip-diff ativo com contract.md presente: escopo git e obrigatoriedade de testes do contrato não foram cobrados.');
   }
@@ -520,58 +755,54 @@ export function runProductCheck({
       });
     }
   } else if (projectConfig.testCommand !== null) {
-    const res = Array.isArray(projectConfig.testCommand)
-      ? runStep(projectConfig.testCommand[0], projectConfig.testCommand.slice(1), projectDir)
-      : (() => {
-        const hasTsTests = productTests.some((f) => /\.(?:ts|tsx|mts|cts)$/u.test(f));
-        const args = hasTsTests
-          ? ['--import', 'tsx', '--test', ...productTests]
-          : ['--test', ...productTests];
-        return runStep('node', args, repositoryRoot);
-      })();
-
-    const allSuiteStats = inspectTestFiles(productTests);
+    const runtimeReportPath = resolve(repositoryRoot, '.harness/runtime/test-report.json');
+    const normalizePath = createTestPathNormalizer(repositoryRoot, projectDir);
+    const { res, reportPath, direct } = executeProductTests({ repositoryRoot, projectDir, projectConfig, productTests, runtimeReportPath });
+    const structuredTests = parseStructuredTestReport(reportPath, normalizePath);
     const coverageFailures = [];
 
-    if (hasContract && allowPaths.length === 0) {
-      const contractMd = contractRead.text;
-      const scenarios = countContractScenarios(contractMd);
-      const scenarioIds = extractScenarioIds(contractMd);
+    // Bloqueio universal de .only sobre TODA a suíte de testes de produto
+    for (const absTestFile of productTests) {
+      coverageFailures.push(...inspectTestFileAssertions(normalizePath(absTestFile), readFileSync(absTestFile, 'utf8')).onlyViolations);
+    }
 
-      if (enforceContractTests) {
-        if (changedTestFiles.length === 0) {
-          coverageFailures.push(
-            `contract.md ativo com ${changedProductFiles.length} arquivo(s) de produto alterado(s), mas nenhum arquivo de teste (*.test.*/*.spec.*) foi adicionado ou modificado nesta alteração.`,
-          );
-        } else {
-          const changedStats = inspectTestFiles(changedTestFiles);
-          if (scenarios > 0 && changedStats.declaredTestCases < scenarios) {
-            coverageFailures.push(
-              `contract.md define ${scenarios} cenário(s), mas apenas ${changedStats.declaredTestCases} caso(s) ativos test()/it() foram encontrados nos arquivos de teste modificados`,
-            );
-          }
-          const missingIds = scenarioIds.filter(
-            (id) => !changedStats.activeTestTitles.some((title) => matchesScenarioId(title, id)),
-          );
-          if (missingIds.length > 0) {
-            coverageFailures.push(
-              `Cenários do contract.md ausentes nos títulos de test()/it() ativos dos testes modificados: ${missingIds.join(', ')}`,
-            );
-          }
-        }
+    const passedSuiteTitles = structuredTests
+      ? structuredTests.filter((t) => t.status === 'passed').map((t) => t.title)
+      : inspectTestFiles(productTests).activeTestTitles;
+
+    if (hasContract && allowPaths.length === 0) {
+      const scenarios = countContractScenarios(contractRead.text);
+      const scenarioIds = extractScenarioIds(contractRead.text);
+
+      if (!enforceContractTests) {
+        checkScenarioCoverage({ scenarios, scenarioIds, titles: passedSuiteTitles, contextLabel: 'ativos', target: warnings, enforceDistinct: false });
+      } else if (changedTestFiles.length === 0) {
+        coverageFailures.push(`contract.md ativo com ${changedProductFiles.length} arquivo(s) de produto alterado(s), mas nenhum arquivo de teste (*.test.*/*.spec.*) foi adicionado ou modificado nesta alteração.`);
       } else {
-        if (scenarios > 0 && allSuiteStats.declaredTestCases < scenarios) {
-          warnings.push(
-            `Cobertura de cenários: contract.md define ${scenarios} cenário(s), mas apenas ${allSuiteStats.declaredTestCases} caso(s) ativos test()/it() foram encontrados`,
-          );
+        const changedTestRels = changedTestFiles.map(normalizePath);
+        const changedSet = new Set(changedTestRels);
+        for (let idx = 0; idx < changedTestFiles.length; idx += 1) {
+          coverageFailures.push(...inspectTestFileAssertions(changedTestRels[idx], readFileSync(changedTestFiles[idx], 'utf8')).assertionViolations);
         }
-        const missingIds = scenarioIds.filter(
-          (id) => !allSuiteStats.activeTestTitles.some((title) => matchesScenarioId(title, id)),
-        );
-        if (missingIds.length > 0) {
-          warnings.push(
-            `Cenários do contract.md ausentes nos títulos de test()/it() ativos: ${missingIds.join(', ')}`,
-          );
+
+        if (structuredTests !== null) {
+          const executedFiles = new Set(structuredTests.map((e) => e.file));
+          for (const relTest of changedTestRels) {
+            if (!executedFiles.has(relTest)) {
+              coverageFailures.push(`Arquivo de teste modificado não foi executado pelo runner (arquivo fantasma): ${relTest}`);
+            }
+          }
+          const skipped = structuredTests.filter((e) => changedSet.has(e.file) && (e.status === 'skipped' || e.status === 'todo'));
+          if (skipped.length > 0) {
+            coverageFailures.push(`Casos skipped/todo proibidos nos testes modificados: ${skipped.map((e) => `${e.file} (${e.title}: ${e.status})`).join(', ')}`);
+          }
+          const passedChangedTitles = structuredTests.filter((e) => changedSet.has(e.file) && e.status === 'passed').map((e) => e.title);
+          checkScenarioCoverage({ scenarios, scenarioIds, titles: passedChangedTitles, contextLabel: 'aprovados nos testes modificados', target: coverageFailures });
+        } else if (direct) {
+          if (res.ok) coverageFailures.push('Runner de testes não gerou relatório JSON estruturado em .harness/runtime/test-report.json.');
+        } else {
+          warnings.push('Runner customizado sem relatório JSON estruturado (configure testReportFile em .harness/config/project.json); aplicando fallback AST enxuto.');
+          checkScenarioCoverage({ scenarios, scenarioIds, titles: inspectTestFiles(changedTestFiles).activeTestTitles, contextLabel: 'ativos nos testes modificados', target: coverageFailures });
         }
       }
     }
@@ -581,8 +812,8 @@ export function runProductCheck({
       name: 'product_tests',
       ok,
       summary: ok
-        ? `${productTests.length} arquivo(s), ${allSuiteStats.declaredTestCases} caso(s) PASS`
-        : (res.ok ? 'cobertura de contrato incompleta' : 'falha nos testes de produto'),
+        ? `${productTests.length} arquivo(s), ${passedSuiteTitles.length} caso(s) PASS`
+        : (res.ok ? 'cobertura/integridade de testes incompleta' : 'falha nos testes de produto'),
       details: [
         ...(res.ok ? [] : compactErrorLines(res.output, 20, { fromTail: true })),
         ...coverageFailures,

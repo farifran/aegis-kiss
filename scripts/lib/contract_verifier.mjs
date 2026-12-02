@@ -1,7 +1,8 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, readFileSync, realpathSync, rmSync } from 'node:fs';
-import { resolve, sep } from 'node:path';
+import { dirname, resolve, sep } from 'node:path';
 import { findContractArchitectureViolations, loadArchitectureRules } from './architecture_rules.mjs';
-import { sha256 } from './canonical_json.mjs';
+import { escapeRegex, sha256 } from './canonical_json.mjs';
 import {
   inspectWorkspaceFreshness,
   isEditableProductPath,
@@ -15,15 +16,39 @@ import { extractFileSymbols } from './workspace_skeleton.mjs';
 const forbiddenPathPattern = /(?:\/etc\/|\/proc\/|\/sys\/|~\/|\.\.\/)/u;
 const outOfScopeLinePattern = /^\s*[-*]?\s*(?:\*\*)?(?:fora do escopo|out of scope)\b/iu;
 const readOnlyLinePattern = /\b(?:inalterad[oa]|read-only|somente leitura)\b/iu;
-const pendingMarkerPattern = /(?:\[PENDENTE\]|\bPENDING_Q\d+\b|\bTBD\b|\bTODO\b)/u;
-const newFileHintPattern = /(?:\[novo\]|\(novo\)|\[new\]|\(new\)|novo arquivo|new file|criar\b|create\b)/iu;
+const pendingMarkerCaseInsensitivePattern = /(?:\[\s*pendente\b|\bpending_q\d+\b|\btbd\b|\bfixme\b|\ba\s+definir\b|\btodo\s*:)/iu;
+const pendingTodoCaseSensitivePattern = /\bTODO\b/u;
+const newFileHintPattern = /(?:\[novo\]|\(novo\)|\[new\]|\(new\)|novo arquivo|new file)/iu;
+const targetHeadingPattern = /(?:arquivos|caminhos|files|paths|superf[ií]cie)/iu;
+const casesHeadingPattern = /(?:casos|provas?|cen[aá]rios|aceita[cç][aã]o|tests?|acceptance)/iu;
+const gitShaPattern = /^[0-9a-f]{7,64}$/iu;
 const symbolBeforeRefPattern = /`([A-Za-z_$][A-Za-z0-9_$]{2,})(?:[^`]*)`\s*\(\s*`?$/u;
 const knownFileExtensionPattern = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs|json|md|yml|yaml|toml|sh|bash|py|sql|env|lock|txt|cfg|ini|css|html|xml)$/iu;
 const knownRootFilenamePattern = /^(?:Dockerfile|Makefile|Procfile|aegis|LICENSE|README|CHANGELOG)$/u;
 const contractStampSchema = 'aegis.contract_verified.v1';
 
-function escapeRegex(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+function hasPendingMarker(line) {
+  return pendingMarkerCaseInsensitivePattern.test(line) || pendingTodoCaseSensitivePattern.test(line);
+}
+
+function sameRoots(left, right) {
+  return Array.isArray(left)
+    && Array.isArray(right)
+    && left.length === right.length
+    && left.every((item, idx) => item === right[idx]);
+}
+
+export function resolveGitHeadSha(repositoryRoot) {
+  try {
+    const out = execFileSync('git', ['rev-parse', '--verify', 'HEAD'], {
+      cwd: repositoryRoot,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim();
+    return gitShaPattern.test(out) ? out : null;
+  } catch {
+    return null;
+  }
 }
 
 function buildRootPrefixAlternation(roots) {
@@ -39,15 +64,20 @@ export async function writeContractVerificationStamp({
   contractText,
   sourceRoots,
   authorizedPaths,
+  baseCommitSha = null,
 }) {
   if (existsSync(stampPath) && lstatSync(stampPath).isSymbolicLink()) {
     throw new Error('unsafe_contract_stamp_symlink');
   }
+  const normalizedBaseSha = typeof baseCommitSha === 'string' && gitShaPattern.test(baseCommitSha.trim())
+    ? baseCommitSha.trim()
+    : null;
   await writeFileAtomic(stampPath, `${JSON.stringify({
     schema: contractStampSchema,
     contractDigest: computeContractDigest(contractText),
     sourceRoots: [...sourceRoots],
     authorizedPaths: [...authorizedPaths],
+    baseCommitSha: normalizedBaseSha,
   }, null, 2)}\n`);
 }
 
@@ -81,41 +111,70 @@ export function readContractVerificationStamp(stampPath) {
   }
 }
 
-// Aceita rótulos em texto puro, negrito ou código: `Dado:`, **Dado:**, **Dado**:, `Dado`:.
+export function validateContractStamp({ repositoryRoot, contractPath, stampPath = null, sourceRoots = null }) {
+  const fail = (reason) => ({ ok: false, reason, stamp: null, contractText: null, baseCommitSha: null });
+  const contractRead = readSafeContractText(contractPath);
+  if (contractRead.status === 'MISSING') {
+    return fail('Sem contract.md ativo; crie .harness/runtime/contract.md e valide via ./aegis verify-contract.');
+  }
+  if (contractRead.status !== 'OK') return fail('contract.md inválido, symlink ou fora do repositório.');
+
+  const stamp = readContractVerificationStamp(stampPath ?? resolve(dirname(contractPath), 'contract-verified.json'));
+  if (!stamp) {
+    return fail('contract.md ainda não foi validado (selo ausente ou inválido); rode ./aegis verify-contract antes de editar ou checar arquivos de produto.');
+  }
+  if (stamp.contractDigest !== computeContractDigest(contractRead.text)) {
+    return fail('contract.md foi alterado após validação; rode ./aegis verify-contract novamente.');
+  }
+  if (!sameRoots(stamp.sourceRoots, resolveSourceRoots(repositoryRoot, sourceRoots))) {
+    return fail('Raízes de produto mudaram desde a validação do contrato; rode ./aegis verify-contract novamente.');
+  }
+
+  let baseCommitSha = null;
+  if (typeof stamp.baseCommitSha === 'string' && stamp.baseCommitSha.trim()) {
+    const sha = stamp.baseCommitSha.trim();
+    if (!gitShaPattern.test(sha)) {
+      return fail('Selo contract-verified.json contém baseCommitSha inválido; rode ./aegis brief e ./aegis verify-contract novamente.');
+    }
+    try {
+      execFileSync('git', ['merge-base', '--is-ancestor', sha, 'HEAD'], { cwd: repositoryRoot, stdio: ['ignore', 'pipe', 'pipe'] });
+    } catch {
+      return fail(`Commit base ${sha.slice(0, 12)} não é mais ancestral de HEAD (amend/rebase detectado); rode ./aegis brief e ./aegis verify-contract novamente.`);
+    }
+    baseCommitSha = sha;
+  }
+
+  return { ok: true, reason: null, stamp, contractText: contractRead.text, baseCommitSha };
+}
+
+// Aceita rótulos em texto puro, negrito ou código, exigindo texto não vazio após o rótulo.
 function scenarioLabelPattern(labels, allowQue = false) {
-  const wrap = '(?:\\*\\*|`)?';
-  const tail = allowQue ? `(?:${wrap}:${wrap}|\\s+que\\b)` : `${wrap}:${wrap}`;
-  return new RegExp(`(?:^|\\n)\\s*(?:[-*]|\\d+\\.)?\\s*${wrap}(?:${labels})${tail}`, 'giu');
+  const core = `(?:${labels})`;
+  const variants = [`\\*\\*${core}:\\*\\*`, `\\*\\*${core}\\*\\*:`, `\`${core}:\``, `\`${core}\`:`, `${core}:`];
+  if (allowQue) variants.push(`\\*\\*${core}\\s+que\\*\\*`, `${core}\\s+que\\b`);
+  return new RegExp(`^[ \\t]*(?:[-*]|\\d+\\.)?[ \\t]*(?:${variants.join('|')})[ \\t]*\\S`, 'iu');
 }
 
 const givenLabelPattern = scenarioLabelPattern('Dado|Given', true);
 const whenLabelPattern = scenarioLabelPattern('Quando|When');
 const thenLabelPattern = scenarioLabelPattern('Ent[aã]o|Then');
 
-export function countContractScenarios(markdown) {
-  const givenCount = (markdown.match(givenLabelPattern) ?? []).length;
-  const whenCount = (markdown.match(whenLabelPattern) ?? []).length;
-  const thenCount = (markdown.match(thenLabelPattern) ?? []).length;
-  return Math.min(givenCount, whenCount, thenCount);
-}
-
-export function extractScenarioIds(markdown) {
-  const ids = [];
-  for (const match of markdown.matchAll(/\b(AC-\d+(?:-\d+)?)\b/gu)) {
-    ids.push(match[1]);
-  }
-  return [...new Set(ids)];
-}
-
 function splitMarkdownSections(markdown) {
   const sections = [];
-  const lines = markdown.split('\n');
-  let current = { heading: '', lines: [] };
-  for (const line of lines) {
-    const headingMatch = line.match(/^#{1,6}\s+(.+)$/u);
-    if (headingMatch) {
+  let current = { level: 0, heading: '', lines: [] };
+  let fence = null;
+  for (const line of String(markdown ?? '').split('\n')) {
+    const fm = line.match(/^\s*(`{3,}|~{3,})/u);
+    if (fm) {
+      if (!fence) fence = { marker: fm[1][0], length: fm[1].length };
+      else if (fm[1][0] === fence.marker && fm[1].length >= fence.length) fence = null;
+      current.lines.push(line);
+      continue;
+    }
+    const hm = !fence ? line.match(/^(#{1,6})\s+(.+)$/u) : null;
+    if (hm) {
       sections.push(current);
-      current = { heading: headingMatch[1].trim(), lines: [] };
+      current = { level: hm[1].length, heading: hm[2].trim(), lines: [] };
     } else {
       current.lines.push(line);
     }
@@ -124,8 +183,57 @@ function splitMarkdownSections(markdown) {
   return sections;
 }
 
+function collectSectionLines(sections, headingPattern, { includeSubheadings = false } = {}) {
+  const singleDocTitle = sections.filter((s) => s.level === 1).length === 1 && sections.some((s) => s.level === 2);
+  const tiers = [
+    (s) => s.level > 0 && s.level <= 2 && !(singleDocTitle && s.level === 1),
+    (s) => s.level === 1,
+    (s) => s.level >= 3,
+  ];
+  for (const predicate of tiers) {
+    const collected = [];
+    let matched = false;
+    for (let i = 0; i < sections.length; i += 1) {
+      const s = sections[i];
+      if (!s.heading || !predicate(s) || !headingPattern.test(s.heading)) continue;
+      matched = true;
+      collected.push(...s.lines);
+      while (i + 1 < sections.length && sections[i + 1].level > s.level) {
+        i += 1;
+        if (includeSubheadings && sections[i].heading) collected.push(sections[i].heading);
+        collected.push(...sections[i].lines);
+      }
+    }
+    if (matched) return collected;
+  }
+  return null;
+}
+
 function extractTargetSection(sections) {
-  return sections.find((s) => /(?:arquivos|caminhos|files|paths|superf[ií]cie)/iu.test(s.heading)) ?? null;
+  return collectSectionLines(sections, targetHeadingPattern);
+}
+
+function getCasesSectionLines(markdown) {
+  return collectSectionLines(splitMarkdownSections(markdown), casesHeadingPattern, { includeSubheadings: true })
+    ?? String(markdown ?? '').split('\n');
+}
+
+export function countContractScenarios(markdown) {
+  const lines = getCasesSectionLines(markdown);
+  return Math.min(
+    lines.filter((l) => givenLabelPattern.test(l)).length,
+    lines.filter((l) => whenLabelPattern.test(l)).length,
+    lines.filter((l) => thenLabelPattern.test(l)).length,
+  );
+}
+
+export function extractScenarioIds(markdown) {
+  const ids = new Set();
+  for (const line of getCasesSectionLines(markdown)) {
+    if (outOfScopeLinePattern.test(line)) continue;
+    for (const m of line.matchAll(/\b(AC-\d+(?:-\d+)?)\b/gu)) ids.add(m[1]);
+  }
+  return [...ids];
 }
 
 function cleanPathToken(raw) {
@@ -181,7 +289,7 @@ function extractTargetSectionCandidates(line, repositoryRoot) {
  */
 export function extractAuthorizedPaths(markdown, sourceRoots = ['src', 'app', 'lib'], repositoryRoot = null, protectedPaths = null) {
   const sections = splitMarkdownSections(markdown);
-  const targetSection = extractTargetSection(sections);
+  const targetLines = extractTargetSection(sections);
   const authorized = new Set();
   const newPaths = new Set();
   const effectiveProtected = protectedPaths ?? (repositoryRoot ? loadProjectConfig(repositoryRoot).protectedPaths : []);
@@ -190,7 +298,7 @@ export function extractAuthorizedPaths(markdown, sourceRoots = ['src', 'app', 'l
   if (!rootAlt) return { authorizedPaths: [], newPaths: [] };
   const authPathPattern = new RegExp(`(?<![A-Za-z0-9_./-])((?:${rootAlt})\\/[A-Za-z0-9_./-]+)`, 'gu');
 
-  const linesToScan = targetSection ? targetSection.lines : markdown.split('\n');
+  const linesToScan = targetLines !== null ? targetLines : markdown.split('\n');
   for (const line of linesToScan) {
     if (outOfScopeLinePattern.test(line) || readOnlyLinePattern.test(line)) {
       continue;
@@ -294,31 +402,35 @@ export function verifyContractMarkdown({
   const headings = sections.map((s) => s.heading);
 
   const hasScope = headings.some((h) => /(?:escopo|scope|objetivo)/iu.test(h));
-  const hasFiles = extractTargetSection(sections) !== null;
-  const hasCasesHeading = headings.some((h) => /(?:casos|provas?|cen[aá]rios|aceita[cç][aã]o|tests?|acceptance)/iu.test(h));
+  const targetLines = extractTargetSection(sections);
+  const hasFiles = targetLines !== null;
+  const hasCasesHeading = collectSectionLines(sections, casesHeadingPattern) !== null;
 
   if (!hasScope) errors.push('Seção obrigatória ausente: Escopo (ou Objetivo).');
   if (!hasFiles) errors.push('Seção obrigatória ausente: Arquivos-alvo (ex.: "## Arquivos").');
   if (!hasCasesHeading) errors.push('Seção obrigatória ausente: Casos de prova (Dado / Quando / Então).');
 
-  // Casos falsificáveis Dado / Quando / Então (ou Given / When / Then)
+  // Casos falsificáveis Dado / Quando / Então (ou Given / When / Then) + IDs AC-*
   const completeScenarios = countContractScenarios(markdown);
   if (completeScenarios < 2) {
     errors.push(`Exige ao menos 2 cenários completos Dado/Quando/Então (sucesso e falha/limite); encontrados: ${completeScenarios}.`);
+  }
+  const scenarioIds = extractScenarioIds(markdown);
+  if (completeScenarios > 0 && scenarioIds.length < completeScenarios) {
+    errors.push(`Exige ao menos 1 ID único AC-* por cenário em Casos de prova (${completeScenarios} cenário(s), ${scenarioIds.length} ID(s) AC-* encontrados).`);
   }
 
   // Pendências abertas
   const lines = markdown.split('\n');
   lines.forEach((line, idx) => {
-    if (pendingMarkerPattern.test(line)) {
+    if (hasPendingMarker(line)) {
       errors.push(`Marcador pendente encontrado em contract.md:L${idx + 1}: "${line.trim().slice(0, 80)}"`);
     }
   });
 
   // Fronteira unificada (allowlist sobre effectiveRoots) na seção de arquivos-alvo
-  const targetSection = extractTargetSection(sections);
-  if (targetSection) {
-    for (const line of targetSection.lines) {
+  if (targetLines) {
+    for (const line of targetLines) {
       if (outOfScopeLinePattern.test(line) || readOnlyLinePattern.test(line)) continue;
       if (forbiddenPathPattern.test(line)) {
         errors.push(`Violação de fronteira na seção de arquivos: "${line.trim().slice(0, 80)}"`);

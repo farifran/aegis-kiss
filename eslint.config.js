@@ -9,7 +9,49 @@ const srcDirs = (process.env.AEGIS_SRC_DIRS || 'src,app,lib')
   .split(',')
   .map((s) => s.trim().replace(/^\.\//u, '').replace(/\/+$/u, ''))
   .filter(Boolean);
-const tsProductFiles = srcDirs.map((dir) => `${dir}/**/*.{ts,tsx}`);
+const tsProductFiles = srcDirs.map((dir) => `${dir}/**/*.{ts,tsx,mts,cts}`);
+const jsAndTsProductFiles = srcDirs.map((dir) => `${dir}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}`);
+
+const tsProjectPath = existsSync(resolve(process.cwd(), 'tsconfig.json'))
+  ? './tsconfig.json'
+  : (existsSync(resolve(process.cwd(), 'tsconfig.app.json')) ? './tsconfig.app.json' : './tsconfig.json');
+
+const sharedRestrictedProperties = [
+  {
+    object: 'Math',
+    property: 'random',
+    message: 'Math.random() is predictable; use node:crypto or an explicit seed.',
+  },
+  {
+    object: 'performance',
+    property: 'now',
+    message: 'Implicit monotonic clock (performance.now()) violates DETERMINISTIC-TIME; pass an explicit timestamp parameter.',
+  },
+];
+
+const sharedRestrictedSyntax = [
+  {
+    selector: 'UnaryExpression[operator="delete"]',
+    message: 'Avoid delete operator on objects; use destructuring, undefined assignment, or Map.',
+  },
+  {
+    selector: 'CallExpression[callee.object.name="Date"][callee.property.name="now"]',
+    message: 'Implicit system clock (Date.now()) violates DETERMINISTIC-TIME; pass an explicit timestamp parameter.',
+  },
+  {
+    selector: 'NewExpression[callee.name="Date"][arguments.length=0]',
+    message: 'Implicit system clock (new Date()) violates DETERMINISTIC-TIME; pass an explicit timestamp parameter.',
+  },
+  {
+    selector: 'CallExpression[callee.name="Date"]',
+    message: 'Implicit system clock (Date()) violates DETERMINISTIC-TIME; pass an explicit timestamp parameter.',
+  },
+];
+
+const doubleAssertionRule = {
+  selector: 'TSAsExpression > TSAsExpression',
+  message: 'Double type assertion (as ... as ...) bypasses TypeScript safety; use an explicit type guard.',
+};
 
 const delegatedProjectIgnores = [];
 try {
@@ -44,12 +86,26 @@ export default [
   js.configs.recommended,
 
   {
+    files: jsAndTsProductFiles,
+
+    rules: {
+      'no-console': ['error', { allow: ['warn', 'error'] }],
+      'no-debugger': 'error',
+      'no-eval': 'error',
+      'no-new-func': 'error',
+      'no-duplicate-imports': 'error',
+      'no-restricted-properties': ['error', ...sharedRestrictedProperties],
+      'no-restricted-syntax': ['error', ...sharedRestrictedSyntax],
+    },
+  },
+
+  {
     files: tsProductFiles,
 
     languageOptions: {
       parser: tseslint.parser,
       parserOptions: {
-        project: './tsconfig.json',
+        project: tsProjectPath,
       },
     },
 
@@ -59,11 +115,6 @@ export default [
 
     rules: {
       // Observability & async safety
-      'no-console': ['error', { allow: ['warn', 'error'] }],
-      'no-debugger': 'error',
-      'no-eval': 'error',
-      'no-new-func': 'error',
-      'no-duplicate-imports': 'error',
       'no-array-constructor': 'off',
       '@typescript-eslint/no-array-constructor': 'error',
       '@typescript-eslint/no-floating-promises': 'error',
@@ -102,34 +153,8 @@ export default [
       ],
       '@typescript-eslint/consistent-type-imports': 'warn',
 
-      // Determinism & safety (migrated from ast-grep without false positives)
-      'no-restricted-properties': [
-        'error',
-        {
-          object: 'Math',
-          property: 'random',
-          message: 'Math.random() is predictable; use node:crypto or an explicit seed.',
-        },
-      ],
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: 'TSAsExpression > TSAsExpression',
-          message: 'Double type assertion (as ... as ...) bypasses TypeScript safety; use an explicit type guard.',
-        },
-        {
-          selector: 'UnaryExpression[operator="delete"]',
-          message: 'Avoid delete operator on objects; use destructuring, undefined assignment, or Map.',
-        },
-        {
-          selector: 'CallExpression[callee.object.name="Date"][callee.property.name="now"]',
-          message: 'Implicit system clock (Date.now()) violates DETERMINISTIC-TIME; pass an explicit timestamp parameter.',
-        },
-        {
-          selector: 'NewExpression[callee.name="Date"][arguments.length=0]',
-          message: 'Implicit system clock (new Date()) violates DETERMINISTIC-TIME; pass an explicit timestamp parameter.',
-        },
-      ],
+      // Preserva regras compartilhadas + duplo cast em arquivos TS
+      'no-restricted-syntax': ['error', ...sharedRestrictedSyntax, doubleAssertionRule],
     },
   },
 ];
