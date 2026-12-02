@@ -2,6 +2,7 @@ import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import process from 'node:process';
+import { createInterface } from 'node:readline/promises';
 import { buildDemandBrief, renderBriefMarkdown } from './lib/brief_renderer.mjs';
 import {
   clearContractVerificationStamp,
@@ -14,6 +15,7 @@ import {
 import { resolveIssueDemand } from './lib/issue_intake.mjs';
 import { evaluateGuardPath, normalizeRepoRelativePath } from './lib/path_guard.mjs';
 import { formatCheckReport, runProductCheck } from './lib/product_checker.mjs';
+import { analyzeProjectForInit, inspectHarnessDiagnostics, writeInitArtifacts } from './lib/project_onboarding.mjs';
 import {
   captureDemand,
   inspectWorkspaceFreshness,
@@ -33,13 +35,21 @@ function printHelp() {
     '  ./aegis verify-contract [caminho]     Valida caminhos, linhas, fronteira, AC-* e grava selo',
     '  ./aegis check [opções]                Valida fronteira, escopo, diff-guard, tsc, eslint, static_checks e testes',
     '  ./aegis guard-path <caminho>          Retorna exit 0 só se a IA puder editar o caminho (hooks de IDE)',
-    '  ./aegis status                        Exibe estado atual do brief, contrato e frescor de src/',
+    '  ./aegis status                        Exibe estado atual + diagnósticos de cobertura e pré-voo',
+    '  ./aegis init [opções]                 Inspeciona o repo (0 tokens) e gera project.json + ARCHITECTURE.md',
     '  ./aegis clean                         Limpa .harness/runtime/ (preserva src/ e .harness/config/)',
     '  ./aegis help                          Exibe esta ajuda',
     '',
     'Opções de brief:',
     '  --json                                Também imprime o JSON estruturado do brief no stdout',
     '  --files src/a.ts,src/b.ts             Prioriza caminhos específicos no Discovery',
+    '',
+    'Opções de init:',
+    '  --project-root <dir>                  Subdiretório do produto (ex.: src/askesis)',
+    '  --dry-run                             Apenas exibe o plano e rascunho sem gravar arquivos',
+    '  --yes                                 Confirma gravação sem prompt interativo',
+    '  --force                               Sobrescreve project.json e ARCHITECTURE.md existentes',
+    '  --json                                Imprime plano/resultado em JSON',
     '',
     'Opções de verify-contract:',
     '  --dry-run                             Valida o rascunho sem gravar nem apagar contract-verified.json',
@@ -338,6 +348,7 @@ function handleStatus(paths) {
     : { ok: false };
   const contractVerified = stampCheck.ok;
   const freshness = inspectWorkspaceFreshness(paths.root, meta?.sourceSnapshotDigest ?? null);
+  const diagnostics = inspectHarnessDiagnostics(paths.root);
   process.stdout.write(`${JSON.stringify({
     status: hasContract ? (contractVerified ? 'CONTRACT_VERIFIED' : 'CONTRACT_PRESENT') : (hasBrief ? 'BRIEF_READY' : 'IDLE'),
     briefPath: hasBrief ? '.harness/runtime/brief.md' : null,
@@ -345,7 +356,77 @@ function handleStatus(paths) {
     contractVerified,
     workspaceFreshness: freshness.workspaceFreshness,
     observedTextFileCount: meta?.observedTextFileCount ?? null,
+    diagnostics,
   }, null, 2)}\n`);
+}
+
+async function handleInit(paths, args) {
+  let explicitProjectRoot = null;
+  let dryRun = false;
+  let yes = false;
+  let force = false;
+  let emitJson = false;
+
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === '--dry-run') dryRun = true;
+    else if (arg === '--yes' || arg === '-y') yes = true;
+    else if (arg === '--force') force = true;
+    else if (arg === '--json') emitJson = true;
+    else if (arg === '--project-root' || arg === '--root') {
+      const next = args[i + 1];
+      if (!next || next.startsWith('--')) throw new Error(`missing_argument_for:${arg}`);
+      explicitProjectRoot = next;
+      i += 1;
+    } else {
+      throw new Error(`unknown_argument:${arg}`);
+    }
+  }
+
+  const plan = analyzeProjectForInit(paths.root, { explicitProjectRoot });
+  const renderPreview = () => [
+    `[AEGIS][INIT] Raiz: ${plan.projectRoot ?? '.'} | sourceRoots: ${plan.sourceRoots.join(', ')}`,
+    '--- .harness/config/project.json ---',
+    JSON.stringify(plan.projectConfig, null, 2),
+    '--- ARCHITECTURE.md (rascunho factual) ---',
+    plan.architectureMarkdown.trimEnd(),
+  ].join('\n');
+
+  if (dryRun) {
+    if (emitJson) process.stdout.write(`${JSON.stringify({ ok: true, dryRun: true, ...plan }, null, 2)}\n`);
+    else process.stdout.write(`${renderPreview()}\n`);
+    return;
+  }
+
+  if (!yes) {
+    if (!process.stdin.isTTY) {
+      if (emitJson) {
+        process.stdout.write(`${JSON.stringify({ ok: false, reason: 'confirmation_required', ...plan }, null, 2)}\n`);
+      } else {
+        process.stderr.write(`${renderPreview()}\n[AEGIS][INIT] Confirmação humana necessária: revise acima e rode ./aegis init --yes (ou rode interativamente no terminal).\n`);
+      }
+      process.exitCode = 1;
+      return;
+    }
+    process.stdout.write(`${renderPreview()}\n\n`);
+    const rl = createInterface({ input: process.stdin, output: process.stdout });
+    const answer = (await rl.question('Gravar arquivos acima (preservando existentes salvo --force)? [s/N] ')).trim().toLowerCase();
+    rl.close();
+    if (answer !== 's' && answer !== 'sim' && answer !== 'y' && answer !== 'yes') {
+      process.stdout.write('[AEGIS][INIT] Cancelado pelo usuário.\n');
+      return;
+    }
+  }
+
+  const { created, skipped } = await writeInitArtifacts(paths.root, plan, { force });
+  if (emitJson) {
+    process.stdout.write(`${JSON.stringify({ ok: true, dryRun: false, created, skipped, projectConfig: plan.projectConfig }, null, 2)}\n`);
+    return;
+  }
+  process.stdout.write([
+    `[AEGIS][INIT] OK -> criados: ${created.length ? created.join(', ') : 'nenhum'} | preservados: ${skipped.length ? skipped.join(', ') : 'nenhum'}`,
+    '- Revise ARCHITECTURE.md e rode ./aegis status para conferir cobertura das regras [hard].',
+  ].join('\n') + '\n');
 }
 
 async function handleClean(paths) {
@@ -389,6 +470,10 @@ async function main() {
     case 'status':
     case '--status':
       handleStatus(paths);
+      break;
+    case 'init':
+    case '--init':
+      await handleInit(paths, rest);
       break;
     case 'clean':
     case '--clean':

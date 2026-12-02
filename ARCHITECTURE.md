@@ -7,7 +7,7 @@ Como aplicar este arquivo em outros projetos (preservando a mesma estrutura):
 3. Mantenha enxuto: 1 linha telegráfica por regra (teto ~10 regras / ~300 tokens).
 4. Não duplique aqui:
    - disciplina cognitiva do agente (já está em `AGENTS.md`);
-   - lista de `protectedPaths` ou comandos de lint/typecheck/teste (já estão em `.harness/config/project.json`);
+   - lista de `protectedPaths` ou comandos de lint/typecheck/teste (já estão em `.harness/config/project.json` — em repos *brownfield* com ESLint legado, defina `lintCommand` para rodar o linter do projeto e manter o [`eslint.config.js`](eslint.config.js) do Aegis em modo *diff-aware*; em repos novos/alinhados, omita `lintCommand` para aplicar [`eslint.config.js`](eslint.config.js) no todo);
    - tokens já listados em `[forbid: ...]`.
 
 Sintaxe obrigatória do parser (`scripts/lib/architecture_rules.mjs`):

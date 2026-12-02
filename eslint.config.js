@@ -1,6 +1,6 @@
 // Aegis KISS — Mechanical ESLint Config (type-aware structural checks for product code)
 import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import process from 'node:process';
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
@@ -12,9 +12,14 @@ const srcDirs = (process.env.AEGIS_SRC_DIRS || 'src,app,lib')
 const tsProductFiles = srcDirs.map((dir) => `${dir}/**/*.{ts,tsx,mts,cts}`);
 const jsAndTsProductFiles = srcDirs.map((dir) => `${dir}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}`);
 
-const tsProjectPath = existsSync(resolve(process.cwd(), 'tsconfig.json'))
-  ? './tsconfig.json'
-  : (existsSync(resolve(process.cwd(), 'tsconfig.app.json')) ? './tsconfig.app.json' : './tsconfig.json');
+const rawTsConfigEnv = process.env.AEGIS_TSCONFIG_PATH;
+const tsProjectPath = rawTsConfigEnv === 'NONE'
+  ? null
+  : (rawTsConfigEnv
+    ? rawTsConfigEnv
+    : (existsSync(resolve(process.cwd(), 'tsconfig.json'))
+      ? './tsconfig.json'
+      : (existsSync(resolve(process.cwd(), 'tsconfig.app.json')) ? './tsconfig.app.json' : null)));
 
 const sharedRestrictedProperties = [
   {
@@ -54,17 +59,19 @@ const doubleAssertionRule = {
 };
 
 const delegatedProjectIgnores = [];
-try {
-  const cfgPath = resolve(process.cwd(), '.harness/config/project.json');
-  if (existsSync(cfgPath)) {
-    const cfg = JSON.parse(readFileSync(cfgPath, 'utf8'));
-    if (typeof cfg?.projectRoot === 'string' && cfg.projectRoot.trim() && cfg.lintCommand !== undefined) {
-      const clean = cfg.projectRoot.trim().replace(/^\.\//u, '').replace(/\/+$/u, '');
-      if (clean && clean !== '.') delegatedProjectIgnores.push(`${clean}/**`);
+if (process.env.AEGIS_ESLINT_INCLUDE_DELEGATED !== '1') {
+  try {
+    const cfgPath = resolve(process.cwd(), '.harness/config/project.json');
+    if (existsSync(cfgPath)) {
+      const cfg = JSON.parse(readFileSync(cfgPath, 'utf8'));
+      if (typeof cfg?.projectRoot === 'string' && cfg.projectRoot.trim() && cfg.lintCommand !== undefined) {
+        const clean = cfg.projectRoot.trim().replace(/^\.\//u, '').replace(/\/+$/u, '');
+        if (clean && clean !== '.') delegatedProjectIgnores.push(`${clean}/**`);
+      }
     }
+  } catch {
+    // Ignora config inválida aqui; product_checker validará explicitamente.
   }
-} catch {
-  // Ignora config inválida aqui; product_checker validará explicitamente.
 }
 
 export default [
@@ -104,9 +111,14 @@ export default [
 
     languageOptions: {
       parser: tseslint.parser,
-      parserOptions: {
-        project: tsProjectPath,
-      },
+      ...(tsProjectPath
+        ? {
+          parserOptions: {
+            project: tsProjectPath,
+            tsconfigRootDir: dirname(resolve(process.cwd(), tsProjectPath)),
+          },
+        }
+        : {}),
     },
 
     plugins: {
@@ -114,12 +126,20 @@ export default [
     },
 
     rules: {
+      // TypeScript compiler verifica identificadores não declarados (incluindo DOM/WebWorker/ambient globals)
+      'no-undef': 'off',
+
       // Observability & async safety
       'no-array-constructor': 'off',
       '@typescript-eslint/no-array-constructor': 'error',
-      '@typescript-eslint/no-floating-promises': 'error',
-      '@typescript-eslint/no-misused-promises': 'error',
-      '@typescript-eslint/only-throw-error': 'error',
+      ...(tsProjectPath
+        ? {
+          '@typescript-eslint/no-floating-promises': 'error',
+          '@typescript-eslint/no-misused-promises': 'error',
+          '@typescript-eslint/only-throw-error': 'error',
+          '@typescript-eslint/consistent-type-imports': 'warn',
+        }
+        : {}),
 
       // Bounded complexity (warnings)
       'max-depth': ['warn', 4],
@@ -151,7 +171,6 @@ export default [
           caughtErrorsIgnorePattern: '^_',
         },
       ],
-      '@typescript-eslint/consistent-type-imports': 'warn',
 
       // Preserva regras compartilhadas + duplo cast em arquivos TS
       'no-restricted-syntax': ['error', ...sharedRestrictedSyntax, doubleAssertionRule],

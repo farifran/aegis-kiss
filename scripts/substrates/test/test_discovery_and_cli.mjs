@@ -9,6 +9,7 @@ import { buildDemandBrief, renderBriefMarkdown } from '../../lib/brief_renderer.
 import { extractScenarioIds, verifyContractMarkdown, writeContractVerificationStamp } from '../../lib/contract_verifier.mjs';
 import { evaluateGuardPath } from '../../lib/path_guard.mjs';
 import { runProductCheck } from '../../lib/product_checker.mjs';
+import { inspectHarnessDiagnostics } from '../../lib/project_onboarding.mjs';
 import { buildTopographicalMap, shouldShowTopography } from '../../lib/topography.mjs';
 import { inspectWorkspaceFreshness, isProtectedPath, observeWorkspace, resolveSourceRoots } from '../../lib/workspace_observer.mjs';
 import { inspectTestFileAssertions } from '../../lib/workspace_skeleton.mjs';
@@ -1431,6 +1432,7 @@ try {
           'scripts/aegis_cli.mjs', 'scripts/lib/architecture_rules.mjs', 'scripts/lib/brief_renderer.mjs',
           'scripts/lib/canonical_json.mjs', 'scripts/lib/contract_verifier.mjs', 'scripts/lib/issue_intake.mjs',
           'scripts/lib/node_test_reporter.mjs', 'scripts/lib/path_guard.mjs', 'scripts/lib/product_checker.mjs',
+          'scripts/lib/project_onboarding.mjs',
           'scripts/lib/source_evidence.mjs', 'scripts/lib/topography.mjs', 'scripts/lib/workspace_observer.mjs',
           'scripts/lib/workspace_skeleton.mjs', 'scripts/substrates/test/test_discovery_and_cli.mjs',
           'scripts/substrates/test/test_issue_intake.mjs', 'scripts/substrates/test/test_workspace_skeleton.mjs',
@@ -1781,6 +1783,181 @@ try {
       process.stdout.write('  PASS: AC-7 (Markdown fences/hierarchy/PT-BR todo/scoped AC-*) and AC-8 (hard rules negation/exception hardening) verified\n');
     } finally {
       rmSync(mdTemp, { recursive: true, force: true });
+    }
+  }
+
+  // 20. Lint estrito universal diff-aware (eslint_diff) sob lintCommand delegado (brownfield)
+  {
+    const diffLintRepo = mkdtempSync(resolve(tmpdir(), 'aegis-diff-eslint-'));
+    try {
+      mkdirSync(resolve(diffLintRepo, '.harness/config'), { recursive: true });
+      mkdirSync(resolve(diffLintRepo, 'src/app'), { recursive: true });
+
+      writeFileSync(resolve(diffLintRepo, '.harness/config/project.json'), `${JSON.stringify({
+        projectRoot: 'src/app',
+        sourceRoots: ['src/app'],
+        typecheckCommand: ['node', '-e', 'process.exit(0)'],
+        lintCommand: ['node', '-e', 'process.exit(0)'],
+        testCommand: null,
+      }, null, 2)}\n`);
+      writeFileSync(resolve(diffLintRepo, 'src/app/package.json'), JSON.stringify({ name: 'brownfield-app', type: 'module' }));
+      writeFileSync(resolve(diffLintRepo, 'src/app/tsconfig.json'), JSON.stringify({
+        compilerOptions: { target: 'ES2020', module: 'esnext', strict: true, noEmit: true },
+        files: [],
+      }));
+      writeFileSync(resolve(diffLintRepo, 'src/app/tsconfig.app.json'), JSON.stringify({
+        extends: './tsconfig.json',
+        include: ['**/*.ts'],
+      }));
+      writeFileSync(resolve(diffLintRepo, 'src/app/legacy.ts'), [
+        'export function legacyWithDebt(input: any): number {',
+        '  const copy = structuredClone({ ts: Date.now(), val: input });',
+        '  return copy.ts;',
+        '}',
+        '',
+      ].join('\n'));
+
+      const gitEnv = {
+        ...process.env,
+        GIT_AUTHOR_NAME: 'Test',
+        GIT_AUTHOR_EMAIL: 'test@example.com',
+        GIT_COMMITTER_NAME: 'Test',
+        GIT_COMMITTER_EMAIL: 'test@example.com',
+      };
+      execFileSync('git', ['init', '-b', 'main'], { cwd: diffLintRepo, env: gitEnv });
+      execFileSync('git', ['add', '.'], { cwd: diffLintRepo, env: gitEnv });
+      execFileSync('git', ['commit', '-m', 'chore: legacy baseline'], { cwd: diffLintRepo, env: gitEnv });
+
+      // Edição limpa no arquivo legado passa (dívida legada intocada não bloqueia)
+      writeFileSync(resolve(diffLintRepo, 'src/app/legacy.ts'), [
+        'export function legacyWithDebt(input: any): number {',
+        '  const copy = structuredClone({ ts: Date.now(), val: input });',
+        '  return copy.ts;',
+        '}',
+        'export function pureSum(a: number, b: number): number {',
+        '  return a + b;',
+        '}',
+        '',
+      ].join('\n'));
+      const cleanDiffCheck = runProductCheck({
+        repositoryRoot: diffLintRepo,
+        contractPath: resolve(diffLintRepo, '.harness/runtime/contract.md'),
+        allowPaths: ['src/app/legacy.ts'],
+      });
+      assert.equal(cleanDiffCheck.ok, true, `Expected clean diff over legacy file to pass, got: ${JSON.stringify(cleanDiffCheck.results)}`);
+      assert.ok(cleanDiffCheck.results.some((r) => r.name === 'eslint_diff' && r.ok));
+
+      // Linha nova com Date.now() + any no arquivo legado e novo arquivo untracked com double cast falham em eslint_diff
+      writeFileSync(resolve(diffLintRepo, 'src/app/legacy.ts'), [
+        'export function legacyWithDebt(input: any): number {',
+        '  const copy = structuredClone({ ts: Date.now(), val: input });',
+        '  return copy.ts;',
+        '}',
+        'export function badAddition(x: any): number {',
+        '  return Date.now() + Number(x);',
+        '}',
+        '',
+      ].join('\n'));
+      writeFileSync(resolve(diffLintRepo, 'src/app/new_bad.ts'), "export const castVal = ('1' as unknown) as number;\n");
+
+      const dirtyDiffCheck = runProductCheck({
+        repositoryRoot: diffLintRepo,
+        contractPath: resolve(diffLintRepo, '.harness/runtime/contract.md'),
+        allowPaths: ['src/app/legacy.ts', 'src/app/new_bad.ts'],
+      });
+      assert.equal(dirtyDiffCheck.ok, false);
+      const diffEslintStep = dirtyDiffCheck.results.find((r) => r.name === 'eslint_diff');
+      assert.ok(diffEslintStep && diffEslintStep.ok === false, `Expected eslint_diff to fail, got: ${JSON.stringify(dirtyDiffCheck.results)}`);
+      const detailsJoined = diffEslintStep.details.join('\n');
+      assert.ok(detailsJoined.includes('src/app/legacy.ts:L5') && detailsJoined.includes('no-explicit-any'), `Expected new any on L5, got: ${detailsJoined}`);
+      assert.ok(detailsJoined.includes('src/app/legacy.ts:L6') && detailsJoined.includes('DETERMINISTIC-TIME'), `Expected new Date.now() on L6, got: ${detailsJoined}`);
+      assert.ok(detailsJoined.includes('src/app/new_bad.ts:L1') && detailsJoined.includes('Double type assertion'), `Expected double cast in new file, got: ${detailsJoined}`);
+      assert.equal(detailsJoined.includes('src/app/legacy.ts:L1'), false, 'Untouched legacy L1 must not fail');
+      assert.equal(detailsJoined.includes('src/app/legacy.ts:L2'), false, 'Untouched legacy L2 must not fail');
+      process.stdout.write('  PASS: Diff-aware universal ESLint (eslint_diff) isolates new violations over brownfield legacy\n');
+    } finally {
+      rmSync(diffLintRepo, { recursive: true, force: true });
+    }
+  }
+
+  // 21. ./aegis init (0-tokens) e diagnósticos integrados em ./aegis status
+  {
+    const initRepo = mkdtempSync(resolve(tmpdir(), 'aegis-init-diag-'));
+    try {
+      for (const item of ['aegis', 'scripts']) cpSync(resolve(rootDir, item), resolve(initRepo, item), { recursive: true });
+      symlinkSync(resolve(rootDir, 'node_modules'), resolve(initRepo, 'node_modules'));
+      mkdirSync(resolve(initRepo, 'src/services/billing'), { recursive: true });
+      mkdirSync(resolve(initRepo, 'scripts'), { recursive: true });
+      writeFileSync(resolve(initRepo, 'package.json'), JSON.stringify({
+        name: 'billing-demo',
+        scripts: { typecheck: 'tsc --noEmit', 'guardrail:html': 'node scripts/guard-html.js' },
+        dependencies: { dompurify: '^3.0.0' },
+        devDependencies: { vitest: '^4.0.0', typescript: '^5.0.0' },
+      }));
+      writeFileSync(resolve(initRepo, 'tsconfig.json'), JSON.stringify({ compilerOptions: { strict: true, noEmit: true } }));
+      writeFileSync(resolve(initRepo, 'eslint.config.mjs'), 'export default [];\n');
+      writeFileSync(resolve(initRepo, 'scripts/guard-html.js'), 'process.exit(0);\n');
+      writeFileSync(resolve(initRepo, 'src/services/billing/invoice.ts'), 'export function calc(nowMs: number): number { const d = new Date(nowMs); return d.getUTCDate() + Date.now(); }\n');
+      const initEnv = humanEnvFor(initRepo);
+
+      // Sem --yes em ambiente não-interativo falha fechado sem gravar arquivos
+      let nonTtyBlocked = false;
+      try {
+        execFileSync('bash', ['./aegis', 'init'], { cwd: initRepo, env: initEnv, encoding: 'utf8', stdio: 'pipe' });
+      } catch (err) {
+        nonTtyBlocked = String(err.stderr).includes('--yes');
+      }
+      assert.equal(nonTtyBlocked, true, 'init without --yes in non-TTY must require confirmation');
+      let traversalBlocked = false;
+      try {
+        execFileSync('bash', ['./aegis', 'init', '--project-root', '../fora', '--dry-run'], { cwd: initRepo, env: initEnv, encoding: 'utf8', stdio: 'pipe' });
+      } catch (err) {
+        traversalBlocked = String(err.stderr).includes('invalid_project_root');
+      }
+      assert.equal(traversalBlocked, true, 'init --project-root must reject traversal outside repo');
+      assert.equal(existsSync(resolve(initRepo, '.harness/config/project.json')), false);
+      assert.equal(existsSync(resolve(initRepo, 'ARCHITECTURE.md')), false);
+
+      // --dry-run --json retorna plano completo sem gravar
+      const dryPlan = JSON.parse(execFileSync('bash', ['./aegis', 'init', '--dry-run', '--json'], { cwd: initRepo, env: initEnv, encoding: 'utf8' }));
+      assert.equal(dryPlan.ok, true);
+      assert.equal(dryPlan.dryRun, true);
+      assert.deepEqual(dryPlan.projectConfig.sourceRoots, ['src']);
+      assert.ok(dryPlan.projectConfig.extraChecks.some((c) => c.name === 'guardrail:html'));
+      assert.ok(dryPlan.architectureMarkdown.includes('NO-UNSAFE-HTML'));
+      assert.ok(dryPlan.architectureMarkdown.includes('DETERMINISTIC-TIME'));
+      assert.equal(existsSync(resolve(initRepo, 'ARCHITECTURE.md')), false);
+
+      // --yes grava arquivos e gera ARCHITECTURE.md válido para o parser
+      const initOut = execFileSync('bash', ['./aegis', 'init', '--yes'], { cwd: initRepo, env: initEnv, encoding: 'utf8' });
+      assert.ok(initOut.includes('[AEGIS][INIT] OK'));
+      assert.equal(existsSync(resolve(initRepo, '.harness/config/project.json')), true);
+      assert.equal(existsSync(resolve(initRepo, 'ARCHITECTURE.md')), true);
+      const parsedArch = loadArchitectureRules(initRepo);
+      assert.ok(parsedArch.some((r) => r.id === 'PRODUCT-BOUNDARY' && r.level === 'hard'));
+      assert.ok(parsedArch.some((r) => r.id === 'DETERMINISTIC-TIME' && r.level === 'hard' && r.forbid.includes('Date.now()')));
+
+      // Reexecução sem --force preserva customizações existentes
+      writeFileSync(resolve(initRepo, 'ARCHITECTURE.md'), `${readFileSync(resolve(initRepo, 'ARCHITECTURE.md'), 'utf8')}- \`CUSTOM-UNCOVERED\` [hard]: Regra sem mecanismo.\n`);
+      const preserveOut = JSON.parse(execFileSync('bash', ['./aegis', 'init', '--yes', '--json'], { cwd: initRepo, env: initEnv, encoding: 'utf8' }));
+      assert.deepEqual(preserveOut.created, []);
+      assert.ok(preserveOut.skipped.includes('ARCHITECTURE.md'));
+
+      // ./aegis status inclui diagnostics acusando regra [hard] descoberta e lintMode delegated+diff
+      const statusOut = JSON.parse(execFileSync('bash', ['./aegis', 'status'], { cwd: initRepo, env: initEnv, encoding: 'utf8' }));
+      assert.equal(statusOut.diagnostics.lintMode, 'delegated+diff');
+      assert.equal(statusOut.diagnostics.testRunner, 'vitest');
+      assert.ok(statusOut.diagnostics.hardRules.some((r) => r.id === 'CUSTOM-UNCOVERED' && r.status === 'uncovered'));
+      assert.ok(statusOut.diagnostics.warnings.some((w) => w.includes('CUSTOM-UNCOVERED')));
+      assert.ok(statusOut.diagnostics.notes.some((n) => n.includes('eslint_diff')));
+
+      const askesisDiag = inspectHarnessDiagnostics(rootDir);
+      assert.equal(askesisDiag.projectRoot, 'src/askesis');
+      assert.equal(askesisDiag.lintMode, 'delegated+diff');
+      assert.ok(askesisDiag.hardRules.some((r) => r.id === 'DETERMINISTIC-TIME' && r.status === 'covered'));
+      process.stdout.write('  PASS: ./aegis init (0-tokens inspection, confirmation guard, preserve) and ./aegis status diagnostics verified\n');
+    } finally {
+      rmSync(initRepo, { recursive: true, force: true });
     }
   }
 } finally {

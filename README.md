@@ -4,7 +4,7 @@
 
 1. **Antes da IA pensar (`./aegis brief`):** analisa o código via TypeScript Compiler API, injeta integralmente as regras compactas de [`ARCHITECTURE.md`](ARCHITECTURE.md) (1 linha por regra: ex. sem framework, SQLite, bitmask, centavos inteiros, tempo determinístico), captura o commit base (`baseCommitSha`), seleciona apenas os **1–2 arquivos de maior confiança** (teto enxuto de ~12–18 KB com *Directory Anchor Fallback*, janelas por bloco AST, imports diretos de 1 salto incluindo `paths` do `tsconfig.json`, chamadores via AST real e lista curta *"Se precisar, olhe também"*) e gera `.harness/runtime/brief.md` compacto, numerado por linha e com isolamento de fences Markdown.
 2. **Antes de codar (`./aegis verify-contract`):** valida mecanicamente o contrato curto `.harness/runtime/contract.md` (parser Markdown com cercas e hierarquia, seções obrigatórias, fronteira unificada sobre as raízes de produto sem arquivos fora de `src/` nem diretórios genéricos, regras `hard` de `ARCHITECTURE.md` como `DETERMINISTIC-TIME`, zero pendências sem falsos positivos em `"todo"` do português, cenários `Dado / Quando / Então` não vazios com **ID único `AC-*` obrigatório por cenário** em `## Casos de prova`, existência física de `path:Ln-Lm` e presença do símbolo citado na linha). A IA auto-valida rascunhos com `--dry-run` (sem gravar selo); o humano aprova rodando `./aegis verify-contract` (sem `--dry-run`), gravando o selo `.harness/runtime/contract-verified.json` ancorado ao `baseCommitSha` e exigido pelo `./aegis guard-path`.
-3. **Depois da implementação autorizada (`./aegis check`):** vigia o escopo git **ancorado em `baseCommitSha`** (bloqueando commits antecipados fora da fronteira, `amend`/`rebase` pós-selo, zero alterações sob contrato ativo, symlinks, renames e exclusão de testes alheios), aplica **Diff-Guard equilibrado** nas linhas adicionadas de produção (bloqueando `/* eslint-disable */`, `// eslint-disable-next-line` sem regra nomeada, `@ts-ignore`, `@ts-nocheck` e `@ts-expect-error` sem justificativa `>= 8` chars), roda `tsc --noEmit` (com fallback para `tsconfig.app.json`), `eslint` unificado JS/TS (incluindo `Date.now()`, `new Date()`, `Date()`, `performance.now()`, `Math.random()` e duplo cast `as ... as ...`), verificações estáticas puras em Node/AST (imports não declarados inclusive em projetos 0-deps + scanner de segredos em arquivos de texto de produção), executa a suíte de testes com relatório estruturado (`node --test` com reporter ESM oficial, Vitest/Jest nativo ou `testReportFile`), bloqueia `.only` em toda a suíte, bloqueia arquivos fantasmas, `skip`/`todo`, testes ocos e tautologias bilaterais, e exige **1 caso folha aprovado distinto por `AC-*`** nos arquivos de teste modificados.
+3. **Depois da implementação autorizada (`./aegis check`):** vigia o escopo git **ancorado em `baseCommitSha`** (bloqueando commits antecipados fora da fronteira, `amend`/`rebase` pós-selo, zero alterações sob contrato ativo, symlinks, renames e exclusão de testes alheios), aplica **Diff-Guard equilibrado** nas linhas adicionadas de produção (bloqueando `/* eslint-disable */`, `// eslint-disable-next-line` sem regra nomeada, `@ts-ignore`, `@ts-nocheck` e `@ts-expect-error` sem justificativa `>= 8` chars), roda `tsc --noEmit` (com fallback para `tsconfig.app.json`), `eslint` unificado JS/TS (incluindo `Date.now()`, `new Date()`, `Date()`, `performance.now()`, `Math.random()` e duplo cast `as ... as ...`) — **inclusive em modo *diff-aware* (`eslint_diff`) nas linhas adicionadas e arquivos novos quando o projeto delega `lintCommand`** —, verificações estáticas puras em Node/AST (imports não declarados inclusive em projetos 0-deps + scanner de segredos em arquivos de texto de produção), executa a suíte de testes com relatório estruturado (`node --test` com reporter ESM oficial, Vitest/Jest nativo ou `testReportFile`), bloqueia `.only` em toda a suíte, bloqueia arquivos fantasmas, `skip`/`todo`, testes ocos e tautologias bilaterais, e exige **1 caso folha aprovado distinto por `AC-*`** nos arquivos de teste modificados.
 
 ---
 
@@ -63,10 +63,12 @@ Em vez de misturar postura do agente, regras de arquitetura do software e comand
 ./aegis guard-path src/meu_modulo.ts --json
 ./aegis check --json
 
-# Estado, limpeza e ajuda
-./aegis status          # Estado atual de brief, contract.md, selo e frescor de src/
+# Estado, onboarding, limpeza e ajuda
+./aegis init --dry-run  # Inspeciona o repo (0 tokens) e pré-visualiza project.json + ARCHITECTURE.md
+./aegis init            # Gera .harness/config/project.json e rascunho de ARCHITECTURE.md sob confirmação
+./aegis status          # Estado atual + diagnósticos (node_modules, lintMode, cobertura das regras [hard])
 ./aegis clean           # Limpa .harness/runtime/ (preserva src/ e .harness/config/)
-./aegis help            # Lista opções (--dry-run, --json, --files, --allow, --allow-outside, --skip-diff)
+./aegis help            # Lista opções (--dry-run, --json, --files, --allow, --allow-outside, --skip-diff, --yes)
 ```
 
 **Integração com hooks de IDE (`PreToolUse` + `Stop`, contrato agnóstico `--json`):**
@@ -102,6 +104,11 @@ Exemplo concreto no **Antigravity** (já incluído em [`.agents/hooks.json`](.ag
 
 *(Opcional — repositórios cuja raiz de código não seja `src/`: o Aegis autodetecta `app/` e `lib/` quando `src/` não existe, ou aceita `AEGIS_SRC_DIRS=src,packages/core/src`, propagando as mesmas raízes para [`eslint.config.js`](eslint.config.js). Projetos com runner wrapper `npm`/`pnpm` podem apontar `testReportFile` em `.harness/config/project.json`. Ao copiar o harness para outro repositório, instale as 5 `devDependencies` do harness: `typescript`, `eslint`, `@eslint/js`, `typescript-eslint` e `tsx`.)*
 
+**Portabilidade de Lint (`lintCommand` vs. [`eslint.config.js`](eslint.config.js)):**
+- **Omitir `lintCommand` em `.harness/config/project.json` (recomendado para projetos JS/TS novos ou alinhados):** o `./aegis check` executa diretamente o [`eslint.config.js`](eslint.config.js) universal sobre 100% das raízes de produto (ou você pode estender/reusar suas regras ali).
+- **Definir `lintCommand` (recomendado para projetos *brownfield* com ESLint legado ou outra stack):** o `lintCommand` roda o linter próprio do projeto sobre o repositório inteiro, enquanto o Aegis mantém suas regras JS/TS universais ativas em modo *diff-aware* (`eslint_diff`) apenas nas linhas adicionadas e arquivos novos — impedindo regressões (`any`, `Date.now()`, `as ... as ...`, floating promises) sem quebrar na dívida técnica pré-existente.
+- **Definir `lintCommand: null`:** desabilita explicitamente o step de lint do projeto (use apenas em repositórios sem linter JS/TS).
+
 ---
 
 ## Formato Esperado de `.harness/runtime/contract.md`
@@ -129,11 +136,12 @@ Um contrato enxuto de ~1 página contendo:
 - [`scripts/lib/workspace_skeleton.mjs`](scripts/lib/workspace_skeleton.mjs): extrator AST TypeScript oficial (assinaturas públicas, compactação de `const` gigantes, aliases de `tsconfig.json`, imports reais, linhas de identificadores e auditoria de testes `inspectTestFileAssertions` contra `.only`/`{ only }`, testes ocos e tautologias bilaterais).
 - [`scripts/lib/workspace_observer.mjs`](scripts/lib/workspace_observer.mjs): varredura segura (anti-symlink real, `protectedPaths` com globs `/*`/`/**`/`*` case-insensitive em macOS/Windows, skip de arquivos `> 256 KB`, multi-raiz `src`/`app`/`lib`, `testReportFile`/`skipSkeleton`), cache de skeleton e validação estrita de digest.
 - [`scripts/lib/source_evidence.mjs`](scripts/lib/source_evidence.mjs): seleção enxuta dos 1–2 arquivos de maior afinidade AST (teto de 14 KB de código, ponte genérica PT→EN embutida sem arquivo de léxico externo e janelas focadas por bloco).
-- [`scripts/lib/topography.mjs`](scripts/lib/topography.mjs): mapa topográfico estratificado em *round-robin* por diretório (`<= 150` símbolos de produção, sem viés alfabético) que substitui chutes fracos sob silêncio léxico em repositórios grandes.
+- [`scripts/lib/topography.mjs`](scripts/lib/topography.mjs): mapa topográfico compacto (`<= 120` símbolos, `< 3 KB`) sob silêncio léxico em repositórios grandes.
 - [`scripts/lib/brief_renderer.mjs`](scripts/lib/brief_renderer.mjs): cobertura de evidência, lente arquitetural, 1-hop imports (incluindo `tsconfig.json` `paths`), chamadores via AST com distribuição *round-robin* e renderização numerada de `brief.md` com cercas Markdown dinâmicas.
 - [`scripts/lib/contract_verifier.mjs`](scripts/lib/contract_verifier.mjs): verificação mecânica de `contract.md` (parser Markdown com cercas e hierarquia, referências `path:Ln-Lm`, símbolos nas linhas citadas, fronteira de governança, regras `hard`, `AC-*` obrigatório por cenário e selo unificado `validateContractStamp` com `baseCommitSha`).
 - [`scripts/lib/node_test_reporter.mjs`](scripts/lib/node_test_reporter.mjs): custom reporter ESM oficial (~23 LOC) para `node --test` emitindo `aegis.test_report.v1` com normalização de `file://` (Node 20+), isolamento por arquivo e filtragem de nós folha.
 - [`scripts/lib/path_guard.mjs`](scripts/lib/path_guard.mjs): validador *fail-closed* e anti-symlink para hooks de pré-edição de IDEs (`./aegis guard-path [--json]`).
+- [`scripts/lib/project_onboarding.mjs`](scripts/lib/project_onboarding.mjs): onboarding determinístico (`./aegis init`) e diagnósticos pré-voo em `./aegis status` (cobertura mecânica de regras `[hard]`, `lintMode`, runner e dependências).
 - [`scripts/lib/product_checker.mjs`](scripts/lib/product_checker.mjs) + [`eslint.config.js`](eslint.config.js): verificação pós-implementação (escopo git ancorado em `baseCommitSha` via `parseGitNameStatusZ`, `diff_guard` equilibrado, `tsc` com fallback `tsconfig.app.json`, `eslint` unificado JS/TS, checagem AST de imports/segredos e verdade do runner de testes + bloqueio de `.only`, ocos e tautologias bilaterais).
 
 ## Scripts NPM

@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { isBuiltin } from 'node:module';
 import { basename, delimiter, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -331,24 +331,22 @@ function inspectFileForDiffGuard(repositoryRoot, relPath, violations, addedLineS
   }
 }
 
-function runDiffGuard({ repositoryRoot, changedProductFiles, baseCommitSha = null, untrackedFiles = new Set(), protectedPaths = [] }) {
-  const violations = [];
-  const targets = changedProductFiles.filter(
-    (rel) => !isProtectedPath(rel, protectedPaths) && !isProductTestPath(rel) && existsSync(resolve(repositoryRoot, rel)),
-  );
-  if (targets.length === 0) return { ok: true, violations };
+function collectAddedLinesByFile({ repositoryRoot, targets, baseCommitSha = null, untrackedFiles = new Set() }) {
+  const addedByFile = new Map();
+  if (targets.length === 0) return { ok: true, addedByFile };
 
   const diffRef = baseCommitSha ?? resolveGitHeadSha(repositoryRoot);
   const tracked = [];
   for (const rel of targets) {
-    if (!diffRef || untrackedFiles.has(rel)) inspectFileForDiffGuard(repositoryRoot, rel, violations);
+    if (!diffRef || untrackedFiles.has(rel)) addedByFile.set(rel, null);
     else tracked.push(rel);
   }
 
   if (tracked.length > 0) {
     const diffRes = runStep('git', ['-c', 'core.quotepath=false', 'diff', '-U0', diffRef, '--', ...tracked], repositoryRoot, { trimOutput: false });
-    if (!diffRes.ok) return { ok: false, violations: [...violations, 'diff_guard: falha ao executar git diff para inspecionar linhas adicionadas.'] };
-    const addedByFile = new Map();
+    if (!diffRes.ok) {
+      return { ok: false, addedByFile: null, error: 'falha ao executar git diff para inspecionar linhas adicionadas.' };
+    }
     let curFile = '';
     let curLine = 0;
     for (const raw of diffRes.output.split('\n')) {
@@ -360,9 +358,103 @@ function runDiffGuard({ repositoryRoot, changedProductFiles, baseCommitSha = nul
         curLine += 1;
       }
     }
-    for (const [rel, addedSet] of addedByFile) inspectFileForDiffGuard(repositoryRoot, rel, violations, addedSet);
+  }
+  return { ok: true, addedByFile };
+}
+
+function runDiffGuard({ repositoryRoot, addedByFile = null, diffError = null }) {
+  const violations = [];
+  if (diffError) return { ok: false, violations: [`diff_guard: ${diffError}`] };
+  if (!addedByFile || addedByFile.size === 0) return { ok: true, violations };
+  for (const [rel, addedSet] of addedByFile.entries()) {
+    inspectFileForDiffGuard(repositoryRoot, rel, violations, addedSet);
   }
   return { ok: violations.length === 0, violations };
+}
+
+const resolveEslintCommand = (root) => [
+  resolve(root, 'node_modules/.bin/eslint'),
+  resolve(import.meta.dirname, '../../node_modules/.bin/eslint'),
+].find(existsSync) ?? 'eslint';
+
+const resolveProjectTsconfigPath = (projectDir) => [
+  resolve(projectDir, 'tsconfig.app.json'),
+  resolve(projectDir, 'tsconfig.json'),
+].find(existsSync) ?? 'NONE';
+
+/**
+ * Executa as regras universais do eslint.config.js do Aegis apenas sobre as linhas adicionadas
+ * (ou arquivos novos inteiros) quando o projeto delega `lintCommand` em project.json.
+ */
+function runDiffAwareUniversalEslint({ repositoryRoot, projectDir, existingRoots, addedByFile = null, diffError = null }) {
+  if (diffError) return { skipped: false, ok: false, violations: [`eslint_diff: ${diffError}`] };
+  if (!addedByFile || addedByFile.size === 0 || existingRoots.length === 0) {
+    return { skipped: true, ok: true, violations: [] };
+  }
+
+  const targets = [];
+  for (const [rel, addedSet] of addedByFile.entries()) {
+    if (!codeFilePattern.test(rel)) continue;
+    if (addedSet === null || addedSet.size > 0) targets.push(rel);
+  }
+  if (targets.length === 0) return { skipped: true, ok: true, violations: [] };
+
+  const repoConfig = resolve(repositoryRoot, 'eslint.config.js');
+  const harnessConfig = resolve(import.meta.dirname, '../../eslint.config.js');
+  const hasRepoEslintDeps = existsSync(resolve(repositoryRoot, 'node_modules/@eslint/js'));
+  const configPath = (existsSync(repoConfig) && hasRepoEslintDeps) ? repoConfig : harnessConfig;
+  if (!existsSync(configPath)) return { skipped: true, ok: true, violations: [] };
+
+  const realRoot = existsSync(repositoryRoot) ? realpathSync(repositoryRoot) : resolve(repositoryRoot);
+  const realProjectDir = existsSync(projectDir) ? realpathSync(projectDir) : resolve(projectDir);
+  const eslintCmd = resolveEslintCommand(realRoot);
+  const tsConfigPath = resolveProjectTsconfigPath(realProjectDir);
+  const res = spawnSync(eslintCmd, ['--config', configPath, '--format', 'json', ...targets], {
+    cwd: realRoot,
+    encoding: 'utf8',
+    timeout: stepTimeoutMs,
+    maxBuffer: stepMaxBufferBytes,
+    env: buildChildNodeEnv({
+      AEGIS_SRC_DIRS: existingRoots.join(','),
+      AEGIS_ESLINT_INCLUDE_DELEGATED: '1',
+      AEGIS_TSCONFIG_PATH: tsConfigPath,
+    }),
+  });
+
+  if (res.error || res.status === 2) {
+    const errText = [res.stderr, res.error?.message].filter((s) => typeof s === 'string' && s.trim()).join(' ').trim();
+    return { skipped: false, ok: false, violations: [`eslint_diff: falha ao executar ESLint universal (${errText || `exit ${res.status}`})`] };
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(res.stdout || '[]');
+  } catch {
+    const errText = [res.stderr, res.stdout].filter((s) => typeof s === 'string' && s.trim()).join(' ').slice(0, 240);
+    return { skipped: false, ok: false, violations: [`eslint_diff: saída JSON inválida do ESLint universal (${errText})`] };
+  }
+
+  const violations = [];
+  for (const fileResult of Array.isArray(parsed) ? parsed : []) {
+    const rawFile = fileResult?.filePath;
+    if (!rawFile) continue;
+    const abs = existsSync(rawFile) ? realpathSync(rawFile) : resolve(rawFile);
+    const rel = relative(realRoot, abs).replaceAll(sep, '/');
+    if (!addedByFile.has(rel)) continue;
+    const addedSet = addedByFile.get(rel);
+
+    for (const msg of Array.isArray(fileResult.messages) ? fileResult.messages : []) {
+      const isError = msg?.fatal || msg?.severity === 2;
+      if (!isError) continue;
+      const line = Number.isInteger(msg.line) ? msg.line : null;
+      const covered = addedSet === null || (line !== null && addedSet.has(line)) || (msg.fatal && line === null);
+      if (!covered) continue;
+      const ruleTag = msg.ruleId ? ` [${msg.ruleId}]` : '';
+      violations.push(`${rel}:L${line ?? '?'}${ruleTag} ${msg.message}`);
+    }
+  }
+
+  return { skipped: false, ok: violations.length === 0, violations };
 }
 
 /**
@@ -640,6 +732,8 @@ export function runProductCheck({
   let changedTestFiles = [];
   let scopeBaseCommitSha = null;
   let scopeUntrackedFiles = new Set();
+  let diffAddedByFile = null;
+  let diffCollectError = null;
   if (!skipDiff) {
     const scope = checkGitScope({
       repositoryRoot,
@@ -670,13 +764,22 @@ export function runProductCheck({
     }
 
     // 1b. Diff-Guard equilibrado (somente linhas adicionadas em arquivos de produção)
-    if (changedProductFiles.length > 0) {
-      const diffGuard = runDiffGuard({
+    const diffTargets = changedProductFiles.filter(
+      (rel) => !isProtectedPath(rel, protectedPaths) && !isProductTestPath(rel) && existsSync(resolve(repositoryRoot, rel)),
+    );
+    if (diffTargets.length > 0) {
+      const collectedDiff = collectAddedLinesByFile({
         repositoryRoot,
-        changedProductFiles,
+        targets: diffTargets,
         baseCommitSha: scopeBaseCommitSha,
         untrackedFiles: scopeUntrackedFiles,
-        protectedPaths,
+      });
+      diffAddedByFile = collectedDiff.addedByFile;
+      diffCollectError = collectedDiff.ok ? null : collectedDiff.error;
+      const diffGuard = runDiffGuard({
+        repositoryRoot,
+        addedByFile: diffAddedByFile,
+        diffError: diffCollectError,
       });
       results.push({
         name: 'diff_guard',
@@ -745,10 +848,28 @@ export function runProductCheck({
         summary: res.ok ? 'limpo' : 'violações de lint',
         details: res.ok ? [] : compactErrorLines(res.output),
       });
+
+      // 3a. Regras universais do Aegis em modo diff-aware quando o projeto delega lintCommand
+      if (!skipDiff) {
+        const diffEslint = runDiffAwareUniversalEslint({
+          repositoryRoot,
+          projectDir,
+          existingRoots,
+          addedByFile: diffAddedByFile,
+          diffError: diffCollectError,
+        });
+        if (!diffEslint.skipped) {
+          results.push({
+            name: 'eslint_diff',
+            ok: diffEslint.ok,
+            summary: diffEslint.ok ? 'limpo (regras universais no diff)' : `${diffEslint.violations.length} violação(ões) universal(is) no diff`,
+            details: diffEslint.violations,
+          });
+        }
+      }
     } else if (lintableFiles.length > 0 && existingRoots.length > 0) {
-      const eslintBin = resolve(repositoryRoot, 'node_modules/.bin/eslint');
-      const cmd = existsSync(eslintBin) ? eslintBin : 'eslint';
-      const res = runStep(cmd, existingRoots, repositoryRoot, {
+      const eslintBin = resolveEslintCommand(repositoryRoot);
+      const res = runStep(eslintBin, existingRoots, repositoryRoot, {
         env: { AEGIS_SRC_DIRS: existingRoots.join(',') },
       });
       results.push({
