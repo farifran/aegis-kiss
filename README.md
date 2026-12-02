@@ -21,10 +21,10 @@ Em vez de misturar postura do agente, regras de arquitetura do software e comand
 ### Por que essa separação funciona melhor na IDE
 
 - **Prompts menores e melhor aproveitamento de KV-Cache:** [`AGENTS.md`](AGENTS.md) permanece curto (23 linhas) e invariante entre tarefas, maximizando cache de prefixo na IDE; o contexto específico de `src/` e as regras pertinentes de [`ARCHITECTURE.md`](ARCHITECTURE.md) entram sob demanda no `brief.md`.
-- **Regras do projeto compactas e sempre presentes:** [`ARCHITECTURE.md`](ARCHITECTURE.md) usa formato telegráfico de 1 linha por regra (`- \`ID\` [hard|default]: ...`), pesando ~180 tokens no total para injetar **100%** das restrições do software no `brief.md` sem heurística nem falsos negativos. Regras `hard` impedem violações silenciosas; regras `default` abrem deliberação explícita com o humano quando a demanda pede exceção.
+- **Regras do projeto compactas, portáveis e sempre presentes:** [`ARCHITECTURE.md`](ARCHITECTURE.md) usa formato telegráfico de 1 linha por regra (`- \`ID\` [hard|default] [forbid: ...]: regra`, teto ~10 regras / ~300 tokens), injetando **100%** das restrições do software no `brief.md` sem heurística nem falsos negativos. Um bloco `<!-- ... -->` no topo documenta o guia de estrutura para troca de projeto e é removido pelo parser (0 tokens no `brief.md`). Regras `hard` impedem violações silenciosas (e podem declarar `[forbid: ...]` cobrados no `verify-contract`); regras `default` abrem deliberação explícita com o humano quando a demanda pede exceção.
 - **Fim da auto-regulação cega:** diretrizes como *Karpathy* e *PonyTail* melhoram muito o raciocínio do modelo, mas em prompt puro continuam probabilísticas. O harness fecha o ciclo cobrando mecanicamente escopo (`git status`), análise estática (`tsc` + `eslint` + AST) e provas executáveis (`src/**/*.test.*`).
 - **Workflow objetivo para o desenvolvedor:** além de impor limites à IA, o fluxo (`brief` → contrato curto → `check`) estrutura como o dev conduz o agente — trocando tentativa e erro (*vibe coding*) por deliberação explícita de ambiguidades antes do código e liberando a revisão humana do trabalho mecânico para focar apenas em design e lógica de negócio.
-- **Portabilidade entre projetos e IDEs (em evolução):** [`AGENTS.md`](AGENTS.md) e o CLI operam de forma agnóstica à IDE, separando as regras específicas do produto em [`ARCHITECTURE.md`](ARCHITECTURE.md) (e opcionalmente [`.harness/config/lexicon.json`](.harness/config/lexicon.json)). Hoje o harness ainda roda acoplado ao repositório; a meta de distribuição é empacotá-lo como ferramenta instalável (CLI reutilizável entre repositórios sem copiar `scripts/`).
+- **Portabilidade entre projetos e IDEs (em evolução):** [`AGENTS.md`](AGENTS.md) e o CLI operam de forma agnóstica à IDE, separando as regras do produto em [`ARCHITECTURE.md`](ARCHITECTURE.md) (com guia de portabilidade embutido) e a configuração em `.harness/config/project.json` + [`.harness/config/lexicon.json`](.harness/config/lexicon.json). Hoje o harness ainda roda acoplado ao repositório; a meta de distribuição é empacotá-lo como ferramenta instalável (CLI reutilizável entre repositórios sem copiar `scripts/`).
 
 ---
 
@@ -42,7 +42,8 @@ Em vez de misturar postura do agente, regras de arquitetura do software e comand
 #    e auto-valida o rascunho sem gravar o selo:
 ./aegis verify-contract --dry-run
 
-# 3. Aprovação humana explícita: grava .harness/runtime/contract-verified.json e destrava guard-path
+# 3. Aprovação humana explícita (rodada pelo humano no terminal, nunca auto-carimbada pela IA):
+#    grava .harness/runtime/contract-verified.json e destrava guard-path
 ./aegis verify-contract
 
 # 4. Após implementação dos testes + código sob autorização:
@@ -69,8 +70,8 @@ Em vez de misturar postura do agente, regras de arquitetura do software e comand
 ```
 
 **Integração com hooks de IDE (`PreToolUse` + `Stop`, contrato agnóstico `--json`):**
-- **`PreToolUse` (edição de arquivo):** chama `./aegis guard-path <alvo> --json` (~40ms) para bloquear *fail-closed* antes da escrita.
-- **`Stop` (fim de turno, em vez de `PostToolUse` a cada edição):** dispara `./aegis check --json` uma única vez quando `.harness/runtime/contract.md` **e** `.harness/runtime/contract-verified.json` existem (evitando rodar testes a cada edição parcial e evitando deadlock antes da aprovação humana).
+- **`PreToolUse` (edição de arquivo):** aplica regra híbrida em torno de `./aegis guard-path <alvo> --json` (~40ms): dentro das raízes de produto (`resolveSourceRoots`), bloqueia *fail-closed* sempre que não houver contrato selado autorizando o arquivo; fora das raízes de produto, só bloqueia enquanto existir `contract.md` ativo (mantendo a manutenção do harness destravada entre tarefas e permitindo o `artifactDirectoryPath` da IDE).
+- **`Stop` (fim de turno, em vez de `PostToolUse` a cada edição):** dispara `./aegis check --json` apenas quando `.harness/runtime/contract.md` **e** `.harness/runtime/contract-verified.json` existem (evitando rodar testes a cada edição parcial e evitando deadlock na pausa de aprovação humana), com proteção anti-loop (`terminationReason === 'NO_TOOL_CALL'`, `!continuationActive`, `!stopHookActive`, `executionNum === 0` — intercepta 1 vez para correção e encerra sem loop se persistir) e resolução automática de runtime Node (troca Node embutido `< 22` pelo Node do sistema e aplica `--no-experimental-webstorage` no Node `>= 25`).
 
 Exemplo concreto no **Antigravity** (já incluído em [`.agents/hooks.json`](.agents/hooks.json) + [`.agents/aegis_hook.mjs`](.agents/aegis_hook.mjs)):
 ```json
@@ -116,14 +117,15 @@ Um contrato enxuto de ~1 página contendo:
 ## Estrutura do Projeto
 
 - [`aegis`](aegis) / [`scripts/aegis_cli.mjs`](scripts/aegis_cli.mjs): entrada CLI única e enxuta.
-- [`scripts/lib/architecture_rules.mjs`](scripts/lib/architecture_rules.mjs): leitor enxuto (~50 LOC) das regras de 1 linha em `ARCHITECTURE.md` para injeção no `brief.md` e verificação de regras `hard` no `verify-contract`.
-- [`scripts/lib/workspace_skeleton.mjs`](scripts/lib/workspace_skeleton.mjs): extrator AST TypeScript oficial (assinaturas públicas, compactação de `const` gigantes, aliases de `tsconfig.json`, imports reais, linhas de identificadores e casos de teste ativos via AST).
-- [`scripts/lib/workspace_observer.mjs`](scripts/lib/workspace_observer.mjs): varredura segura (anti-symlink real, bloqueio de diretórios de governança, skip de arquivos `> 256 KB`, multi-raiz `src`/`app`/`lib`), cache de skeleton e frescor por digest.
-- [`scripts/lib/source_evidence.mjs`](scripts/lib/source_evidence.mjs) + [`.harness/config/lexicon.json`](.harness/config/lexicon.json): ranking por afinidade AST + léxico bilíngue + preservação de cabeçalhos e janelas por bloco AST inteiro.
+- [`.agents/hooks.json`](.agents/hooks.json) + [`.agents/aegis_hook.mjs`](.agents/aegis_hook.mjs): adaptador nativo (~68 LOC) dos hooks `PreToolUse` (regra híbrida *fail-closed*) e `Stop` (anti-deadlock, anti-loop `executionNum > 0` e resolução portável de Node) no Antigravity.
+- [`scripts/lib/architecture_rules.mjs`](scripts/lib/architecture_rules.mjs): parser enxuto (~114 LOC) de `ARCHITECTURE.md` (remove `<!-- ... -->` e fences, lê `ID` + `hard|default` + `[forbid: ...]`, e checa violações `hard` com negação ciente de cláusulas no `verify-contract`).
+- [`scripts/lib/workspace_skeleton.mjs`](scripts/lib/workspace_skeleton.mjs): extrator AST TypeScript oficial (assinaturas públicas, compactação de `const` gigantes, aliases de `tsconfig.json`, imports reais, linhas de identificadores e auditoria de testes `inspectTestFileAssertions` contra `.only`/`{ only }`, testes ocos e tautologias bilaterais).
+- [`scripts/lib/workspace_observer.mjs`](scripts/lib/workspace_observer.mjs): varredura segura (anti-symlink real, `protectedPaths` com globs `/*`/`/**`/`*` case-insensitive em macOS/Windows, skip de arquivos `> 256 KB`, multi-raiz `src`/`app`/`lib`, `testReportFile`/`skipSkeleton`), cache de skeleton e validação estrita de digest.
+- [`scripts/lib/source_evidence.mjs`](scripts/lib/source_evidence.mjs) + [`.harness/config/lexicon.json`](.harness/config/lexicon.json): ranking por afinidade AST + léxico bilíngue (lookup seguro contra `Object.prototype`) + preservação de cabeçalhos e janelas por bloco AST inteiro.
 - [`scripts/lib/topography.mjs`](scripts/lib/topography.mjs): mapa topográfico panorâmico (`< 4 KB`) sob silêncio léxico em repositórios grandes.
-- [`scripts/lib/brief_renderer.mjs`](scripts/lib/brief_renderer.mjs): cobertura de evidência, lente arquitetural, 1-hop imports (incluindo `tsconfig.json` `paths`), chamadores via AST e renderização numerada de `brief.md` com cercas Markdown dinâmicas.
+- [`scripts/lib/brief_renderer.mjs`](scripts/lib/brief_renderer.mjs): cobertura de evidência, lente arquitetural, 1-hop imports (incluindo `tsconfig.json` `paths`), chamadores via AST com distribuição *round-robin* e renderização numerada de `brief.md` com cercas Markdown dinâmicas.
 - [`scripts/lib/contract_verifier.mjs`](scripts/lib/contract_verifier.mjs): verificação mecânica de `contract.md` (parser Markdown com cercas e hierarquia, referências `path:Ln-Lm`, símbolos nas linhas citadas, fronteira de governança, regras `hard`, `AC-*` obrigatório por cenário e selo unificado `validateContractStamp` com `baseCommitSha`).
-- [`scripts/lib/node_test_reporter.mjs`](scripts/lib/node_test_reporter.mjs): custom reporter ESM oficial (~30 LOC) para `node --test` emitindo `aegis.test_report.v1` com isolamento por arquivo e filtragem de nós folha.
+- [`scripts/lib/node_test_reporter.mjs`](scripts/lib/node_test_reporter.mjs): custom reporter ESM oficial (~23 LOC) para `node --test` emitindo `aegis.test_report.v1` com normalização de `file://` (Node 20+), isolamento por arquivo e filtragem de nós folha.
 - [`scripts/lib/path_guard.mjs`](scripts/lib/path_guard.mjs): validador *fail-closed* e anti-symlink para hooks de pré-edição de IDEs (`./aegis guard-path [--json]`).
 - [`scripts/lib/product_checker.mjs`](scripts/lib/product_checker.mjs) + [`eslint.config.js`](eslint.config.js): verificação pós-implementação (escopo git ancorado em `baseCommitSha` via `parseGitNameStatusZ`, `diff_guard` equilibrado, `tsc` com fallback `tsconfig.app.json`, `eslint` unificado JS/TS, checagem AST de imports/segredos e verdade do runner de testes + bloqueio de `.only`, ocos e tautologias bilaterais).
 
@@ -131,14 +133,15 @@ Um contrato enxuto de ~1 página contendo:
 
 ```bash
 npm test                        # Suíte de testes isolados do harness (skeleton, intake, discovery, guard e CLI)
-npm run aegis:verify-structure  # tsc + eslint + verificações estáticas AST sobre src/
+npm run aegis:lint              # ESLint no harness e raízes configuradas
+npm run aegis:verify-structure  # lint + check --skip-diff (tsc + verificações estáticas AST sobre src/)
 npm run aegis:check             # Atalho para ./aegis check
 ```
 
 ## Notas de Manutenção e Simplificação Futura (Backlog)
 
 - **S1 — Distribuição instalável e `./aegis init` (portabilidade):** empacotar o Aegis como CLI instalável (`npm`/`npx`) que entra no repositório do produto, autodetectando `package.json` (`vitest`/`jest`/`node --test`, `typecheck`, `lint`, `protectedPaths` e `testReportFile`) para gerar `.harness/config/project.json` sem copiar `scripts/` nem rodar `npm install` por conta própria (emitindo aviso *pre-flight* de 1 linha se `node_modules` estiver ausente).
-- **S2 — Benchmark e poda/evolução do discovery (`source_evidence.mjs` e `collectDirectCallers`):** coletar 10–20 demandas reais com arquivos esperados em projetos de 50–300 arquivos para medir precisão/recall e bytes do `brief.md`. Somente manter ou evoluir heurísticas (ex.: corpo AST de símbolos casados, `findReferences` incremental ou manutenção de `lexicon.json`/`topography.mjs`) se o benchmark provar ganho real sobre a busca nativa da IDE; caso contrário, podar para um `brief` enxuto (regras de `ARCHITECTURE.md` + skeleton).
+- **S2 — Benchmark e poda/evolução do discovery (`source_evidence.mjs` e `collectDirectCallers`):** coletar 10–20 demandas reais sem citar nomes de arquivos em projetos de 50–300 arquivos para medir precisão/recall e bytes do `brief.md` (em teste de estresse real em PT-BR sem citar arquivos — *"Corrigir cálculo de sequência de hábitos quando o usuário arquiva um hábito"* — lacunas no léxico PT-BR→EN trouxeram `chart.ts`/`listeners.ts` em 35,8 KB no lugar de `selectors.ts`/`habitActions/*`). Somente manter ou evoluir heurísticas (ex.: léxico de domínio, corpo AST de símbolos casados ou `findReferences`) se o benchmark provar ganho real sobre a busca nativa da IDE; caso contrário, podar para um `brief` enxuto (regras de `ARCHITECTURE.md` + skeleton).
 - **P2 (Opcional pós-benchmark) — API Surface Diff:** comparar assinaturas públicas exportadas antes/depois via `workspace_skeleton.mjs` para sinalizar quebras de contrato de API no `./aegis check` sem custo de tokens, condicionado à utilidade comprovada em uso real.
 - **D1 — Limpeza e higiene contínua de governança:** manter `AGENTS.md` enxuto (baixo custo de prefixo/KV-Cache), preservar zero dependências externas no harness e revisar periodicamente se algum guardrail do projeto real já pode migrar para regra nativa do linter/compilador.
 
