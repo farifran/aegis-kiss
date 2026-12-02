@@ -292,7 +292,8 @@ export async function mergeStates(local: AppState, incoming: AppState, options?:
 
     merged.monthlyLogs = HabitService.mergeLogs(winner.monthlyLogs, remappedLoserLogs);
 
-    merged.lastModified = Math.max(localTs, incomingTs, Date.now()) + 1;
+    const explicitNowMs = typeof options?.nowMs === 'number' && Number.isFinite(options.nowMs) ? options.nowMs : null;
+    merged.lastModified = (explicitNowMs !== null ? Math.max(localTs, incomingTs, explicitNowMs) : Math.max(localTs, incomingTs)) + 1;
 
     return merged;
 }

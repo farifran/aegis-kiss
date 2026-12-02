@@ -20,6 +20,11 @@ export interface DedupCandidate {
 
 export interface MergeOptions {
     /**
+     * Opcional: timestamp explícito (ms) para cálculo determinístico de `lastModified`.
+     * Quando omitido ou não finito, usa fallback determinístico baseado apenas nos estados mesclados.
+     */
+    nowMs?: number;
+    /**
      * Opcional: permite pedir confirmação do usuário antes de deduplicar hábitos com IDs diferentes.
      * Se retornar 'keep_separate', o hábito do loser NÃO será remapeado/mesclado e será mantido separado.
      */
