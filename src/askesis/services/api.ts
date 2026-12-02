@@ -41,11 +41,14 @@ function createTimeoutSignal(timeoutMs: number): AbortSignal {
     return controller.signal;
 }
 
+type AbortSignalWithAny = typeof AbortSignal & { any?: (signals: AbortSignal[]) => AbortSignal };
+
 function mergeSignals(primary: AbortSignal, secondary?: AbortSignal): AbortSignal {
     if (!secondary) return primary;
 
-    if (typeof AbortSignal !== 'undefined' && typeof (AbortSignal as any).any === 'function') {
-        return (AbortSignal as any).any([primary, secondary]);
+    const abortSignalCtor = typeof AbortSignal !== 'undefined' ? (AbortSignal as AbortSignalWithAny) : null;
+    if (abortSignalCtor && typeof abortSignalCtor.any === 'function') {
+        return abortSignalCtor.any([primary, secondary]);
     }
 
     const controller = new AbortController();

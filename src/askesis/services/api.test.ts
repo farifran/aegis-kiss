@@ -120,6 +120,22 @@ describe('🌐 Cliente de API (api.ts)', () => {
         it('deve lançar erro quando includeSyncKey=true sem chave', async () => {
             await expect(apiFetch('/api/test', {}, true)).rejects.toThrow();
         });
+
+        it('AC-3: propaga AbortSignal externo em apiFetch sem cast any', async () => {
+            const controller = new AbortController();
+            controller.abort(new DOMException('Aborted externally', 'AbortError'));
+            const mockFetch = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+                if (init?.signal?.aborted) {
+                    return Promise.reject(new DOMException('Aborted', 'AbortError'));
+                }
+                return Promise.resolve(new Response('{}', { status: 200 }));
+            });
+            vi.stubGlobal('fetch', mockFetch);
+
+            await expect(apiFetch('/api/test', { signal: controller.signal })).rejects.toThrow();
+            expect(mockFetch).toHaveBeenCalled();
+            expect(mockFetch.mock.calls[0][1]?.signal?.aborted).toBe(true);
+        });
     });
 
     describe('initAuth', () => {

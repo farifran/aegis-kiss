@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { mergeStates } from './dataMerge';
+import { safeBigIntFromUnknown } from './dataMerge/validation';
+import { hydrateLogs } from './dataMerge/hydration';
 import { AppState, HABIT_STATE } from '../state';
 import { HabitService } from './HabitService';
 import { logger } from '../utils';
@@ -1308,6 +1310,57 @@ describe('🔗 Deduplication by Name (Habit Name Collision Prevention)', () => {
             expect((merged.dailyData as any).hacked).toBeUndefined();
             expect(merged.dailyData['2024-01-10']).toBeDefined();
             expect(merged.dailyData['2024-01-10']['habit-safe'].instances.Morning?.note).toBe('safe');
+        });
+    });
+
+    describe('🔒 Lote A Strict Types (unknown guards)', () => {
+        it('AC-1: safeBigIntFromUnknown e hydrateLogs convertem valores válidos e ignoram inválidos sem any', () => {
+            expect(safeBigIntFromUnknown(42n)).toBe(42n);
+            expect(safeBigIntFromUnknown(7)).toBe(7n);
+            expect(safeBigIntFromUnknown('0xff')).toBe(255n);
+            expect(safeBigIntFromUnknown({ val: '10' })).toBe(16n);
+            expect(safeBigIntFromUnknown(Number.NaN)).toBeNull();
+            expect(safeBigIntFromUnknown('xyz')).toBeNull();
+
+            const rawState = {
+                ...createMockState(1000),
+                monthlyLogs: [
+                    ['h1_2026-03', '0x0f'],
+                    ['h2_2026-03', 'invalid-hex'],
+                ],
+            } as unknown as AppState;
+
+            hydrateLogs(rawState);
+            expect(rawState.monthlyLogs).toBeInstanceOf(Map);
+            expect(rawState.monthlyLogs.get('h1_2026-03')).toBe(15n);
+            expect(rawState.monthlyLogs.has('h2_2026-03')).toBe(false);
+        });
+
+        it('AC-2: mergeStates normaliza mode/times/frequency legados e preserva dailyData sem any', async () => {
+            const local = createMockState(1000);
+            const incoming = createMockState(2000);
+            (incoming as unknown as { habits: unknown[] }).habits = [{
+                id: 'h-legacy',
+                createdOn: '2026-03-01',
+                scheduleHistory: [{
+                    startDate: '2026-03-01',
+                    icon: '⭐',
+                    color: '#fff',
+                    goal: { type: 'check' },
+                    mode: 'attitudinal',
+                    times: ['Morning', 'Afternoon'],
+                    frequency: { type: 'interval', unit: 'days', amount: 3 },
+                    scheduleAnchor: '2026-03-01',
+                }],
+            }];
+            incoming.dailyData['2026-03-02'] = {
+                'h-legacy': { instances: { Morning: { note: 'ok' } }, dailySchedule: undefined },
+            };
+
+            const merged = await mergeStates(local, incoming, { nowMs: 3000 });
+            expect(merged.habits[0].scheduleHistory[0].times).toEqual(['Morning']);
+            expect(merged.habits[0].scheduleHistory[0].frequency).toEqual({ type: 'daily' });
+            expect(merged.dailyData['2026-03-02']['h-legacy'].instances.Morning?.note).toBe('ok');
         });
     });
 });

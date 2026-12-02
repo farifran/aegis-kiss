@@ -18,18 +18,25 @@ export type WorkerTaskType =
     | 'prune-habit'
     | 'archive';
 
-export type WorkerTaskMessage = {
-    id: string;
-    type: WorkerTaskType;
-    payload: any;
-    key?: string;
-};
+export type WorkerTaskMessage =
+    | {
+        id: string;
+        type: 'decrypt' | 'decrypt-with-hash';
+        payload: string;
+        key?: string;
+    }
+    | {
+        id: string;
+        type: Exclude<WorkerTaskType, 'decrypt' | 'decrypt-with-hash'>;
+        payload: unknown;
+        key?: string;
+    };
 
 export type WorkerResponseMessage =
-    | { id: string; status: 'success'; result: any }
+    | { id: string; status: 'success'; result: unknown }
     | { id: string; status: 'error'; error: string };
 
 export type WorkerDecryptWithHashResult = {
-    value: any;
+    value: unknown;
     hash: string;
 };

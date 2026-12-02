@@ -14,8 +14,8 @@ import { type WorkerTaskType, type WorkerTaskMessage, type WorkerResponseMessage
 export type { WorkerTaskType, WorkerTaskMessage };
 
 type PendingCallback = {
-    resolve: (val: any) => void;
-    reject: (err: any) => void;
+    resolve: (val: unknown) => void;
+    reject: (err: unknown) => void;
     timeoutId: number;
 };
 
@@ -45,8 +45,10 @@ function ensureWorker(workerUrl: string): Worker {
     syncWorker = new Worker(workerUrl, { type: 'module' });
 
     syncWorker.onmessage = (e: MessageEvent) => {
-        const data = e.data as WorkerResponseMessage | undefined;
-        const id = data && typeof (data as any).id === 'string' ? (data as any).id : null;
+        const raw: unknown = e.data;
+        if (!raw || typeof raw !== 'object') return;
+        const data = raw as Partial<WorkerResponseMessage> & { id?: unknown; status?: unknown; result?: unknown; error?: unknown };
+        const id = typeof data.id === 'string' ? data.id : null;
         if (!id) return;
 
         const cb = pending.get(id);
@@ -55,8 +57,8 @@ function ensureWorker(workerUrl: string): Worker {
         pending.delete(id);
         clearTimeout(cb.timeoutId);
 
-        if ((data as any).status === 'success') cb.resolve((data as any).result);
-        else cb.reject(new Error(String((data as any).error || 'Worker error')));
+        if (data.status === 'success') cb.resolve(data.result);
+        else cb.reject(new Error(typeof data.error === 'string' && data.error ? data.error : 'Worker error'));
     };
 
     syncWorker.onerror = (e) => {
@@ -69,7 +71,7 @@ function ensureWorker(workerUrl: string): Worker {
 
 export function runWorkerTask<T>(
     type: WorkerTaskType,
-    payload: any,
+    payload: unknown,
     options: { key?: string; timeoutMs: number; workerUrl?: string } = { timeoutMs: 0 }
 ): Promise<T> {
     const workerUrl = options.workerUrl || './sync-worker.js';
@@ -82,11 +84,13 @@ export function runWorkerTask<T>(
             resetWorker('Worker timeout');
         }, timeoutMs);
 
-        pending.set(id, { resolve, reject, timeoutId });
+        pending.set(id, { resolve: (val) => resolve(val as T), reject, timeoutId });
 
         try {
             const worker = ensureWorker(workerUrl);
-            const msg: WorkerTaskMessage = { id, type, payload, key: options.key };
+            const msg: WorkerTaskMessage = (type === 'decrypt' || type === 'decrypt-with-hash')
+                ? { id, type, payload: typeof payload === 'string' ? payload : String(payload ?? ''), key: options.key }
+                : { id, type, payload, key: options.key };
             worker.postMessage(msg);
         } catch (err) {
             clearTimeout(timeoutId);

@@ -14,13 +14,13 @@ import { safeBigIntFromUnknown, isUnsafeObjectKey } from './validation';
 
 export function hydrateLogs(appState: AppState) {
     if (appState.monthlyLogs && !(appState.monthlyLogs instanceof Map)) {
-        const entries = Array.isArray(appState.monthlyLogs)
-            ? appState.monthlyLogs
-            : Object.entries(appState.monthlyLogs);
+        const rawLogs: unknown = appState.monthlyLogs;
+        const entries: [string, unknown][] = Array.isArray(rawLogs)
+            ? rawLogs.filter((item): item is [string, unknown] => Array.isArray(item) && typeof item[0] === 'string')
+            : Object.entries(rawLogs as Record<string, unknown>);
 
         const map = new Map<string, bigint>();
-        entries.forEach((item: any) => {
-            const [key, val] = item as [string, any];
+        entries.forEach(([key, val]) => {
             try {
                 const hydrated = safeBigIntFromUnknown(val);
                 if (hydrated !== null) map.set(key, hydrated);
@@ -29,7 +29,7 @@ export function hydrateLogs(appState: AppState) {
                 logger.warn(`[Merge] Failed to hydrate bitmask for ${key}`, e);
             }
         });
-        (appState as any).monthlyLogs = map;
+        (appState as { monthlyLogs: Map<string, bigint> }).monthlyLogs = map;
     }
 }
 
@@ -52,5 +52,5 @@ export function sanitizeDailyData(appState: AppState): void {
         sanitizedDailyData[date] = sanitizedDayRecord;
     }
 
-    (appState as any).dailyData = sanitizedDailyData;
+    (appState as { dailyData: Record<string, Record<string, HabitDailyInfo>> }).dailyData = sanitizedDailyData;
 }

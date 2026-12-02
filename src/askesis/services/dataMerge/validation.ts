@@ -22,7 +22,7 @@ export function isValidBigIntString(value: string): boolean {
     return true;
 }
 
-export function safeBigIntFromUnknown(value: any): bigint | null {
+export function safeBigIntFromUnknown(value: unknown): bigint | null {
     if (typeof value === 'bigint') return value;
     if (typeof value === 'number') {
         if (!Number.isFinite(value) || !Number.isInteger(value)) return null;
@@ -34,7 +34,7 @@ export function safeBigIntFromUnknown(value: any): bigint | null {
         return BigInt(hexClean);
     }
     if (value && typeof value === 'object' && 'val' in value) {
-        return safeBigIntFromUnknown((value as any).val);
+        return safeBigIntFromUnknown((value as { val?: unknown }).val);
     }
     return null;
 }

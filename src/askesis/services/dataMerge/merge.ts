@@ -8,7 +8,7 @@
  * @description Algoritmo principal de merge CRDT-lite: mergeStates, mergeHabitHistories, mergeDayRecord.
  */
 
-import type { AppState, HabitDailyInfo, Habit, HabitSchedule } from '../../state';
+import type { AppState, HabitDailyInfo, Habit, HabitSchedule, HabitMode, TimeOfDay, Frequency } from '../../state';
 import { logger } from '../../utils';
 import { HabitService } from '../HabitService';
 import { normalizeHabitMode, normalizeTimesByMode, normalizeFrequencyByMode } from '../habitActions';
@@ -217,15 +217,19 @@ export async function mergeStates(local: AppState, incoming: AppState, options?:
         }
     }
 
-    (merged as any).habits = Array.from(mergedHabitsMap.values());
+    Object.assign(merged, { habits: Array.from(mergedHabitsMap.values()) });
 
     // Sanitize merged mode/times to ensure consistency
     for (const habit of merged.habits) {
         for (let i = 0; i < habit.scheduleHistory.length; i++) {
             const schedule = habit.scheduleHistory[i];
+            const mutableSchedule = schedule as { mode?: HabitMode; times: readonly TimeOfDay[]; frequency: Frequency };
             const normalizedMode = normalizeHabitMode(schedule.mode);
             const normalizedTimes = normalizeTimesByMode(normalizedMode, schedule.times);
-            const normalizedFrequency = normalizeFrequencyByMode(normalizedMode, schedule.frequency as any);
+            const normalizedFrequency = normalizeFrequencyByMode(
+                normalizedMode,
+                schedule.frequency as Parameters<typeof normalizeFrequencyByMode>[1],
+            );
             const hadModeChange = schedule.mode !== normalizedMode;
             const hadTimesChange =
                 normalizedTimes.length !== schedule.times.length
@@ -233,22 +237,23 @@ export async function mergeStates(local: AppState, incoming: AppState, options?:
             const hadFrequencyChange = JSON.stringify(normalizedFrequency) !== JSON.stringify(schedule.frequency);
 
             if (hadModeChange) {
-                (habit.scheduleHistory[i] as any).mode = normalizedMode;
+                mutableSchedule.mode = normalizedMode;
             }
 
             if (hadTimesChange) {
                 logger.warn(`[Merge] Habit "${schedule.name}": normalized times for mode=${normalizedMode}`);
-                (habit.scheduleHistory[i] as any).times = normalizedTimes;
+                mutableSchedule.times = normalizedTimes;
             }
 
             if (hadFrequencyChange) {
                 logger.warn(`[Merge] Habit "${schedule.name}": normalized frequency for mode=${normalizedMode}`);
-                (habit.scheduleHistory[i] as any).frequency = normalizedFrequency;
+                mutableSchedule.frequency = normalizedFrequency;
             }
         }
     }
 
     // MERGE DAILY DATA COM REMAP
+    const mergedDailyByDate = merged.dailyData as Record<string, Record<string, HabitDailyInfo>>;
     for (const date of Object.keys(loser.dailyData ?? {})) {
         if (isUnsafeObjectKey(date)) continue;
 
@@ -263,10 +268,10 @@ export async function mergeStates(local: AppState, incoming: AppState, options?:
             remappedDailyData[targetId] = sourceDayData[habitId];
         }
 
-        if (!merged.dailyData[date]) {
-            (merged.dailyData as any)[date] = structuredClone(remappedDailyData);
+        if (!mergedDailyByDate[date]) {
+            mergedDailyByDate[date] = structuredClone(remappedDailyData);
         } else {
-            mergeDayRecord(remappedDailyData, (merged.dailyData as any)[date]);
+            mergeDayRecord(remappedDailyData, mergedDailyByDate[date]);
         }
     }
 
