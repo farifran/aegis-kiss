@@ -157,18 +157,40 @@ function collectDirectCallers({ sourceEvidence, observedTextPaths, sourceBytesBy
     return locs;
   };
 
+  // Round-robin por arquivo incluído para impedir que um hub multi-export (ex.: cloud.ts) monopolize todos os slots.
+  const queues = [];
+  const queueByPath = new Map();
+  for (const sym of targetSymbols) {
+    let q = queueByPath.get(sym.path);
+    if (!q) { q = []; queueByPath.set(sym.path, q); queues.push(q); }
+    q.push(sym);
+  }
+  const cursors = queues.map(() => 0);
+
   const callers = [];
   const seen = new Set();
-  for (const sym of targetSymbols) {
-    if (callers.length >= maxSymbols) break;
-    if (seen.has(sym.name)) continue;
-    seen.add(sym.name);
-    let locations = collectFrom(prodByName, sym);
-    if (locations.length === 0 && testPaths.length > 0) {
-      if (!testsIndexed) { indexPool(testPaths, testByName); testsIndexed = true; }
-      locations = collectFrom(testByName, sym);
+  let progressed = true;
+  while (callers.length < maxSymbols && progressed) {
+    progressed = false;
+    for (let qi = 0; qi < queues.length && callers.length < maxSymbols; qi += 1) {
+      const q = queues[qi];
+      while (cursors[qi] < q.length) {
+        const sym = q[cursors[qi]];
+        cursors[qi] += 1;
+        if (seen.has(sym.name)) continue;
+        seen.add(sym.name);
+        let locations = collectFrom(prodByName, sym);
+        if (locations.length === 0 && testPaths.length > 0) {
+          if (!testsIndexed) { indexPool(testPaths, testByName); testsIndexed = true; }
+          locations = collectFrom(testByName, sym);
+        }
+        if (locations.length > 0) {
+          callers.push({ symbol: sym.name, definedIn: sym.path, locations });
+          progressed = true;
+          break;
+        }
+      }
     }
-    if (locations.length > 0) callers.push({ symbol: sym.name, definedIn: sym.path, locations });
   }
   return callers;
 }

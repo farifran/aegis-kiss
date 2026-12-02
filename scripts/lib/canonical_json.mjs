@@ -29,3 +29,7 @@ export function sha256(value) {
 export function canonicalDigest(value) {
   return sha256(canonicalJson(value));
 }
+
+export function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+}

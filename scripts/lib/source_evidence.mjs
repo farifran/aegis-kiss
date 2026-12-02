@@ -2,7 +2,7 @@ import { Buffer } from 'node:buffer';
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { dirname, posix, resolve } from 'node:path';
 import { TextDecoder } from 'node:util';
-import { compareCodeUnits, sha256 } from './canonical_json.mjs';
+import { compareCodeUnits, escapeRegex, sha256 } from './canonical_json.mjs';
 import { isProductTestPath, splitRootRelativePath } from './workspace_observer.mjs';
 import { extractAstImports } from './workspace_skeleton.mjs';
 
@@ -48,6 +48,7 @@ const genericPtEnAliases = {
   formulario: ['form'], busca: ['search'], sessao: ['session'], sessoes: ['session'],
   assinatura: ['signature'], pagina: ['page'], paginas: ['page'],
   rede: ['network'], conexao: ['network', 'online'], binario: ['bit', 'bitmask'],
+  importar: ['import'], exportar: ['export'],
 };
 
 const stopwords = new Set([
@@ -69,14 +70,13 @@ const stopwords = new Set([
   'recomendacao', 'justificada', 'autorizada', 'autorizadas', 'implemente', 'examine', 'encontrar', 'provas',
   'decisoes', 'efeitos', 'trecho', 'origem', 'evidencias', 'evidencia',
   'src', 'source', 'root', 'code', 'file', 'files', 'produto', 'contrato', 'demanda', 'teste', 'testes', 'rejeitar',
-  'import', 'export', 'const', 'return', 'async', 'await', 'function', 'class', 'default', 'interface', 'type',
+  'const', 'return', 'async', 'await', 'function', 'class', 'default', 'interface', 'type',
   'the', 'and', 'for', 'with', 'from', 'that', 'this', 'when', 'where', 'into', 'only', 'without',
   'ensure', 'audit', 'fix', 'make', 'keep', 'avoid', 'prevent', 'update', 'create', 'change', 'should', 'must', 'does',
 ]);
 
-const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 const isAnyTestHelper = (p) => isProductTestPath(p) || testHelperPathPattern.test(p) || /vitest\.setup/iu.test(p);
-const getAliases = (map, w) => (!map?.[w] ? [] : (Array.isArray(map[w]) ? map[w] : [map[w]]).map((v) => stripDiacritics(String(v))));
+const getAliases = (map, w) => (!map || !Object.hasOwn(map, w) || !map[w] ? [] : (Array.isArray(map[w]) ? map[w] : [map[w]]).map((v) => stripDiacritics(String(v))));
 const longestPrefixLen = (p, pfxs) => [...(pfxs ?? [])].reduce((m, x) => (p?.startsWith(x) && x.length > m ? x.length : m), 0);
 
 function normalizeMorph(token) {
@@ -112,7 +112,7 @@ const stripJsCommentsPreserveLines = (text) => text.replace(
 
 function extractIntentQuery(intent, projectAliases = {}) {
   const raw = intent ?? '';
-  const mergedAliases = { ...genericPtEnAliases, ...projectAliases };
+  const mergedAliases = Object.assign(Object.create(null), genericPtEnAliases, projectAliases);
   const terms = new Map();
   const addTerm = (canonical, literal = null, boost = 1.0, isCodeLit = false, isSplitPart = false) => {
     const c = isCodeLit ? stripDiacritics(canonical) : normalizeMorph(canonical);
@@ -128,16 +128,38 @@ function extractIntentQuery(intent, projectAliases = {}) {
   for (const m of raw.matchAll(/[A-Za-z_$][A-Za-z0-9_$]*(?:-[A-Za-z0-9_$]+)+|_[A-Za-z0-9_]+|[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]+|[a-z][A-Za-z0-9]*[A-Z][A-Za-z0-9]*|[A-Z]{2,}[a-z0-9]+[A-Za-z0-9]*|[A-Z][a-z]+[A-Z][A-Za-z0-9]*/gu)) {
     if (m[0].length < 4) continue;
     addTerm(m[0], m[0], 2.3, true);
-    if (!m[0].includes('-')) for (const part of splitIdentifierParts(m[0])) if (part.length >= 3) addTerm(part, null, 0.40, false, true);
+    const partBoost = m[0].includes('-') ? 0.65 : 0.40;
+    for (const part of splitIdentifierParts(m[0])) {
+      if (part.length < 3) continue;
+      if (Object.hasOwn(mergedAliases, part)) {
+        const al = mergedAliases[part];
+        for (const a of (Array.isArray(al) ? al : [al])) addTerm(a, a, 1.0, false, true);
+      } else {
+        addTerm(part, null, partBoost, false, true);
+      }
+    }
   }
   for (const m of raw.matchAll(/(?<![A-Za-z0-9])([345]\d{2})(?![A-Za-z0-9])/gu)) addTerm(m[1], m[1], 1.8, true);
   for (const m of raw.matchAll(/[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9_-]{1,}/gu)) {
-    if (m[0].includes('-')) continue;
+    if (m[0].includes('-')) {
+      for (const seg of m[0].split('-')) {
+        const segLow = stripDiacritics(seg);
+        if (segLow.length < 3 || stopwords.has(segLow)) continue;
+        if (Object.hasOwn(mergedAliases, segLow)) {
+          const al = mergedAliases[segLow];
+          for (const a of (Array.isArray(al) ? al : [al])) addTerm(a, a, 1.0, false, true);
+        } else {
+          addTerm(segLow, segLow, 0.65, false, true);
+        }
+      }
+      continue;
+    }
     const low = stripDiacritics(m[0]);
     if (stopwords.has(low)) continue;
-    const al = mergedAliases[low];
-    if (al) for (const a of (Array.isArray(al) ? al : [al])) addTerm(a, a, 1.35);
-    else if (low.length >= 3) addTerm(low, low, 1.0);
+    if (Object.hasOwn(mergedAliases, low)) {
+      const al = mergedAliases[low];
+      for (const a of (Array.isArray(al) ? al : [al])) addTerm(a, a, 1.35);
+    } else if (low.length >= 3) addTerm(low, low, 1.0);
   }
   for (const k of [...terms.keys()]) {
     if (!terms.get(k)?.isCodeLit && k.length >= 5 && k.endsWith('o') && terms.has(k.slice(0, -1))) terms.delete(k);
@@ -168,13 +190,15 @@ function verifiedTextSource(repositoryRoot, entry, workspaceObservation = null) 
 
 export function loadDomainLexicon(repositoryRoot) {
   const p = repositoryRoot ? resolve(repositoryRoot, '.harness/config/lexicon.json') : null;
-  const merged = {};
+  const merged = Object.create(null);
   if (!p || !existsSync(p)) return merged;
   try {
     const parsed = JSON.parse(readFileSync(p, 'utf8'));
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
       for (const [k, v] of Object.entries(parsed)) {
-        merged[stripDiacritics(k)] = Array.isArray(v) ? [...new Set(v.map((x) => stripDiacritics(String(x))))] : stripDiacritics(String(v));
+        const cleanKey = stripDiacritics(k);
+        if (!cleanKey || cleanKey === '__proto__' || cleanKey === 'constructor' || cleanKey === 'prototype') continue;
+        merged[cleanKey] = Array.isArray(v) ? [...new Set(v.map((x) => stripDiacritics(String(x))))] : stripDiacritics(String(v));
       }
     }
   } catch { /* preserva determinismo */ }
@@ -282,7 +306,7 @@ export function resolveDiscoveryScope(textFiles, intent, domainAliases, contextD
     const dirPfx = /\.[a-zA-Z0-9]+$/u.test(p) ? p.slice(0, p.lastIndexOf('/') + 1) : (root && parts.length >= 1 ? (p.endsWith('/') ? p : `${p}/`) : '');
     if (dirPfx && !rootBareSet.has(dirPfx)) targetPrefixes.add(dirPfx);
   }
-  const mergedAliases = { ...genericPtEnAliases, ...domainAliases };
+  const mergedAliases = Object.assign(Object.create(null), genericPtEnAliases, domainAliases);
   const addSubdir = (sub) => {
     const roots = rootsBySubdir.get(sub);
     if (!roots || stopwords.has(sub)) return;
