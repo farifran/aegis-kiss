@@ -10,7 +10,19 @@ const paths = resolveRuntimePaths(repoRoot);
 const emit = (obj) => process.stdout.write(`${JSON.stringify(obj)}\n`);
 
 function handlePreToolUse(p) {
+  const toolName = p?.toolCall?.name;
   const a = p?.toolCall?.args;
+  if (toolName === 'run_command' || (typeof a?.CommandLine === 'string' && !a?.Path && !a?.TargetFile)) {
+    const cmd = String(a?.CommandLine ?? a?.command ?? '');
+    const callsVerify = /(?:^|[;&|(\s])(?:bash\s+|node\s+)?(?:\S*\/)?(?:aegis|aegis_cli\.mjs)\s+(?:--)?verify-contract\b/u.test(cmd);
+    if (callsVerify && !/--dry-run\b/u.test(cmd)) {
+      return emit({ decision: 'deny', reason: '[AEGIS][GUARD] Aprovação humana obrigatória: a IA só pode rodar ./aegis verify-contract --dry-run; peça ao humano para selar no terminal.' });
+    }
+    if (/contract-verified\.json/u.test(cmd) && /(?:>|>>|\btee\b|\bcp\b|\bmv\b|\bwriteFile|\bopen\s*\()/iu.test(cmd)) {
+      return emit({ decision: 'deny', reason: '[AEGIS][GUARD] Proibido gravar .harness/runtime/contract-verified.json via shell; apenas o humano grava o selo via ./aegis verify-contract.' });
+    }
+    return emit({ decision: 'allow' });
+  }
   const target = a?.Path ?? a?.TargetFile ?? a?.path ?? a?.targetFile;
   if (typeof target !== 'string' || !target.trim()) return emit({ decision: 'deny', reason: 'Aegis guard-path (fail-closed): caminho alvo ausente.' });
   const artDir = typeof p?.artifactDirectoryPath === 'string' && p.artifactDirectoryPath.trim() ? resolve(p.artifactDirectoryPath) : null;

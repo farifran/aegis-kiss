@@ -145,6 +145,29 @@ async function handleBrief(paths, args) {
   }
 }
 
+const codingAgentEnvVars = [
+  'ANTIGRAVITY_AGENT',
+  'ANTIGRAVITY_CONVERSATION_ID',
+  'CLAUDECODE',
+  'CLAUDE_CODE',
+  'CURSOR_AGENT',
+  'CODEX_SANDBOX',
+  'CODEX_THREAD_ID',
+  'AI_AGENT',
+  'OPENCODE',
+  'GEMINI_CLI',
+  'CLINE_ACTIVE',
+  'WINDSURF_AGENT',
+  'AIDER_MODEL',
+];
+
+function detectCodingAgentEnv(env = process.env) {
+  return codingAgentEnvVars.find((name) => {
+    const val = env?.[name];
+    return typeof val === 'string' && val.trim().length > 0 && val.trim() !== '0' && val.trim().toLowerCase() !== 'false';
+  }) ?? null;
+}
+
 async function handleVerifyContract(paths, args) {
   let dryRun = false;
   let rawPath = null;
@@ -165,6 +188,15 @@ async function handleVerifyContract(paths, args) {
     if (!relContract) throw new Error(`invalid_contract_path:${rawPath}`);
     targetPath = resolve(paths.root, relContract);
   }
+  const isActiveContract = targetPath === paths.contractMdPath;
+  const agentEnv = !dryRun && isActiveContract ? detectCodingAgentEnv(process.env) : null;
+  if (agentEnv) {
+    process.stderr.write(
+      `[AEGIS][CONTRACT] FAIL (1 erro(s))\n- Aprovação humana obrigatória: sessão de agente detectada (${agentEnv}); a IA só pode validar rascunhos com ./aegis verify-contract --dry-run. Peça ao humano para rodar ./aegis verify-contract no terminal.\n`,
+    );
+    process.exitCode = 1;
+    return;
+  }
   const meta = readBriefMeta(paths);
   const result = verifyContractMarkdown({
     repositoryRoot: paths.root,
@@ -172,7 +204,6 @@ async function handleVerifyContract(paths, args) {
     expectedSnapshotDigest: meta?.sourceSnapshotDigest ?? null,
   });
 
-  const isActiveContract = targetPath === paths.contractMdPath;
   const currentHead = resolveGitHeadSha(paths.root);
   if (!dryRun && isActiveContract && meta?.baseCommitSha && meta.baseCommitSha !== currentHead) {
     result.errors.push(

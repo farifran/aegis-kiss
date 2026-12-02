@@ -14,6 +14,17 @@ import { inspectWorkspaceFreshness, isProtectedPath, observeWorkspace, resolveSo
 import { inspectTestFileAssertions } from '../../lib/workspace_skeleton.mjs';
 
 const rootDir = resolve(import.meta.dirname, '../../..');
+const agentEnvVars = [
+  'ANTIGRAVITY_AGENT', 'ANTIGRAVITY_CONVERSATION_ID', 'CLAUDECODE', 'CLAUDE_CODE',
+  'CURSOR_AGENT', 'CODEX_SANDBOX', 'CODEX_THREAD_ID', 'AI_AGENT',
+  'OPENCODE', 'GEMINI_CLI', 'CLINE_ACTIVE', 'WINDSURF_AGENT', 'AIDER_MODEL',
+];
+
+function humanEnvFor(dir) {
+  const clean = { ...process.env, AEGIS_ROOT: dir };
+  for (const key of agentEnvVars) delete clean[key];
+  return clean;
+}
 
 function createFixtureRepo() {
   const dir = mkdtempSync(resolve(tmpdir(), 'aegis-ide-test-'));
@@ -765,7 +776,7 @@ try {
 
   // 6. Fluxo CLI ponta a ponta: stamp obrigatório no guard-path, testes escopados + anti-exclusão + word-boundary AC-*
   {
-    const env = { ...process.env, AEGIS_ROOT: fixtureDir };
+    const env = humanEnvFor(fixtureDir);
     const validContractPath = resolve(fixtureDir, '.harness/runtime/contract.md');
 
     // Pré-existente no git: um teste antigo de outro módulo com AC-1 e AC-2, e um teste companheiro de velocity_guard
@@ -1169,7 +1180,7 @@ try {
     const secRepo = createFixtureRepo();
     const secSymlink = resolve(tmpdir(), `aegis-symlink-${process.pid}-${Date.now()}`);
     try {
-      const env = { ...process.env, AEGIS_ROOT: secRepo };
+      const env = humanEnvFor(secRepo);
       execFileSync('git', ['init', '-q'], { cwd: secRepo });
       execFileSync('git', ['config', 'user.email', 'test@aegis.local'], { cwd: secRepo });
       execFileSync('git', ['config', 'user.name', 'Aegis Test'], { cwd: secRepo });
@@ -1393,7 +1404,7 @@ try {
       mkdirSync(resolve(greenRepo, 'src'), { recursive: true });
       execFileSync('git', ['init', '-q'], { cwd: greenRepo });
       writeFileSync(resolve(greenRepo, '.gitignore'), '.harness/\nnode_modules\n');
-      const env = { ...process.env, AEGIS_ROOT: greenRepo };
+      const env = humanEnvFor(greenRepo);
       execFileSync('bash', ['./aegis', 'brief', 'Criar src/sum.ts'], { cwd: greenRepo, encoding: 'utf8', env });
       mkdirSync(resolve(greenRepo, '.harness/runtime'), { recursive: true });
       writeFileSync(resolve(greenRepo, '.harness/runtime/contract.md'), [
@@ -1717,6 +1728,56 @@ try {
         assert.ok(pullCheck.warnings.some((w) => w.includes('HEAD atual') && w.includes('git pull')), 'must warn clearly about HEAD advancing since stamp');
       } finally {
         rmSync(pullRepo, { recursive: true, force: true });
+      }
+
+      // Trava mecânica anti-auto-carimbo (CLI universal para todas as IDEs + hook PreToolUse em run_command)
+      const stampRepo = mkdtempSync(resolve(tmpdir(), 'aegis-no-self-stamp-'));
+      try {
+        for (const item of ['aegis', 'scripts']) cpSync(resolve(rootDir, item), resolve(stampRepo, item), { recursive: true });
+        symlinkSync(resolve(rootDir, 'node_modules'), resolve(stampRepo, 'node_modules'));
+        mkdirSync(resolve(stampRepo, 'src'), { recursive: true });
+        mkdirSync(resolve(stampRepo, '.harness', 'runtime'), { recursive: true });
+        writeFileSync(resolve(stampRepo, 'src', 'x.mjs'), 'export const x = 1;\n');
+        writeFileSync(resolve(stampRepo, '.harness', 'runtime', 'contract.md'), '## Escopo\n- x\n## Arquivos\n- `src/x.mjs`\n## Casos de prova\n### AC-1\n- Dado: a\n- Quando: b\n- Então: c\n### AC-2\n- Dado: d\n- Quando: e\n- Então: f\n');
+        const baseEnv = humanEnvFor(stampRepo);
+        for (const agentKey of ['ANTIGRAVITY_AGENT', 'CLAUDECODE', 'CURSOR_AGENT', 'CODEX_SANDBOX']) {
+          let blocked = false;
+          try {
+            execFileSync('bash', ['./aegis', 'verify-contract'], { cwd: stampRepo, encoding: 'utf8', env: { ...baseEnv, [agentKey]: '1' }, stdio: 'pipe' });
+          } catch (err) {
+            blocked = String(err.stderr).includes(agentKey) && String(err.stderr).includes('--dry-run');
+          }
+          assert.equal(blocked, true, `verify-contract must block self-stamping when ${agentKey}=1`);
+        }
+        assert.equal(existsSync(resolve(stampRepo, '.harness/runtime/contract-verified.json')), false, 'agent must not create stamp');
+        const dryOk = execFileSync('bash', ['./aegis', 'verify-contract', '--dry-run'], { cwd: stampRepo, encoding: 'utf8', env: { ...baseEnv, CLAUDECODE: '1' } });
+        assert.ok(dryOk.includes('PASS [DRY-RUN]'), '--dry-run must still work inside agent sessions');
+        // Humano sela normalmente; tentativa posterior do agente não pode apagar o selo humano existente
+        execFileSync('bash', ['./aegis', 'verify-contract'], { cwd: stampRepo, encoding: 'utf8', env: baseEnv });
+        assert.equal(existsSync(resolve(stampRepo, '.harness/runtime/contract-verified.json')), true);
+        let blockedAfterStamp = false;
+        try {
+          execFileSync('bash', ['./aegis', 'verify-contract'], { cwd: stampRepo, encoding: 'utf8', env: { ...baseEnv, ANTIGRAVITY_AGENT: '1' }, stdio: 'pipe' });
+        } catch {
+          blockedAfterStamp = true;
+        }
+        assert.equal(blockedAfterStamp, true);
+        assert.equal(existsSync(resolve(stampRepo, '.harness/runtime/contract-verified.json')), true, 'blocked agent call must preserve existing human stamp');
+
+        // Hook Antigravity PreToolUse em run_command
+        const hookPath = resolve(rootDir, '.agents/aegis_hook.mjs');
+        const evalRunCmd = (cmd) => JSON.parse(execFileSync(process.execPath, [hookPath], {
+          input: JSON.stringify({ hookEventName: 'PreToolUse', toolCall: { name: 'run_command', args: { CommandLine: cmd } } }),
+          encoding: 'utf8',
+        }));
+        assert.equal(evalRunCmd('./aegis verify-contract').decision, 'deny');
+        assert.equal(evalRunCmd('env -u ANTIGRAVITY_AGENT ./aegis verify-contract').decision, 'deny');
+        assert.equal(evalRunCmd('node scripts/aegis_cli.mjs verify-contract').decision, 'deny');
+        assert.equal(evalRunCmd("echo '{}' > .harness/runtime/contract-verified.json").decision, 'deny');
+        assert.equal(evalRunCmd('./aegis verify-contract --dry-run').decision, 'allow');
+        assert.equal(evalRunCmd('npm test').decision, 'allow');
+      } finally {
+        rmSync(stampRepo, { recursive: true, force: true });
       }
 
       process.stdout.write('  PASS: AC-7 (Markdown fences/hierarchy/PT-BR todo/scoped AC-*) and AC-8 (hard rules negation/exception hardening) verified\n');
