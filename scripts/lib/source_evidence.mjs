@@ -1,17 +1,17 @@
 import { Buffer } from 'node:buffer';
-import { existsSync, lstatSync, readFileSync } from 'node:fs';
+import { lstatSync, readFileSync } from 'node:fs';
 import { dirname, posix, resolve } from 'node:path';
 import { TextDecoder } from 'node:util';
 import { compareCodeUnits, escapeRegex, sha256 } from './canonical_json.mjs';
 import { isProductTestPath, splitRootRelativePath } from './workspace_observer.mjs';
 import { extractAstImports } from './workspace_skeleton.mjs';
 
-export const sourceEvidenceByteLimit = 38_912;
-const fullFileCapPrimary = 20_480;
-const fullFileCapSecondary = 16_384;
-const megaWindowCapPrimary = 10_240;
-const megaWindowCapSecondary = 7_680;
-const maxLargeWorkspaceFiles = 6;
+export const sourceEvidenceByteLimit = 14_336;
+const fullFileCapPrimary = 10_240;
+const fullFileCapSecondary = 6_144;
+const megaWindowCapPrimary = 7_168;
+const megaWindowCapSecondary = 4_608;
+const maxLargeWorkspaceFiles = 2;
 
 const entrypointPattern = /(?:^|\/)(?:index|main|__main__|mod|entrypoint|run|app)\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs|py|sh)$/iu;
 const codeFilePattern = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs|py|sh|bash)$/iu;
@@ -21,7 +21,7 @@ export const isEntrypointPath = (filePath) => entrypointPattern.test(filePath);
 export const stripDiacritics = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 export const isFallbackOnlyEvidence = (ev) => ev.length <= 1 && ev.every((e) => e.selection === 'ENTRYPOINT_PREFIX' || e.selection === 'FULL_SOURCE');
 
-// Ponte genérica PT->EN de engenharia de software (.harness/config/lexicon.json estende por projeto).
+// Ponte genérica enxuta PT->EN de engenharia de software.
 const genericPtEnAliases = {
   arrastar: ['drag', 'drop'], arrasto: ['drag', 'drop'],
   excluir: ['delete'], exclui: ['delete'], exclusao: ['delete'], deletar: ['delete'],
@@ -35,7 +35,7 @@ const genericPtEnAliases = {
   acessibilidade: ['aria', 'inert', 'focus'],
   criptografia: ['crypto', 'encrypt'], criptografar: ['crypto', 'encrypt'], descriptografia: ['decrypt'],
   migracao: ['migrate'], migracoes: ['migrate'], validacao: ['valid'], validar: ['valid'],
-  sanitizacao: ['sanitize'], sanitizados: ['sanitize'], arquivo: ['archive'], arquivos: ['archive'],
+  sanitizacao: ['sanitize'], sanitizados: ['sanitize'], arquivar: ['archive'],
   nota: ['note'], notas: ['note'], calendario: ['calendar'], grafico: ['chart'],
   modal: ['modal'], modais: ['modal'], alerta: ['confirm', 'warning'], alertas: ['confirm', 'warning'],
   ia: ['ai'], cor: ['color'], cores: ['color'], icone: ['icon'], icones: ['icon'],
@@ -110,9 +110,8 @@ const stripJsCommentsPreserveLines = (text) => text.replace(
   (m, str) => (str !== undefined ? str : m.replace(/[^\n]/gu, ' ')),
 );
 
-function extractIntentQuery(intent, projectAliases = {}) {
+function extractIntentQuery(intent) {
   const raw = intent ?? '';
-  const mergedAliases = Object.assign(Object.create(null), genericPtEnAliases, projectAliases);
   const terms = new Map();
   const addTerm = (canonical, literal = null, boost = 1.0, isCodeLit = false, isSplitPart = false) => {
     const c = isCodeLit ? stripDiacritics(canonical) : normalizeMorph(canonical);
@@ -131,8 +130,8 @@ function extractIntentQuery(intent, projectAliases = {}) {
     const partBoost = m[0].includes('-') ? 0.65 : 0.40;
     for (const part of splitIdentifierParts(m[0])) {
       if (part.length < 3) continue;
-      if (Object.hasOwn(mergedAliases, part)) {
-        const al = mergedAliases[part];
+      if (Object.hasOwn(genericPtEnAliases, part)) {
+        const al = genericPtEnAliases[part];
         for (const a of (Array.isArray(al) ? al : [al])) addTerm(a, a, 1.0, false, true);
       } else {
         addTerm(part, null, partBoost, false, true);
@@ -145,8 +144,8 @@ function extractIntentQuery(intent, projectAliases = {}) {
       for (const seg of m[0].split('-')) {
         const segLow = stripDiacritics(seg);
         if (segLow.length < 3 || stopwords.has(segLow)) continue;
-        if (Object.hasOwn(mergedAliases, segLow)) {
-          const al = mergedAliases[segLow];
+        if (Object.hasOwn(genericPtEnAliases, segLow)) {
+          const al = genericPtEnAliases[segLow];
           for (const a of (Array.isArray(al) ? al : [al])) addTerm(a, a, 1.0, false, true);
         } else {
           addTerm(segLow, segLow, 0.65, false, true);
@@ -156,8 +155,8 @@ function extractIntentQuery(intent, projectAliases = {}) {
     }
     const low = stripDiacritics(m[0]);
     if (stopwords.has(low)) continue;
-    if (Object.hasOwn(mergedAliases, low)) {
-      const al = mergedAliases[low];
+    if (Object.hasOwn(genericPtEnAliases, low)) {
+      const al = genericPtEnAliases[low];
       for (const a of (Array.isArray(al) ? al : [al])) addTerm(a, a, 1.35);
     } else if (low.length >= 3) addTerm(low, low, 1.0);
   }
@@ -188,26 +187,9 @@ function verifiedTextSource(repositoryRoot, entry, workspaceObservation = null) 
   return bytes;
 }
 
-export function loadDomainLexicon(repositoryRoot) {
-  const p = repositoryRoot ? resolve(repositoryRoot, '.harness/config/lexicon.json') : null;
-  const merged = Object.create(null);
-  if (!p || !existsSync(p)) return merged;
-  try {
-    const parsed = JSON.parse(readFileSync(p, 'utf8'));
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      for (const [k, v] of Object.entries(parsed)) {
-        const cleanKey = stripDiacritics(k);
-        if (!cleanKey || cleanKey === '__proto__' || cleanKey === 'constructor' || cleanKey === 'prototype') continue;
-        merged[cleanKey] = Array.isArray(v) ? [...new Set(v.map((x) => stripDiacritics(String(x))))] : stripDiacritics(String(v));
-      }
-    }
-  } catch { /* preserva determinismo */ }
-  return merged;
-}
-
-export function prioritizeWorkspaceSkeleton(skeleton, intent, entrypoints = [], maxPromptSymbols = 512, domainAliases = {}, targetPrefixes = new Set()) {
+export function prioritizeWorkspaceSkeleton(skeleton, intent, entrypoints = [], maxPromptSymbols = 512, targetPrefixes = new Set()) {
   if (!skeleton || !Array.isArray(skeleton.symbols)) return skeleton;
-  const queryTerms = [...extractIntentQuery(intent, domainAliases).entries()];
+  const queryTerms = [...extractIntentQuery(intent).entries()];
   const entrySet = new Set(entrypoints);
   const dfByTerm = new Map(queryTerms.map(([t]) => [t, new Set()]));
   const pathHitByPath = new Map();
@@ -265,7 +247,7 @@ export function prioritizeWorkspaceSkeleton(skeleton, intent, entrypoints = [], 
   return { schema: skeleton.schema, symbolCount: sorted.length, symbols: sorted };
 }
 
-export function resolveDiscoveryScope(textFiles, intent, domainAliases, contextData = null, sourceRoots = ['src', 'app', 'lib']) {
+export function resolveDiscoveryScope(textFiles, intent, contextData = null, sourceRoots = ['src', 'app', 'lib']) {
   if (contextData?.targetDirs && contextData?.targetPrefixes && contextData?.explicitFilePaths) {
     return { targetDirs: new Set(contextData.targetDirs), targetPrefixes: new Set(contextData.targetPrefixes), explicitFilePaths: contextData.explicitFilePaths };
   }
@@ -306,7 +288,6 @@ export function resolveDiscoveryScope(textFiles, intent, domainAliases, contextD
     const dirPfx = /\.[a-zA-Z0-9]+$/u.test(p) ? p.slice(0, p.lastIndexOf('/') + 1) : (root && parts.length >= 1 ? (p.endsWith('/') ? p : `${p}/`) : '');
     if (dirPfx && !rootBareSet.has(dirPfx)) targetPrefixes.add(dirPfx);
   }
-  const mergedAliases = Object.assign(Object.create(null), genericPtEnAliases, domainAliases);
   const addSubdir = (sub) => {
     const roots = rootsBySubdir.get(sub);
     if (!roots || stopwords.has(sub)) return;
@@ -315,7 +296,7 @@ export function resolveDiscoveryScope(textFiles, intent, domainAliases, contextD
   };
   for (const w of stripDiacritics(intent).split(/[^a-z0-9_$-]+/i).filter((x) => x.length >= 3)) {
     addSubdir(w);
-    for (const a of getAliases(mergedAliases, w)) addSubdir(a);
+    for (const a of getAliases(genericPtEnAliases, w)) addSubdir(a);
   }
   return { targetDirs, targetPrefixes, explicitFilePaths: [...normPaths].filter((p) => !rootBareSet.has(p)) };
 }
@@ -580,13 +561,13 @@ function allocateFileBudgets(chosenPaths, bytesByPath, explicitSet, constHeavySe
 
   let rem = sourceEvidenceByteLimit;
   const first = wants[0];
-  if (first && !first.isMega && first.bytes + Math.max(0, wants.length - 1) * 2_800 <= sourceEvidenceByteLimit) {
+  if (first && !first.isMega && first.bytes + Math.max(0, wants.length - 1) * 2_400 <= sourceEvidenceByteLimit) {
     budget.set(first.p, first.bytes);
     rem -= first.bytes;
   }
   for (const w of wants) {
     if (budget.has(w.p)) continue;
-    const baseFloor = w.isDataHeavy ? 4_200 : (w.isMega ? 6_144 : (w.idx <= 2 ? 4_800 : 3_200));
+    const baseFloor = w.isDataHeavy ? 3_200 : (w.isMega ? 4_608 : (w.idx <= 1 ? 3_600 : 2_400));
     const floor = Math.min(w.want, baseFloor, rem);
     budget.set(w.p, floor);
     rem -= floor;
@@ -596,20 +577,12 @@ function allocateFileBudgets(chosenPaths, bytesByPath, explicitSet, constHeavySe
     if (add > 0) { budget.set(w.p, budget.get(w.p) + add); rem -= add; }
   };
   for (const w of wants) if (rem > 0 && w.isPrimary) grant(w);
-  for (const w of wants) if (rem > 0 && !w.isMega && w.bytes <= 6_800 && (w.want - budget.get(w.p)) <= rem) grant(w);
-  // Garante 2 janelas (>= 6.2 KB) para os 3 primeiros picks antes de expandir ranks inferiores
-  for (const w of wants) {
-    if (rem > 0 && w.idx <= 2 && budget.get(w.p) < Math.min(w.want, 6_200)) {
-      const add = Math.min(Math.min(w.want, 6_200) - budget.get(w.p), rem);
-      budget.set(w.p, budget.get(w.p) + add); rem -= add;
-    }
-  }
+  for (const w of wants) if (rem > 0 && !w.isMega && w.bytes <= 4_800 && (w.want - budget.get(w.p)) <= rem) grant(w);
   for (const w of wants) if (rem > 0) grant(w);
   return budget;
 }
 
 export function buildSourceEvidence(repositoryRoot, { intent = '', discovery }, workspaceObservation = null, explicitTargetPaths = [], contextData = null) {
-  const domainAliases = contextData?.domainAliases ?? loadDomainLexicon(repositoryRoot);
   const textFiles = discovery.files.filter(({ kind }) => kind === 'UTF8_TEXT');
   const filesByPath = new Map(textFiles.map((file) => [file.path, file]));
   const smallWorkspace = textFiles.reduce((total, { bytes }) => total + bytes, 0) <= sourceEvidenceByteLimit;
@@ -617,7 +590,7 @@ export function buildSourceEvidence(repositoryRoot, { intent = '', discovery }, 
   const sourceRoots = discovery.sourceRoots ?? (discovery.sourceRoot ? discovery.sourceRoot.split(',') : ['src']);
   const dirOfPath = (fp) => { const p = splitRootRelativePath(fp, sourceRoots).rel.split('/').filter(Boolean); return p.length > 1 ? p[0] : ''; };
 
-  const { targetDirs, targetPrefixes, explicitFilePaths } = resolveDiscoveryScope(textFiles, intent, domainAliases, contextData, sourceRoots);
+  const { targetDirs, targetPrefixes, explicitFilePaths } = resolveDiscoveryScope(textFiles, intent, contextData, sourceRoots);
   const explicitSet = new Set([...explicitFilePaths, ...(explicitTargetPaths ?? [])].filter((p) => filesByPath.has(p)));
   for (const p of explicitTargetPaths ?? []) {
     if (!filesByPath.has(p)) continue;
@@ -652,7 +625,7 @@ export function buildSourceEvidence(repositoryRoot, { intent = '', discovery }, 
     prodFiles.push(f);
   }
 
-  const terms = extractIntentQuery(intent, domainAliases);
+  const terms = extractIntentQuery(intent);
   const queryTerms = [...terms.entries()];
   const { fileHits, dfByTerm } = indexFileHits(prodFiles, cleanLinesByPath, symbolsByPath, queryTerms, explicitSet);
   for (const [term, meta] of queryTerms) {
@@ -737,7 +710,7 @@ export function buildSourceEvidence(repositoryRoot, { intent = '', discovery }, 
       const exclusiveSub = isTopPick && deg === 1 && (bytesByPath.get(target)?.byteLength ?? Infinity) <= 4_096 && qualityFactor(target) >= 0.9;
       if (!matchesQuery && !exclusiveSub) continue;
       if (matchesQuery) collabMult.set(target, Math.max(collabMult.get(target) ?? 1, 1 + (1 / Math.log2(deg + 2)) * 0.95));
-      if (exclusiveSub) { exclusiveSubs.add(target); collabFloor.set(target, Math.max(collabFloor.get(target) ?? 0, 5)); }
+      if (exclusiveSub) { exclusiveSubs.add(target); collabFloor.set(target, Math.max(collabFloor.get(target) ?? 0, 7)); }
     }
     const pickedDeg = inDegree.get(p) ?? 0;
     if (pickedDeg > 0 && pickedDeg <= 3 && !isEntrypointPath(p) && !isBarrelFacade.get(p)) {
@@ -750,8 +723,9 @@ export function buildSourceEvidence(repositoryRoot, { intent = '', discovery }, 
     }
   };
 
+  const maxExplicitFiles = Math.max(maxLargeWorkspaceFiles, Math.min(explicitSet.size, 4));
   for (const p of [...explicitSet].sort(compareCodeUnits)) {
-    if (chosenPaths.length >= maxLargeWorkspaceFiles) break;
+    if (chosenPaths.length >= maxExplicitFiles) break;
     registerPick(p, true);
   }
 
@@ -775,8 +749,9 @@ export function buildSourceEvidence(repositoryRoot, { intent = '', discovery }, 
   };
 
   let topScore = 0;
+  let hasStrongMatch = explicitSet.size > 0;
   while (chosenPaths.length < maxLargeWorkspaceFiles) {
-    let best = { path: null, score: 0 };
+    let best = { path: null, score: 0, hasSpecificDef: false };
     for (const f of prodFiles) {
       if (chosenSet.has(f.path)) continue;
       const c = evalCand(f.path);
@@ -786,14 +761,18 @@ export function buildSourceEvidence(repositoryRoot, { intent = '', discovery }, 
         if (chosenPaths.length >= 1 && !c.hasSpecificDef && (chosenPaths.length >= 3 || c.score < topScore * 0.22)) continue;
         if (chosenPaths.length >= 1 && sz > fullFileCapSecondary && c.score < topScore * 0.25) continue;
       }
-      if (c.score > best.score || (c.score === best.score && best.path && compareCodeUnits(f.path, best.path) < 0)) best = { path: f.path, score: c.score };
+      if (c.score > best.score || (c.score === best.score && best.path && compareCodeUnits(f.path, best.path) < 0)) {
+        best = { path: f.path, score: c.score, hasSpecificDef: c.hasSpecificDef };
+      }
     }
     if (!best.path || best.score < 2.0) break;
     if (topScore === 0) topScore = best.score;
+    if (best.hasSpecificDef) hasStrongMatch = true;
     registerPick(best.path, best.score >= topScore * 0.16);
   }
+  if (contextData && typeof contextData === 'object') contextData.hasStrongMatch = hasStrongMatch;
 
-  // Colaborador minúsculo (<= 2.5 KB) em 1 salto (definição específica ou sub-módulo exclusivo), melhor ranqueado
+  // Colaborador minúsculo (<= 2.5 KB) em 1 salto (sub-módulo exclusivo do alvo principal, dentro do teto de bytes)
   const tinyPool = new Set([...collabMult.keys(), ...exclusiveSubs]);
   const tinyHelpers = [...tinyPool]
     .filter((t) => !chosenSet.has(t) && qualityFactor(t) >= 0.9 && (bytesByPath.get(t)?.byteLength ?? Infinity) <= 2_500
@@ -812,7 +791,7 @@ export function buildSourceEvidence(repositoryRoot, { intent = '', discovery }, 
   if (Array.isArray(contextData?.rankedCandidatesOut)) {
     contextData.rankedCandidatesOut.push(...prodFiles.filter((f) => !chosenSet.has(f.path))
       .map((f) => ({ path: f.path, score: evalCand(f.path).score })).filter((x) => x.score >= 2.0)
-      .sort((a, b) => b.score - a.score || compareCodeUnits(a.path, b.path)).slice(0, 8).map((x) => x.path));
+      .sort((a, b) => b.score - a.score || compareCodeUnits(a.path, b.path)).slice(0, 6).map((x) => x.path));
   }
 
   const budgetByPath = allocateFileBudgets(chosenPaths, bytesByPath, explicitSet, constHeavySet);

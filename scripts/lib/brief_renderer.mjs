@@ -6,7 +6,6 @@ import {
   buildSourceEvidence,
   isEntrypointPath,
   isFallbackOnlyEvidence,
-  loadDomainLexicon,
   prioritizeWorkspaceSkeleton,
   resolveDiscoveryScope,
 } from './source_evidence.mjs';
@@ -54,7 +53,7 @@ function resolveImportTargetPath(fromFile, specifier, observedSet, pathAliases =
   return null;
 }
 
-function collectOneHopImportSignatures({ repositoryRoot = null, sourceEvidence, observedTextPaths, sourceBytesByPath, workspaceSkeleton, fullSourcePaths, maxSignatures = 8 }) {
+function collectOneHopImportSignatures({ repositoryRoot = null, sourceEvidence, observedTextPaths, sourceBytesByPath, workspaceSkeleton, fullSourcePaths, maxSignatures = 5 }) {
   if (!workspaceSkeleton?.symbols || !sourceBytesByPath) return [];
   const observedSet = new Set(observedTextPaths);
   const { projectRoot } = loadProjectConfig(repositoryRoot);
@@ -200,15 +199,22 @@ export function buildDemandBrief({ repositoryRoot, intent, workspaceObservation,
   const textFiles = discovery.files.filter(({ kind }) => kind === 'UTF8_TEXT');
   const observedTextPaths = textFiles.map(({ path }) => path);
   const entrypoints = observedTextPaths.filter(isEntrypointPath);
-  const domainAliases = loadDomainLexicon(repositoryRoot);
   const sourceRoots = discovery.sourceRoots ?? (discovery.sourceRoot ? discovery.sourceRoot.split(',') : ['src']);
-  const { targetDirs, targetPrefixes, explicitFilePaths } = resolveDiscoveryScope(textFiles, intent, domainAliases, null, sourceRoots);
+  const { targetDirs, targetPrefixes, explicitFilePaths } = resolveDiscoveryScope(textFiles, intent, null, sourceRoots);
 
   const rankedCandidatesOut = [];
-  const sourceEvidence = buildSourceEvidence(
-    repositoryRoot, { intent, discovery }, workspaceObservation, explicitTargetPaths,
-    { targetDirs, targetPrefixes, explicitFilePaths, domainAliases, rankedCandidatesOut },
+  const discoveryCtx = { targetDirs, targetPrefixes, explicitFilePaths, rankedCandidatesOut, hasStrongMatch: false };
+  let sourceEvidence = buildSourceEvidence(
+    repositoryRoot, { intent, discovery }, workspaceObservation, explicitTargetPaths, discoveryCtx,
   );
+
+  const topography = !discoveryCtx.hasStrongMatch && shouldShowTopography({ intent, discovery, sourceEvidence, explicitTargetPaths })
+    ? buildTopographicalMap(discovery.workspaceSkeleton, 2, 150)
+    : null;
+  if (topography && !discoveryCtx.hasStrongMatch) {
+    sourceEvidence = [];
+    rankedCandidatesOut.length = 0;
+  }
 
   const fullSourcePaths = new Set(sourceEvidence.filter((e) => !e.truncated).map((e) => e.path));
   const truncatedPaths = [...new Set(sourceEvidence.filter(({ truncated }) => truncated).map(({ path }) => path))].sort();
@@ -225,8 +231,8 @@ export function buildDemandBrief({ repositoryRoot, intent, workspaceObservation,
 
   // Seção 3 deduplicada contra integrais e directImports; inclui mapa de funções ocultas de mega-arquivos truncados.
   const importSymKeys = new Set(directImports.map((s) => `${s.path}:${s.name}`));
-  const prioritizedSkeleton = discovery.workspaceSkeleton && !greenfieldFallback
-    ? prioritizeWorkspaceSkeleton(discovery.workspaceSkeleton, intent, entrypoints, 24, domainAliases, targetPrefixes)
+  const prioritizedSkeleton = discovery.workspaceSkeleton && !greenfieldFallback && !topography
+    ? prioritizeWorkspaceSkeleton(discovery.workspaceSkeleton, intent, entrypoints, 24, targetPrefixes)
     : null;
   const shownRanges = new Map();
   for (const e of sourceEvidence) shownRanges.set(e.path, [...(shownRanges.get(e.path) ?? []), [e.startLine, e.endLine]]);
@@ -241,7 +247,7 @@ export function buildDemandBrief({ repositoryRoot, intent, workspaceObservation,
     skeletonSymbols.push(sym);
     return true;
   };
-  const maxSkeleton = truncatedSet.size > 0 ? 8 : 5;
+  const maxSkeleton = truncatedSet.size > 0 ? 5 : 3;
   if (truncatedSet.size > 0 && discovery.workspaceSkeleton?.symbols) {
     for (const p of truncatedPaths) {
       let added = 0;
@@ -257,10 +263,6 @@ export function buildDemandBrief({ repositoryRoot, intent, workspaceObservation,
     if (truncatedSet.has(sym.path) && isShown(sym)) continue;
     pushSym(sym);
   }
-
-  const topography = shouldShowTopography({ intent, discovery, sourceEvidence, explicitTargetPaths })
-    ? buildTopographicalMap(discovery.workspaceSkeleton)
-    : null;
   const { referencedPaths, referencedNumbers } = extractIntentHighlights(intent);
   const excerptedPaths = [...new Set(sourceEvidence.map(({ path }) => path))].sort();
   const excerptedSet = new Set(excerptedPaths);
@@ -338,7 +340,7 @@ export function renderBriefMarkdown(brief) {
     lines.push(`- **Citados na demanda mas ausentes no código:** ${brief.coverage.referencedPathsNotDiscovered.map((p) => `\`${p}\``).join(', ')} *(arquivo novo ou caminho inexistente)*`);
   }
   if (brief.coverage.nextCandidates?.length > 0) {
-    lines.push(`- **Candidatos próximos fora dos trechos (${brief.coverage.nextCandidates.length}):** ${brief.coverage.nextCandidates.map((p) => `\`${p}\``).join(', ')}`);
+    lines.push(`- **Se precisar, olhe também (${brief.coverage.nextCandidates.length}):** ${brief.coverage.nextCandidates.map((p) => `\`${p}\``).join(', ')}`);
   } else if (brief.coverage.pathsWithoutExcerpt.length > 0) {
     const shown = brief.coverage.pathsWithoutExcerpt.slice(0, 12).map((p) => `\`${p}\``).join(', ');
     const extra = brief.coverage.pathsWithoutExcerpt.length > 12 ? ` (+${brief.coverage.pathsWithoutExcerpt.length - 12})` : '';

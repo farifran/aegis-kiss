@@ -34,7 +34,7 @@ function printHelp() {
     '  ./aegis check [opções]                Valida fronteira, escopo, diff-guard, tsc, eslint, static_checks e testes',
     '  ./aegis guard-path <caminho>          Retorna exit 0 só se a IA puder editar o caminho (hooks de IDE)',
     '  ./aegis status                        Exibe estado atual do brief, contrato e frescor de src/',
-    '  ./aegis clean                         Limpa .harness/runtime/ (preserva src/ e lexicon.json)',
+    '  ./aegis clean                         Limpa .harness/runtime/ (preserva src/ e .harness/config/)',
     '  ./aegis help                          Exibe esta ajuda',
     '',
     'Opções de brief:',

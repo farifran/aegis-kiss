@@ -5,7 +5,6 @@
 .harness/runtime/
 .harness/local.env
 .harness/config/*
-!.harness/config/lexicon.json
 !.harness/config/project.json
 
 # =========================================================

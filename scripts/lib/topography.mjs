@@ -1,5 +1,5 @@
 import { isFallbackOnlyEvidence, sourceEvidenceByteLimit, stripDiacritics } from './source_evidence.mjs';
-import { splitRootRelativePath } from './workspace_observer.mjs';
+import { isProductTestPath, splitRootRelativePath } from './workspace_observer.mjs';
 
 const silenceStopwords = new Set([
   'para', 'com', 'sem', 'sob', 'sobre', 'entre', 'como', 'onde', 'quando',
@@ -58,27 +58,43 @@ export function shouldShowTopography({
 
 /**
  * Amostragem panorâmica compacta de todo o repositório (até 2 símbolos por arquivo,
- * sem viés alfabético) para orientar o agente da IDE sob silêncio léxico.
+ * distribuída em round-robin por diretório para eliminar viés alfabético).
  */
-export function buildTopographicalMap(workspaceSkeleton, maxSymbolsPerFile = 2, maxTotalSymbols = 400) {
+export function buildTopographicalMap(workspaceSkeleton, maxSymbolsPerFile = 2, maxTotalSymbols = 150) {
   const symbolsByPath = new Map();
+  const hasProdSymbols = (workspaceSkeleton?.symbols ?? []).some((s) => s.path && !isProductTestPath(s.path));
   for (const sym of workspaceSkeleton?.symbols ?? []) {
     if (!sym.path || !sym.name) continue;
-    if (!symbolsByPath.has(sym.path)) {
-      symbolsByPath.set(sym.path, []);
-    }
-    const list = symbolsByPath.get(sym.path);
-    if (list.length < maxSymbolsPerFile) {
-      list.push(sym.name);
-    }
+    if (hasProdSymbols && isProductTestPath(sym.path)) continue;
+    if (!symbolsByPath.has(sym.path)) symbolsByPath.set(sym.path, []);
+    symbolsByPath.get(sym.path).push(sym);
   }
 
+  const queuesByDir = new Map();
+  for (const [path, syms] of symbolsByPath.entries()) {
+    const exported = syms.filter((s) => s.exported);
+    const chosen = (exported.length > 0 ? exported : syms).slice(0, maxSymbolsPerFile).map((s) => s.name);
+    if (chosen.length === 0) continue;
+    const dir = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '.';
+    if (!queuesByDir.has(dir)) queuesByDir.set(dir, []);
+    queuesByDir.get(dir).push([path, chosen]);
+  }
+
+  const queues = [...queuesByDir.values()];
+  const cursors = queues.map(() => 0);
   const topography = {};
   let count = 0;
-  for (const [path, symNames] of symbolsByPath.entries()) {
-    if (count >= maxTotalSymbols) break;
-    topography[path] = symNames;
-    count += symNames.length;
+  let progressed = true;
+  while (count < maxTotalSymbols && progressed) {
+    progressed = false;
+    for (let i = 0; i < queues.length && count < maxTotalSymbols; i += 1) {
+      if (cursors[i] >= queues[i].length) continue;
+      const [path, names] = queues[i][cursors[i]];
+      cursors[i] += 1;
+      topography[path] = names;
+      count += names.length;
+      progressed = true;
+    }
   }
   return topography;
 }

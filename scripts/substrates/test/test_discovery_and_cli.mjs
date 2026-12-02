@@ -32,15 +32,6 @@ function createFixtureRepo() {
     cpSync(resolve(rootDir, item), resolve(dir, item), { recursive: true });
   }
   mkdirSync(resolve(dir, '.harness/config'), { recursive: true });
-  writeFileSync(resolve(dir, '.harness/config/lexicon.json'), `${JSON.stringify({
-    relatorio: 'reporting',
-    risco: 'risk',
-    velocidade: 'velocity',
-    limite: 'limit',
-    liquidacao: ['ledger', 'settlement'],
-    tarifa: ['fee', 'ledger'],
-  }, null, 2)}\n`);
-
   mkdirSync(resolve(dir, 'src/ledger'), { recursive: true });
   mkdirSync(resolve(dir, 'src/risk'), { recursive: true });
   mkdirSync(resolve(dir, 'src/reporting'), { recursive: true });
@@ -111,22 +102,18 @@ function createFixtureRepo() {
   return dir;
 }
 
-// 0. Repositório raiz: lexicon.json e project.json versionáveis e ARCHITECTURE.md carregado corretamente
+// 0. Repositório raiz: project.json versionável (sem lexicon.json legado) e ARCHITECTURE.md carregado corretamente
 {
-  assert.ok(existsSync(resolve(rootDir, '.harness/config/lexicon.json')), 'Expected .harness/config/lexicon.json in repository root');
+  assert.equal(existsSync(resolve(rootDir, '.harness/config/lexicon.json')), false, '.harness/config/lexicon.json must stay removed (YAGNI)');
   assert.ok(existsSync(resolve(rootDir, '.harness/config/project.json')), 'Expected .harness/config/project.json in repository root');
-  const parsedLexicon = JSON.parse(readFileSync(resolve(rootDir, '.harness/config/lexicon.json'), 'utf8'));
-  assert.equal(typeof parsedLexicon, 'object');
 
-  for (const trackedCfg of ['.harness/config/lexicon.json', '.harness/config/project.json']) {
-    let ignoredByGit = true;
-    try {
-      execFileSync('git', ['check-ignore', '-q', trackedCfg], { cwd: rootDir, stdio: 'pipe' });
-    } catch {
-      ignoredByGit = false;
-    }
-    assert.equal(ignoredByGit, false, `${trackedCfg} must NOT be ignored by .gitignore`);
+  let ignoredByGit = true;
+  try {
+    execFileSync('git', ['check-ignore', '-q', '.harness/config/project.json'], { cwd: rootDir, stdio: 'pipe' });
+  } catch {
+    ignoredByGit = false;
   }
+  assert.equal(ignoredByGit, false, '.harness/config/project.json must NOT be ignored by .gitignore');
 
   const rootArchRules = loadArchitectureRules(rootDir);
   assert.ok(rootArchRules.some((r) => r.id === 'PRODUCT-BOUNDARY' && r.level === 'hard'));
@@ -134,7 +121,7 @@ function createFixtureRepo() {
   const noHtmlRule = rootArchRules.find((r) => r.id === 'NO-UNSAFE-HTML' && r.level === 'hard');
   assert.ok(noHtmlRule && noHtmlRule.forbid.includes('innerHTML'));
   assert.ok(rootArchRules.some((r) => r.id === 'DETERMINISTIC-TIME' && r.level === 'hard' && r.forbid.includes('Date.now()')));
-  process.stdout.write('  PASS: Root repo hygiene (versionable lexicon.json/project.json and Askesis ARCHITECTURE.md) verified\n');
+  process.stdout.write('  PASS: Root repo hygiene (versionable project.json, no lexicon.json, and Askesis ARCHITECTURE.md) verified\n');
 }
 
 const fixtureDir = createFixtureRepo();
@@ -407,17 +394,18 @@ try {
     process.stdout.write('  PASS: Greenfield demand produces compact brief (< 4 KB)\n');
   }
 
-  // 3. Léxico bilíngue (PT-BR -> EN) resolve módulos sem citar caminho explícito
+  // 3. Discovery enxuto (sem lexicon.json): resolve módulos por termos diretos/ponte genérica PT->EN com teto de <= 2 arquivos heurísticos
   {
     const observation = observeWorkspace(fixtureDir);
     const brief = buildDemandBrief({
       repositoryRoot: fixtureDir,
-      intent: 'Revisar tarifa e liquidação com limite de risco na velocidade de lotes.',
+      intent: 'Revisar settlement_engine e velocity_guard em lote.',
       workspaceObservation: observation,
     });
     assert.ok(brief.coverage.excerptedPaths.includes('src/ledger/settlement_engine.ts'));
     assert.ok(brief.coverage.excerptedPaths.includes('src/risk/velocity_guard.ts'));
-    process.stdout.write('  PASS: Bilingual lexicon resolves domain modules deterministically\n');
+    assert.equal(brief.coverage.excerptedPaths.includes('src/reporting/audit_csv_exporter.ts'), false);
+    process.stdout.write('  PASS: Lean discovery resolves target modules without lexicon.json\n');
   }
 
   // 4. Mapa topográfico panorâmico sob silêncio léxico em repo > 96 KB
@@ -449,6 +437,16 @@ try {
     const topo = buildTopographicalMap(bigDiscovery.workspaceSkeleton, 2, 400);
     assert.deepEqual(topo['src/alpha/a.ts'], ['reconcileBatch', 'BatchState']);
     assert.deepEqual(topo['src/beta/b.ts'], ['emitAudit']);
+    // Estratificação round-robin por diretório: não pode deixar 'src/services/' de fora por viés alfabético
+    const stratified = buildTopographicalMap({
+      symbols: [
+        ...Array.from({ length: 10 }, (_, i) => ({ path: `src/api/endpoint_${i}.ts`, name: `apiFn${i}`, exported: true })),
+        { path: 'src/services/selectors.ts', name: 'calculateHabitStreak', exported: true },
+        { path: 'src/services/selectors.test.ts', name: 'testOnly', exported: true },
+      ],
+    }, 1, 4);
+    assert.ok(stratified['src/services/selectors.ts']?.includes('calculateHabitStreak'), 'round-robin topography must include services/ without alphabetical bias');
+    assert.equal(stratified['src/services/selectors.test.ts'], undefined, 'topography must prefer production files over tests');
     process.stdout.write('  PASS: Topographical map verified\n');
   }
 
