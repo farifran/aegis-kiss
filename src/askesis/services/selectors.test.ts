@@ -5,7 +5,7 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import { state, HABIT_STATE, Habit, HabitSchedule } from '../state';
+import { state, HABIT_STATE, Habit, HabitSchedule, ensureHabitInstanceData } from '../state';
 import { clearTestState, createTestHabit } from '../tests/test-utils';
 import { HabitService } from './HabitService';
 import {
@@ -17,6 +17,7 @@ import {
     calculateHabitStreak,
     getActiveHabitsForDate,
     calculateDaySummary,
+    getSmartGoalForHabit,
     clearSelectorInternalCaches
 } from './selectors';
 import { generateUUID } from '../utils';
@@ -344,6 +345,55 @@ describe('🔍 Seletores de Dados (selectors.ts)', () => {
             // Mas o selector cache interno (_anchorDateCache) deve ser limpo
             // Verificamos que a função ainda funciona após limpar
             expect(shouldHabitAppearOnDate(habit, '2025-01-15')).toBe(true);
+        });
+    });
+
+    describe('Tempo determinístico (Cenário 2)', () => {
+        it('AC-1: calcula streak determinístico em dias específicos da semana sem quebrar em dias não agendados', () => {
+            // 2025-01-06 (seg), 2025-01-08 (qua), 2025-01-13 (seg), 2025-01-15 (qua)
+            const habit = createHabitWithSchedule({
+                name: 'Treino Seg/Qua',
+                startDate: '2025-01-06',
+                frequency: { type: 'specific_days_of_week', days: [1, 3] },
+            });
+            HabitService.setStatus(habit.id, '2025-01-06', 'Morning', HABIT_STATE.DONE);
+            HabitService.setStatus(habit.id, '2025-01-08', 'Morning', HABIT_STATE.DONE);
+            HabitService.setStatus(habit.id, '2025-01-13', 'Morning', HABIT_STATE.DONE);
+            HabitService.setStatus(habit.id, '2025-01-15', 'Morning', HABIT_STATE.DONE);
+
+            expect(calculateHabitStreak(habit, '2025-01-15')).toBe(4);
+            // Sexta não agendada (2025-01-17) preserva o streak acumulado
+            expect(calculateHabitStreak(habit, '2025-01-17')).toBe(4);
+        });
+
+        it('AC-2: interrompe streak após falha em dia agendado e retorna 0 para endDateISO inválido', () => {
+            const habit = createHabitWithSchedule({
+                name: 'Leitura Seg/Qua',
+                startDate: '2025-01-06',
+                frequency: { type: 'specific_days_of_week', days: [1, 3] },
+            });
+            HabitService.setStatus(habit.id, '2025-01-06', 'Morning', HABIT_STATE.DONE);
+            // 2025-01-08 fica pendente (falha)
+            HabitService.setStatus(habit.id, '2025-01-13', 'Morning', HABIT_STATE.DONE);
+
+            expect(calculateHabitStreak(habit, '2025-01-13')).toBe(1);
+            expect(calculateHabitStreak(habit, 'invalid-date')).toBe(0);
+            expect(calculateHabitStreak(habit, '2024-12-31')).toBe(0);
+        });
+
+        it('AC-3: ancora getSmartGoalForHabit em todayISO explícito para datas futuras', () => {
+            const habit = createHabitWithSchedule({
+                name: 'Água',
+                startDate: '2025-01-01',
+                goal: { type: 'pages', total: 10 },
+            });
+            HabitService.setStatus(habit.id, '2025-01-09', 'Morning', HABIT_STATE.DONE);
+            ensureHabitInstanceData('2025-01-09', habit.id, 'Morning').goalOverride = 14;
+            HabitService.setStatus(habit.id, '2025-01-10', 'Morning', HABIT_STATE.DONE);
+            ensureHabitInstanceData('2025-01-10', habit.id, 'Morning').goalOverride = 14;
+
+            // Data futura (2025-01-20) ancorada em todayISO=2025-01-10 encontra consistência (14)
+            expect(getSmartGoalForHabit(habit, '2025-01-20', 'Morning', '2025-01-10')).toBe(14);
         });
     });
 });

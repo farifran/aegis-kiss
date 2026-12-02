@@ -176,10 +176,10 @@ export function calculateHabitStreak(habitOrId: string | Habit, endDateISO: stri
 
     let streak = 0;
     let currentTs = endDateObj.getTime();
-    const iterDate = new Date();
+    const iterDate = new Date(currentTs);
     
     for (let i = 0; i < STREAK_LOOKBACK_DAYS; i++) {
-        iterDate.setTime(currentTs);
+        if (i > 0) iterDate.setTime(currentTs);
         const iso = toUTCIsoDateString(iterDate);
         if (iso < habit.createdOn) break;
         if (shouldHabitAppearOnDate(habit, iso, iterDate)) {
@@ -193,7 +193,7 @@ export function calculateHabitStreak(habitOrId: string | Habit, endDateISO: stri
     return streak;
 }
 
-export function getSmartGoalForHabit(habit: Habit, dateISO: string, time: TimeOfDay): number {
+export function getSmartGoalForHabit(habit: Habit, dateISO: string, time: TimeOfDay, todayISO?: string): number {
     const schedule = getHabitPropertiesForDate(habit, dateISO);
     if (!schedule || schedule.goal.type === 'check' || !schedule.goal.total) return 1;
     
@@ -202,7 +202,7 @@ export function getSmartGoalForHabit(habit: Habit, dateISO: string, time: TimeOf
     
     const baseGoal = schedule.goal.total;
     const targetTs = parseUTCIsoDate(dateISO).getTime();
-    const todayTs = parseUTCIsoDate(getTodayUTCIso()).getTime();
+    const todayTs = parseUTCIsoDate(todayISO || getTodayUTCIso()).getTime();
     let searchTs = (targetTs > todayTs) ? todayTs : (targetTs - MS_PER_DAY);
     let iterDate = new Date(searchTs);
     
