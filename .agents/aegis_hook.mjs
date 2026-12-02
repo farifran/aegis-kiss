@@ -44,7 +44,7 @@ function handlePreToolUse(p) {
 }
 
 function handleStop(p) {
-  if (p?.continuationActive || p?.stopHookActive || Number(p?.executionNum ?? 0) > 1 || p?.terminationReason !== 'NO_TOOL_CALL') return emit({});
+  if (p?.continuationActive || p?.stopHookActive || Number(p?.executionNum ?? 0) > 0 || p?.terminationReason !== 'NO_TOOL_CALL') return emit({});
   if (!existsSync(paths.contractMdPath) || !existsSync(paths.contractVerifiedPath)) return emit({});
   const { nodeBin, env } = buildCheckRuntime();
   try {
