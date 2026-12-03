@@ -2070,6 +2070,96 @@ try {
       rmSync(polishRepo, { recursive: true, force: true });
     }
   }
+
+  // 23. Rodapé do brief + guarda Stop em .agents/aegis_hook.mjs para múltipla escolha em texto plano
+  {
+    const uxRepo = mkdtempSync(resolve(tmpdir(), 'aegis-ask-question-guard-'));
+    try {
+      cpSync(resolve(rootDir, '.agents'), resolve(uxRepo, '.agents'), { recursive: true });
+      cpSync(resolve(rootDir, 'scripts'), resolve(uxRepo, 'scripts'), { recursive: true });
+      symlinkSync(resolve(rootDir, 'node_modules'), resolve(uxRepo, 'node_modules'), 'dir');
+      mkdirSync(resolve(uxRepo, '.harness/runtime'), { recursive: true });
+      mkdirSync(resolve(uxRepo, 'src'), { recursive: true });
+      writeFileSync(resolve(uxRepo, 'src/app.ts'), 'export const ok = true;\n');
+
+      const briefMd = renderBriefMarkdown(buildDemandBrief({
+        repositoryRoot: uxRepo,
+        intent: 'ajustar app',
+        workspaceObservation: observeWorkspace(uxRepo),
+      }));
+      assert.ok(briefMd.includes('ask_question'), 'Brief footer must remind IDE interactive multiple-choice tool');
+
+      const uxHookPath = resolve(uxRepo, '.agents/aegis_hook.mjs');
+      const transcriptPath = resolve(uxRepo, 'transcript.jsonl');
+      const runStop = (extra = {}) => JSON.parse(execFileSync(process.execPath, [uxHookPath], {
+        input: JSON.stringify({
+          hookEventName: 'Stop',
+          terminationReason: 'NO_TOOL_CALL',
+          executionNum: 0,
+          continuationActive: false,
+          transcriptPath,
+          ...extra,
+        }),
+        encoding: 'utf8',
+      }));
+      const writeTranscript = (entries) => writeFileSync(transcriptPath, `${entries.map((e) => JSON.stringify(e)).join('\n')}\n`);
+
+      // Sem brief.md não dispara
+      writeTranscript([
+        { source: 'USER', content: 'oi' },
+        { source: 'MODEL', content: 'Qual opção?\n- A\n- B' },
+      ]);
+      assert.equal(runStop().decision, undefined, 'Must stay silent without brief.md');
+
+      // Com brief.md (pré-contrato): pergunta + >=2 opções em bullets dispara continue
+      writeFileSync(resolve(uxRepo, '.harness/runtime/brief.md'), briefMd);
+      const hitBullets = runStop();
+      assert.equal(hitBullets.decision, 'continue');
+      assert.ok(String(hitBullets.reason).includes('ask_question'));
+
+      // Com opções numeradas + pergunta em negrito também dispara
+      writeTranscript([
+        { source: 'USER', content: 'oi' },
+        { source: 'MODEL', content: '**Como prefere seguir?**\n1. Opção um\n2. Opção dois' },
+      ]);
+      assert.equal(runStop().decision, 'continue');
+
+      // Nunca entra em loop em continuationActive ou executionNum > 0
+      assert.equal(runStop({ executionNum: 1 }).decision, undefined);
+      assert.equal(runStop({ continuationActive: true }).decision, undefined);
+
+      // Se já chamou ask_question no turno, não dispara
+      writeTranscript([
+        { source: 'USER', content: 'oi' },
+        { source: 'MODEL', tool_calls: [{ name: 'ask_question' }] },
+        { source: 'MODEL', content: 'Qual opção?\n- A\n- B' },
+      ]);
+      assert.equal(runStop().decision, undefined);
+
+      // Proteção contra falsos positivos: resumo com bullets + pergunta sim/não no fim
+      writeTranscript([
+        { source: 'USER', content: 'oi' },
+        { source: 'MODEL', content: 'Resumo:\n- Item 1\n- Item 2\n\nPosso continuar?' },
+      ]);
+      assert.equal(runStop().decision, undefined);
+
+      // Proteção contra falsos positivos: heading com ? seguido de bullets diagnósticos
+      writeTranscript([
+        { source: 'USER', content: 'oi' },
+        { source: 'MODEL', content: '### Por que falhou?\n- Causa 1\n- Causa 2' },
+      ]);
+      assert.equal(runStop().decision, undefined);
+
+      // Fail-open se transcript ausente ou corrompido
+      assert.equal(runStop({ transcriptPath: resolve(uxRepo, 'missing.jsonl') }).decision, undefined);
+      writeFileSync(transcriptPath, '{bad json\n');
+      assert.equal(runStop().decision, undefined);
+
+      process.stdout.write('  PASS: Brief ask_question footer and pre-contract Stop guard verified\n');
+    } finally {
+      rmSync(uxRepo, { recursive: true, force: true });
+    }
+  }
 } finally {
   rmSync(fixtureDir, { recursive: true, force: true });
 }

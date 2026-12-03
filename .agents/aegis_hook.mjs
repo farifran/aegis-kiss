@@ -34,8 +34,47 @@ function handlePreToolUse(p) {
   return emit(d.allowed ? { decision: 'allow' } : { decision: 'deny', reason: `[AEGIS][GUARD] ${d.reason}` });
 }
 
+function hasPlainTextMultipleChoice(transcriptPath) {
+  if (typeof transcriptPath !== 'string' || !transcriptPath.trim() || !existsSync(transcriptPath)) return false;
+  try {
+    const rawLines = readFileSync(transcriptPath, 'utf8').trim().split('\n');
+    let lastText = null;
+    for (let i = rawLines.length - 1; i >= 0; i -= 1) {
+      let entry;
+      try { entry = JSON.parse(rawLines[i]); } catch { continue; }
+      if (entry?.source === 'USER') break;
+      const calls = Array.isArray(entry?.tool_calls) ? entry.tool_calls : [];
+      if (calls.some((c) => c?.name === 'ask_question')) return false;
+      if (lastText === null && entry?.source === 'MODEL' && calls.length === 0 && typeof entry?.content === 'string' && entry.content.trim()) {
+        lastText = entry.content;
+      }
+    }
+    if (!lastText) return false;
+    const tail = lastText.replace(/```[\s\S]*?```/gu, '').split('\n').map((l) => l.trim()).filter(Boolean).slice(-12);
+    let listCount = 0;
+    for (let i = tail.length - 1; i >= 0; i -= 1) {
+      if (/^(?:[-*]|\d+[.)]|[A-Da-d][.)])\s+\S/u.test(tail[i])) listCount += 1;
+      else break;
+    }
+    if (listCount < 2) return false;
+    const promptLine = tail[tail.length - listCount - 1] ?? '';
+    return Boolean(promptLine) && !promptLine.startsWith('#') && /\?[*_)]*$/u.test(promptLine);
+  } catch {
+    return false;
+  }
+}
+
 function handleStop(p) {
   if (p?.continuationActive || p?.stopHookActive || Number(p?.executionNum ?? 0) > 0 || p?.terminationReason !== 'NO_TOOL_CALL') return emit({});
+  if (existsSync(paths.briefMdPath) && !existsSync(paths.contractMdPath)) {
+    if (hasPlainTextMultipleChoice(p?.transcriptPath)) {
+      return emit({
+        decision: 'continue',
+        reason: '[AEGIS][UX] Você listou opções de múltipla escolha em texto plano antes do contrato. Acione a ferramenta ask_question agora.',
+      });
+    }
+    return emit({});
+  }
   if (!existsSync(paths.contractMdPath) || !existsSync(paths.contractVerifiedPath)) return emit({});
   try {
     execFileSync(process.execPath, [resolve(repoRoot, 'scripts/aegis_cli.mjs'), 'check', '--json'], {
