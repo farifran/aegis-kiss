@@ -112,7 +112,7 @@ export function setupEventListeners() {
         try {
             if (typeof Notification === 'undefined') return;
 
-            const permission = (Notification as any).permission || 'default';
+            const permission = Notification.permission || 'default';
             if (permission !== 'default') return;
             if (getLocalPushOptIn() !== null) return;
             if (hasRequestedPushPermission()) {
@@ -121,7 +121,7 @@ export function setupEventListeners() {
             }
 
             markPushPermissionRequested();
-            const perm = (Notification as any).requestPermission ? await (Notification as any).requestPermission() : 'default';
+            const perm = typeof Notification.requestPermission === 'function' ? await Notification.requestPermission() : 'default';
             if (perm === 'granted') {
                 setLocalPushOptIn(true);
                 updateNotificationUI();
@@ -177,8 +177,8 @@ export function setupEventListeners() {
         } catch (e) {}
     };
 
-    if ('scheduler' in window && (window as any).scheduler) {
-        (window as any).scheduler.postTask(setupHeavyInteractions, { priority: 'user-visible' });
+    if (window.scheduler?.postTask) {
+        void window.scheduler.postTask(setupHeavyInteractions, { priority: 'user-visible' });
     } else {
         setTimeout(setupHeavyInteractions, INTERACTION_DELAY_MS);
     }

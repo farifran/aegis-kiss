@@ -12,8 +12,7 @@ import { t } from '../i18n';
 import createDOMPurify from 'dompurify';
 
 // Create a DOMPurify instance bound to the current window/document.
-// Cast to `any` to satisfy DOMPurify's WindowLike typings across environments.
-const DOMPurify = createDOMPurify((typeof window !== 'undefined' ? window : globalThis) as any);
+const DOMPurify = typeof window !== 'undefined' ? createDOMPurify(window) : createDOMPurify();
 
 /**
  * OTIMIZAÇÃO DE PERFORMANCE: Helper para atualizar texto do DOM.

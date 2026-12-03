@@ -291,5 +291,25 @@ describe('🌍 Internacionalização (i18n.ts)', () => {
             expect(t('syncPendingOfflineCount')).toBe('syncPendingOfflineCount');
             expect(t('missingOfflineKey')).toBe('missingOfflineKey');
         });
+
+        it('AC-4: formatDate trata string ISO corrompida e rejeita objeto arbitrário; formatList aplica fallback sem Intl.ListFormat', async () => {
+            const formattedFromIso = formatDate('2025-01-15T00:00:00.000Z', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+            expect(formattedFromIso).not.toBe('---');
+            expect(formattedFromIso).toContain('15');
+
+            expect(formatDate({ invalid: true }, { day: 'numeric', timeZone: 'UTC' })).toBe('---');
+
+            const intlWithListFormat = Intl as typeof Intl & { ListFormat?: unknown };
+            const originalListFormat = intlWithListFormat.ListFormat;
+            Object.defineProperty(Intl, 'ListFormat', { value: undefined, configurable: true, writable: true });
+            try {
+                vi.resetModules();
+                const freshI18n = await import('./i18n');
+                await freshI18n.setLanguage('pt');
+                expect(freshI18n.formatList(['A', 'B', 'C'])).toBe('A, B, C');
+            } finally {
+                Object.defineProperty(Intl, 'ListFormat', { value: originalListFormat, configurable: true, writable: true });
+            }
+        });
     });
 });

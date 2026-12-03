@@ -9,7 +9,7 @@
  */
 
 import {
-    state, clearAllCaches,
+    state, clearAllCaches, HabitDailyInfo,
     STREAK_SEMI_CONSOLIDATED, STREAK_CONSOLIDATED
 } from '../../state';
 import { getSafeDate, logger, toUTCIsoDateString, addDays, parseUTCIsoDate, getTodayUTCIso, triggerHaptic } from '../../utils';
@@ -24,6 +24,15 @@ import { t } from '../../i18n';
 import { emitRenderApp, emitHabitsChanged } from '../../events';
 import { renderAINotificationState } from '../../render';
 import { ActionContext, _lockActionHabit, _notifyChanges } from './shared';
+
+interface ArchiveBucket {
+    additions: Record<string, Record<string, HabitDailyInfo>>;
+    base: string | Uint8Array | Record<string, Record<string, HabitDailyInfo>> | undefined;
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
 const _applyHabitDeletion = async () => {
     const ctx = ActionContext.deletion;
@@ -51,13 +60,18 @@ const _applyHabitDeletion = async () => {
     state.streaksCache.delete(habit.id);
     state.habitAppearanceCache.delete(habit.id);
 
-    runWorkerTask<Record<string, any>>('prune-habit', {
+    runWorkerTask<unknown>('prune-habit', {
         habitId: habit.id,
         archives: state.archives
     }).then(updatedArchives => {
-        Object.keys(updatedArchives).forEach(year => {
-            if (updatedArchives[year] === "") delete state.archives[year];
-            else state.archives[year] = updatedArchives[year];
+        if (!isPlainRecord(updatedArchives)) {
+            logger.error("Archive pruning returned invalid payload", updatedArchives);
+            return;
+        }
+        Object.entries(updatedArchives).forEach(([year, archivedValue]) => {
+            if (typeof archivedValue !== 'string') return;
+            if (archivedValue === "") Reflect.deleteProperty(state.archives, year);
+            else state.archives[year] = archivedValue;
         });
         state.unarchivedCache.clear();
         saveState();
@@ -83,7 +97,9 @@ export function graduateHabit(habitId: string) {
 
 export function performArchivalCheck() {
     const run = async () => {
-        const threshold = toUTCIsoDateString(addDays(parseUTCIsoDate(getTodayUTCIso()), -ARCHIVE_DAYS_THRESHOLD)), buckets: Record<string, any> = {}, toRem: string[] = [];
+        const threshold = toUTCIsoDateString(addDays(parseUTCIsoDate(getTodayUTCIso()), -ARCHIVE_DAYS_THRESHOLD));
+        const buckets: Record<string, ArchiveBucket> = {};
+        const toRem: string[] = [];
         Object.keys(state.dailyData).forEach(d => {
             if (d < threshold) {
                 const y = d.substring(0, 4);

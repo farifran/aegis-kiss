@@ -255,4 +255,43 @@ describe('Notificações push — fluxo de opt-out', () => {
             expect(effectiveEnabled).toBe(false);
         });
     });
+
+    describe('AC-5: listeners/modals.ts leitura e pedido tipado de Notification', () => {
+        it('solicita Notification.requestPermission() sincronamente ao ativar toggle com permission default', async () => {
+            const changeHandlers: Array<() => void> = [];
+            Object.assign(mockToggle, {
+                addEventListener: vi.fn((event: string, cb: () => void) => {
+                    if (event === 'change') changeHandlers.push(cb);
+                }),
+            });
+
+            const origNotification = globalThis.Notification;
+            const requestPermission = vi.fn().mockResolvedValue('denied');
+            Object.defineProperty(globalThis, 'Notification', {
+                value: { permission: 'default', requestPermission },
+                configurable: true,
+                writable: true,
+            });
+
+            try {
+                const { setupModalListeners } = await import('./modals');
+                setupModalListeners();
+
+                expect(changeHandlers.length).toBeGreaterThan(0);
+                mockToggle.checked = true;
+                changeHandlers[changeHandlers.length - 1]();
+                await new Promise((resolve) => setTimeout(resolve, 0));
+
+                expect(requestPermission).toHaveBeenCalledTimes(1);
+                expect(mockToggle.checked).toBe(false);
+                expect(setLocalPushOptIn).toHaveBeenCalledWith(false);
+            } finally {
+                Object.defineProperty(globalThis, 'Notification', {
+                    value: origNotification,
+                    configurable: true,
+                    writable: true,
+                });
+            }
+        });
+    });
 });

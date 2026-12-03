@@ -328,6 +328,30 @@ describe('🔍 Seletores de Dados (selectors.ts)', () => {
             expect(info.status).toBe(HABIT_STATE.DONE);
             expect(info.isCompleted).toBe(true);
         });
+
+        it('AC-3: resolve PredefinedHabit e trata Habit com scheduleHistory vazio sem lançar TypeError', () => {
+            const emptyHabit: Habit = {
+                id: 'tombstone-habit',
+                createdOn: '2025-01-01',
+                deletedOn: '2025-01-01',
+                scheduleHistory: []
+            };
+            const emptyInfo = getHabitDisplayInfo(emptyHabit, '2025-01-15');
+            expect(emptyInfo).toEqual({ name: '', subtitle: '' });
+
+            const predefined = {
+                icon: '🧘',
+                color: '#2ecc71',
+                times: ['Morning' as const],
+                goal: { type: 'check' as const },
+                frequency: { type: 'daily' as const },
+                nameKey: 'habitMeditateName',
+                subtitleKey: 'habitMeditateSub'
+            };
+            const predefinedInfo = getHabitDisplayInfo(predefined, '2025-01-15');
+            expect(predefinedInfo.name).toBe('habitMeditateName');
+            expect(predefinedInfo.subtitle).toBe('habitMeditateSub');
+        });
     });
 
     describe('Caching e eviction', () => {

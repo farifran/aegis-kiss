@@ -56,4 +56,16 @@ describe('sanitizeHtmlToFragment', () => {
     const hrefs = Array.from(container.querySelectorAll('a')).map(a => a.getAttribute('href'));
     expect(hrefs).toEqual(['https://example.com', 'mailto:a@b.com', '#secao']);
   });
+
+  it('AC-4: mantém sanitização ativa após tipagem estrita da criação de DOMPurify', () => {
+    const frag = sanitizeHtmlToFragment(
+      '<div><script>window.__xss=1</script><a href="javascript:void(0)">x</a><strong>Seguro</strong></div>',
+    );
+    const container = document.createElement('div');
+    container.appendChild(frag.cloneNode(true));
+
+    expect(container.querySelector('script')).toBeNull();
+    expect(container.querySelector('a')?.getAttribute('href')).toBeNull();
+    expect(container.querySelector('strong')?.textContent).toBe('Seguro');
+  });
 });

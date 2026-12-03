@@ -26,7 +26,7 @@ vi.mock('../render/ui', () => ({
         editHabitModal: {},
         aiOptionsModal: {},
         aiModal: {},
-        aiResponse: { innerHTML: '' },
+        aiResponse: { innerHTML: '', replaceChildren: vi.fn() },
         manageModal: {},
         notesModal: {},
         notesTextarea: { value: '' }
@@ -54,8 +54,14 @@ import {
     saveHabitFromModal,
     deduplicateTimeOfDay,
     normalizeTimesByMode,
-    normalizeFrequencyByMode
+    normalizeFrequencyByMode,
+    performAIAnalysis,
+    requestHabitPermanentDeletion,
+    performArchivalCheck
 } from './habitActions';
+import { runWorkerTask } from './cloud';
+import { apiFetch } from './api';
+import { showConfirmationModal } from '../render';
 
 describe('⚙️ Lógica de Negócios (habitActions.ts)', () => {
 
@@ -460,6 +466,122 @@ describe('⚙️ Lógica de Negócios (habitActions.ts)', () => {
         it('normalizeFrequencyByMode deve manter frequência em scheduled', () => {
             const result = normalizeFrequencyByMode('scheduled', { type: 'interval', amount: 2, unit: 'days' });
             expect(result).toEqual({ type: 'interval', amount: 2, unit: 'days' });
+        });
+    });
+
+    describe('AC-2: Contratos validados de Web Worker (aiAnalysis e deletion)', () => {
+        it('performAIAnalysis valida resposta do worker build-ai-prompt em sucesso e rejeita payload malformado', async () => {
+            vi.mocked(runWorkerTask).mockReset();
+            vi.mocked(apiFetch).mockReset();
+
+            // 1. Payload malformado do worker -> falha explícita sem chamar apiFetch
+            vi.mocked(runWorkerTask).mockResolvedValueOnce({ prompt: 123, systemInstruction: null });
+            state.aiState = 'idle';
+            state.aiDailyCount = 0;
+
+            await performAIAnalysis('monthly');
+
+            expect(apiFetch).not.toHaveBeenCalled();
+            expect(state.aiState).toBe('error');
+            expect(state.lastAIError).toContain('invalid prompt payload');
+
+            // 2. Payload válido -> envia ao /api/analyze e conclui
+            vi.mocked(runWorkerTask).mockResolvedValueOnce({
+                prompt: 'Prompt válido',
+                systemInstruction: 'Instrução válida'
+            });
+            vi.mocked(apiFetch).mockResolvedValueOnce(new Response('Análise pronta', { status: 200 }));
+            state.aiState = 'idle';
+            state.lastAIContextHash = null;
+
+            await performAIAnalysis('monthly');
+
+            expect(apiFetch).toHaveBeenCalledWith(
+                '/api/analyze',
+                expect.objectContaining({ method: 'POST' })
+            );
+            expect(state.aiState).toBe('completed');
+            expect(state.lastAIResult).toBe('Análise pronta');
+        });
+
+        it('prune-habit ignora valores não-string e payload malformado sem corromper state.archives', async () => {
+            vi.mocked(showConfirmationModal).mockClear();
+            vi.mocked(runWorkerTask).mockReset();
+
+            const habitId = createTestHabit({ name: 'Deletar', time: 'Morning' });
+            state.archives = {
+                '2023': '{"2023-01-01":{}}',
+                '2024': '{"2024-01-01":{}}',
+                '2022': '{"2022-01-01":{"keep":true}}'
+            };
+
+            vi.mocked(runWorkerTask).mockResolvedValueOnce({
+                '2023': '',
+                '2024': '{"2024-01-01":{"updated":true}}',
+                '2022': 9999
+            });
+
+            requestHabitPermanentDeletion(habitId);
+            const confirmFn = vi.mocked(showConfirmationModal).mock.calls[0]?.[1];
+            expect(typeof confirmFn).toBe('function');
+            await confirmFn?.();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+
+            expect('2023' in state.archives).toBe(false);
+            expect(state.archives['2024']).toBe('{"2024-01-01":{"updated":true}}');
+            expect(state.archives['2022']).toBe('{"2022-01-01":{"keep":true}}');
+
+            // Payload malformado (null) não corrompe state.archives
+            vi.mocked(showConfirmationModal).mockClear();
+            const habitId2 = createTestHabit({ name: 'Deletar 2', time: 'Morning' });
+            vi.mocked(runWorkerTask).mockResolvedValueOnce(null);
+
+            requestHabitPermanentDeletion(habitId2);
+            const confirmFn2 = vi.mocked(showConfirmationModal).mock.calls[0]?.[1];
+            await confirmFn2?.();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+
+            expect(state.archives['2024']).toBe('{"2024-01-01":{"updated":true}}');
+        });
+
+        it('performArchivalCheck envia buckets tipados ao worker archive e remove datas arquivadas de dailyData', async () => {
+            vi.useFakeTimers();
+            vi.mocked(runWorkerTask).mockReset();
+            vi.mocked(runWorkerTask).mockResolvedValueOnce({ '2020': '{"2020-01-01":{}}' });
+
+            state.dailyData = {
+                '2020-01-01': {
+                    h1: { instances: { Morning: { note: 'antiga' } }, dailySchedule: ['Morning'] }
+                }
+            };
+
+            const origIdle = window.requestIdleCallback;
+            Object.defineProperty(window, 'requestIdleCallback', {
+                value: (cb: () => void) => { cb(); return 1; },
+                configurable: true
+            });
+
+            try {
+                performArchivalCheck();
+                await vi.runAllTimersAsync();
+            } finally {
+                Object.defineProperty(window, 'requestIdleCallback', {
+                    value: origIdle,
+                    configurable: true
+                });
+                vi.useRealTimers();
+            }
+
+            expect(runWorkerTask).toHaveBeenCalledWith(
+                'archive',
+                expect.objectContaining({
+                    '2020': expect.objectContaining({
+                        additions: expect.objectContaining({ '2020-01-01': expect.any(Object) })
+                    })
+                })
+            );
+            expect(state.archives['2020']).toBe('{"2020-01-01":{}}');
+            expect(state.dailyData['2020-01-01']).toBeUndefined();
         });
     });
 });

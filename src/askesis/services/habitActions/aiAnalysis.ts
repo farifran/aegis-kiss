@@ -27,6 +27,22 @@ import { HabitService } from '../HabitService';
 import { PREDEFINED_HABITS } from '../../data/predefinedHabits';
 import { t, getAiLanguageName } from '../../i18n';
 
+interface AiPromptWorkerResult {
+    prompt: string;
+    systemInstruction: string;
+}
+
+function isAiPromptWorkerResult(value: unknown): value is AiPromptWorkerResult {
+    return (
+        typeof value === 'object'
+        && value !== null
+        && 'prompt' in value
+        && 'systemInstruction' in value
+        && typeof value.prompt === 'string'
+        && typeof value.systemInstruction === 'string'
+    );
+}
+
 // SIMPLES HASHING FUNCTION (Fowler-Noll-Vo)
 function fnv1aHash(str: string): string {
     let hash = 0x811c9dc5;
@@ -85,7 +101,11 @@ export async function performAIAnalysis(type: 'monthly' | 'quarterly' | 'histori
 
         // --- 2. GENERATE CONTENT & HASH ---
         const workerPayload = { analysisType: type, habits: state.habits, dailyData: filteredDailyData, archives: state.archives, monthlyLogsSerialized: logsSerialized, languageName: getAiLanguageName(), translations: trans, todayISO };
-        const { prompt, systemInstruction } = await runWorkerTask<any>('build-ai-prompt', workerPayload);
+        const workerResult = await runWorkerTask<unknown>('build-ai-prompt', workerPayload);
+        if (!isAiPromptWorkerResult(workerResult)) {
+            throw new Error('AI Worker returned an invalid prompt payload');
+        }
+        const { prompt, systemInstruction } = workerResult;
 
         // Compute Content-Hash (Cheap and Fast)
         const currentContentHash = fnv1aHash(prompt + systemInstruction + type);

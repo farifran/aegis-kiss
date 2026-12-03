@@ -169,7 +169,7 @@ const _enableNotificationsAsync = async (perm: string) => {
             })
             .catch(() => { updateNotificationUI(); });
     } catch {
-        const nativePerm = (typeof Notification !== 'undefined') ? (Notification as any).permission : 'default';
+        const nativePerm = (typeof Notification !== 'undefined') ? Notification.permission : 'default';
         if (nativePerm !== 'granted') {
             ui.notificationToggle.checked = false;
             setLocalPushOptIn(false);
@@ -215,21 +215,21 @@ const _handleNotificationToggleChange = () => {
     }
 
     const currentPerm: string =
-        (typeof Notification !== 'undefined' && (Notification as any).permission) || 'default';
+        (typeof Notification !== 'undefined' && Notification.permission) || 'default';
 
     // Chama requestPermission() SINCRONAMENTE dentro do gesto do usuário (sem async antes).
     // Isso garante compatibilidade com iOS Safari PWA e qualquer browser com restrição de gesto.
     const permPromise: Promise<string> =
         (currentPerm === 'default' &&
             typeof Notification !== 'undefined' &&
-            typeof (Notification as any).requestPermission === 'function')
-            ? ((Notification as any).requestPermission() as Promise<string>)
+            typeof Notification.requestPermission === 'function')
+            ? Notification.requestPermission()
             : Promise.resolve(currentPerm);
 
     permPromise
         .then(perm => _enableNotificationsAsync(perm))
         .catch(() => {
-            const nativePerm = (typeof Notification !== 'undefined') ? (Notification as any).permission : 'default';
+            const nativePerm = (typeof Notification !== 'undefined') ? Notification.permission : 'default';
             if (nativePerm !== 'granted') {
                 ui.notificationToggle.checked = false;
                 setLocalPushOptIn(false);

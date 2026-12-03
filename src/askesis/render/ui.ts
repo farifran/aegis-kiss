@@ -147,7 +147,7 @@ function queryElement(selector: string, isOptional = false): Element | null {
     return element as Element;
 }
 
-function defineLazy(target: any, prop: string, selector: string, cache: Record<string, Element>, isOptional = false) {
+function defineLazy<T extends object, K extends keyof T & string>(target: T, prop: K, selector: string, cache: Record<string, Element>, isOptional = false) {
     Object.defineProperty(target, prop, {
         get: function() {
             if (cache[prop] === undefined) {

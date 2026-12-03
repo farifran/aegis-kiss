@@ -22,7 +22,9 @@ import {
     escapeHTML,
     sanitizeText,
     simpleMarkdownToHTML,
-    HEX_LUT
+    HEX_LUT,
+    triggerHaptic,
+    getLocalPushOptIn
 } from './utils';
 
 describe('🧰 Utilitários de Infraestrutura (utils.ts)', () => {
@@ -335,6 +337,106 @@ describe('🧰 Utilitários de Infraestrutura (utils.ts)', () => {
             expect(HEX_LUT[0]).toBe('00');
             expect(HEX_LUT[255]).toBe('ff');
             expect(HEX_LUT[16]).toBe('10');
+        });
+    });
+
+    describe('AC-5: triggerHaptic e ensureOneSignalReady sem any', () => {
+        it('triggerHaptic envia padrão numérico e array mutável copiado de tupla readonly sem lançar erro', () => {
+            const origVibrate = navigator.vibrate;
+            const vibrateMock = vi.fn(() => true);
+            Object.defineProperty(navigator, 'vibrate', {
+                value: vibrateMock,
+                configurable: true,
+                writable: true,
+            });
+
+            try {
+                triggerHaptic('light');
+                triggerHaptic('success');
+
+                expect(vibrateMock).toHaveBeenNthCalledWith(1, 12);
+                expect(vibrateMock).toHaveBeenNthCalledWith(2, [15, 50, 15]);
+
+                vibrateMock.mockImplementationOnce(() => { throw new Error('blocked'); });
+                expect(() => triggerHaptic('error')).not.toThrow();
+            } finally {
+                Object.defineProperty(navigator, 'vibrate', {
+                    value: origVibrate,
+                    configurable: true,
+                    writable: true,
+                });
+            }
+        });
+
+        it('ensureOneSignalReady carrega script uma vez via WeakSet, confirma optIn e propaga falha de init', async () => {
+            document.head.innerHTML = '';
+            localStorage.clear();
+            const origOneSignal = window.OneSignal;
+            const origDeferred = window.OneSignalDeferred;
+            window.OneSignal = undefined;
+            window.OneSignalDeferred = undefined;
+
+            let appendedScript: HTMLScriptElement | null = null;
+            const appendSpy = vi.spyOn(document.head, 'appendChild').mockImplementation(<T extends Node>(node: T): T => {
+                appendedScript = node as unknown as HTMLScriptElement;
+                return node;
+            });
+
+            try {
+                vi.resetModules();
+                const freshUtils = await import('./utils');
+                const fakeSdk: OneSignalLike = {
+                    init: vi.fn(async () => {}),
+                    Notifications: {
+                        addEventListener: vi.fn(),
+                        requestPermission: vi.fn(async () => {}),
+                        permission: 'granted',
+                    },
+                    User: {
+                        PushSubscription: {
+                            optOut: vi.fn(async () => {}),
+                            optedIn: true,
+                        },
+                    },
+                };
+
+                const readyPromise = freshUtils.ensureOneSignalReady();
+                expect(appendedScript).not.toBeNull();
+
+                // Dispara load do script e executa callback em OneSignalDeferred
+                appendedScript!.dispatchEvent(new Event('load'));
+                const deferredCb = window.OneSignalDeferred?.[0];
+                expect(typeof deferredCb).toBe('function');
+                deferredCb?.(fakeSdk);
+
+                const resolved = await readyPromise;
+                expect(resolved).toBe(fakeSdk);
+                expect(fakeSdk.init).toHaveBeenCalledWith(expect.objectContaining({ allowLocalhostAsSecureOrigin: true }));
+                expect(getLocalPushOptIn()).toBe(true);
+
+                // Segunda inicialização em novo módulo encontra script já presente no DOM e propaga erro de init
+                vi.resetModules();
+                window.OneSignal = undefined;
+                window.OneSignalDeferred = [];
+                const querySpy = vi.spyOn(document, 'querySelector').mockReturnValue(appendedScript);
+                const failingUtils = await import('./utils');
+                const failingSdk: OneSignalLike = {
+                    ...fakeSdk,
+                    init: vi.fn(async () => { throw new Error('init-failed'); }),
+                };
+
+                const failPromise = failingUtils.ensureOneSignalReady();
+                appendedScript!.dispatchEvent(new Event('load'));
+                window.OneSignalDeferred?.[0]?.(failingSdk);
+
+                await expect(failPromise).rejects.toThrow('init-failed');
+                querySpy.mockRestore();
+            } finally {
+                appendSpy.mockRestore();
+                document.head.innerHTML = '';
+                window.OneSignal = origOneSignal;
+                window.OneSignalDeferred = origDeferred;
+            }
         });
     });
 });

@@ -200,4 +200,53 @@ describe('listeners/drag.ts', () => {
     expect(handleHabitDrop).not.toHaveBeenCalled();
     expect(reorderHabit).not.toHaveBeenCalled();
   });
+
+  it('AC-5: usa window.CSSTranslate tipado quando CSS Typed OM está disponível', async () => {
+    const originalCSS = window.CSS;
+    const originalCSSTranslate = window.CSSTranslate;
+    const createdTransforms: Array<[unknown, unknown, unknown]> = [];
+    const setMock = vi.fn();
+
+    class MockCSSTranslate {
+      constructor(public x: unknown, public y: unknown, public z?: unknown) {
+        createdTransforms.push([x, y, z]);
+      }
+    }
+
+    Object.defineProperty(window, 'CSS', {
+      value: { px: (v: number) => `${v}px` },
+      configurable: true,
+      writable: true,
+    });
+    window.CSSTranslate = MockCSSTranslate;
+
+    const origCreateElement = document.createElement.bind(document);
+    const origCloneNode = Node.prototype.cloneNode;
+    vi.spyOn(Node.prototype, 'cloneNode').mockImplementation(function (this: Node, deep?: boolean) {
+      const cloned = origCloneNode.call(this, deep) as HTMLElement;
+      cloned.attributeStyleMap = { set: setMock, get: vi.fn(), clear: vi.fn() };
+      return cloned;
+    });
+
+    try {
+      vi.resetModules();
+      const freshDrag = await import('./drag');
+      const container = origCreateElement('section');
+      document.body.appendChild(container);
+      freshDrag.setupDragHandler(container);
+
+      const { card, content } = createCardAndContent('h-typed-om', 'Morning');
+      container.appendChild(card);
+
+      freshDrag.startDragSession(card, content, new PointerEvent('pointerdown', { clientX: 12, clientY: 18, pointerId: 21, buttons: 1 }));
+      window.dispatchEvent(new PointerEvent('pointermove', { clientX: 30, clientY: 45, buttons: 1 }));
+      window.dispatchEvent(new PointerEvent('pointerup'));
+
+      expect(setMock).toHaveBeenCalledWith('transform', expect.any(MockCSSTranslate));
+      expect(createdTransforms.length).toBeGreaterThanOrEqual(2);
+    } finally {
+      Object.defineProperty(window, 'CSS', { value: originalCSS, configurable: true, writable: true });
+      window.CSSTranslate = originalCSSTranslate;
+    }
+  });
 });

@@ -30,6 +30,13 @@ interface ListFormatter {
     format(list: Iterable<string>): string;
 }
 
+interface IntlListFormatConstructor {
+    new (
+        locales?: string | string[],
+        options?: { style?: 'long' | 'short' | 'narrow'; type?: 'conjunction' | 'disjunction' | 'unit' }
+    ): ListFormatter;
+}
+
 type PluralableTranslation = { one?: string; other: string; [key: string]: string | undefined };
 type TranslationValue = string | PluralableTranslation;
 type Translations = Record<string, TranslationValue>;
@@ -209,8 +216,14 @@ function updateHotCache(langCode: string) {
     // 4. List Format (Arrays)
     if (!listFormatCache[langCode]) {
         try {
-            // @fix: Cast Intl to any to support ListFormat which might be missing in TS libs
-            listFormatCache[langCode] = new (Intl as any).ListFormat(langCode, { style: 'long', type: 'conjunction' });
+            const ListFormatCtor = (Intl as typeof Intl & { ListFormat?: IntlListFormatConstructor }).ListFormat;
+            if (ListFormatCtor) {
+                listFormatCache[langCode] = new ListFormatCtor(langCode, { style: 'long', type: 'conjunction' });
+            } else {
+                listFormatCache[langCode] = {
+                    format: (list: Iterable<string>) => Array.from(list).join(', ')
+                };
+            }
         } catch (e) {
             // ROBUSTEZ: Fallback seguro se a API não existir (Browser antigo).
             listFormatCache[langCode] = { 
@@ -345,13 +358,16 @@ export function formatDate(date: Date | number | null | undefined, options: Intl
     // Intl.DateTimeFormat throws RangeError on invalid dates, which can crash the render loop.
     // CHAOS FIX: Ensure dateObj is actually a Date instance to prevent runtime crash if 'date' is a string/object (Data Rot).
     let dateObj: Date;
-    if (typeof date === 'number') {
-        dateObj = new Date(date);
-    } else if (date instanceof Date) {
-        dateObj = date;
-    } else {
+    const rawDate: unknown = date;
+    if (typeof rawDate === 'number') {
+        dateObj = new Date(rawDate);
+    } else if (rawDate instanceof Date) {
+        dateObj = rawDate;
+    } else if (typeof rawDate === 'string') {
         // Fallback for corrupted data types (e.g. string from JSON without parsing)
-        dateObj = new Date(date as any);
+        dateObj = new Date(rawDate);
+    } else {
+        return '---';
     }
 
     if (isNaN(dateObj.getTime())) {

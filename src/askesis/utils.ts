@@ -386,11 +386,13 @@ export function clearPushPermissionState() {
     } catch {}
 }
 
+const _loadedScripts = new WeakSet<HTMLScriptElement>();
+
 function _loadScript(src: string): Promise<void> {
     return new Promise((resolve, reject) => {
         const existing = document.querySelector<HTMLScriptElement>(`script[src="${src}"]`);
         if (existing) {
-            if ((existing as any)._loaded) return resolve();
+            if (_loadedScripts.has(existing)) return resolve();
             existing.addEventListener('load', () => resolve(), { once: true });
             existing.addEventListener('error', () => reject(new Error(`Failed to load ${src}`)), { once: true });
             return;
@@ -398,7 +400,7 @@ function _loadScript(src: string): Promise<void> {
         const script = document.createElement('script');
         script.async = true;
         script.src = src;
-        script.addEventListener('load', () => { (script as any)._loaded = true; resolve(); }, { once: true });
+        script.addEventListener('load', () => { _loadedScripts.add(script); resolve(); }, { once: true });
         script.addEventListener('error', () => reject(new Error(`Failed to load ${src}`)), { once: true });
         document.head.appendChild(script);
     });
@@ -433,9 +435,9 @@ export async function ensureOneSignalReady(): Promise<OneSignalLike> {
                     await OneSignal.init({
                         appId: ONESIGNAL_APP_ID,
                         allowLocalhostAsSecureOrigin: true,
-                    } as any);
+                    });
                     resolve(OneSignal);
-                } catch (e: any) {
+                } catch (e) {
                     reject(e);
                 }
             });
@@ -444,7 +446,7 @@ export async function ensureOneSignalReady(): Promise<OneSignalLike> {
         await _loadScript(ONESIGNAL_SDK_URL);
         const oneSignal = await ready;
         try {
-            const optedIn = !!(oneSignal as any)?.User?.PushSubscription?.optedIn;
+            const optedIn = !!oneSignal?.User?.PushSubscription?.optedIn;
             // Só persiste quando o SDK confirma opt-in. Se optedIn=false logo após a init
             // (race condition: subscription ainda sendo finalizada), não sobrescreve a
             // intenção explícita do usuário (localOptIn pode ser true ou false).
@@ -461,7 +463,14 @@ export async function ensureOneSignalReady(): Promise<OneSignalLike> {
 }
 
 export function triggerHaptic(type: keyof typeof HAPTIC_PATTERNS) {
-    if (typeof navigator !== 'undefined' && navigator.vibrate) try { navigator.vibrate(HAPTIC_PATTERNS[type] as any); } catch {}
+    if (typeof navigator !== 'undefined' && navigator.vibrate) {
+        try {
+            const pattern = HAPTIC_PATTERNS[type];
+            navigator.vibrate(typeof pattern === 'number' ? pattern : [...pattern]);
+        } catch {
+            // Best-effort vibration: browser may block without user activation.
+        }
+    }
 }
 
 // --- Color Contrast Cache (Hot Path) ---

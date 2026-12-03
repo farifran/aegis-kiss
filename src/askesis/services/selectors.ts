@@ -72,16 +72,18 @@ export function getHabitPropertiesForDate(habit: Habit, dateISO: string): HabitS
 }
 
 export function getHabitDisplayInfo(habit: Habit | PredefinedHabit, dateISO?: string, time?: TimeOfDay): { name: string, subtitle: string, status?: number, isCompleted?: boolean, note?: string, value?: number } {
-    let source: any = habit;
     const effectiveDate = dateISO || getTodayUTCIso();
+    let source: HabitSchedule | PredefinedHabit | null;
 
-    if ('scheduleHistory' in habit && habit.scheduleHistory.length > 0) {
-        source = getHabitPropertiesForDate(habit as Habit, effectiveDate);
+    if ('scheduleHistory' in habit) {
+        source = habit.scheduleHistory.length > 0 ? getHabitPropertiesForDate(habit, effectiveDate) : null;
+    } else {
+        source = habit;
     }
-    
+
     const baseInfo = {
-        name: source.nameKey ? t(source.nameKey) : (source.name || ''),
-        subtitle: source.subtitleKey ? t(source.subtitleKey) : (source.subtitle || '')
+        name: source?.nameKey ? t(source.nameKey) : (source?.name || ''),
+        subtitle: source?.subtitleKey ? t(source.subtitleKey) : (source && 'subtitle' in source ? (source.subtitle || '') : '')
     };
 
     if (time && 'id' in habit) {
