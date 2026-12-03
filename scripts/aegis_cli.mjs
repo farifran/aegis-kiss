@@ -235,6 +235,7 @@ async function handleVerifyContract(paths, args) {
     process.stdout.write([
       `[AEGIS][CONTRACT] PASS${dryRun ? ' [DRY-RUN]' : ''} (${result.scenarioCount} cenários, ${result.authorizedPaths.length} arquivo(s) autorizado(s), workspace: ${result.workspaceFreshness})`,
       ...result.warnings.map((w) => `- AVISO: ${w}`),
+      ...(!dryRun && isActiveContract ? ['- Dica: rode /compact no chat (ou abra nova conversa) antes de implementar se a conversa estiver longa.'] : []),
     ].join('\n') + '\n');
     return;
   }

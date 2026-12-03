@@ -92,6 +92,17 @@ function buildChildNodeEnv(overrides = null) {
   return env;
 }
 
+export function describeLocalNodeRuntime() {
+  buildChildNodeEnv();
+  const preferredDir = cachedNodeProbe?.preferredDir ?? null;
+  const major = cachedNodeProbe?.major ?? Number.parseInt(process.versions.node, 10);
+  const envPrefix = [
+    preferredDir ? `PATH="${preferredDir}:$PATH"` : null,
+    major >= 25 ? 'NODE_OPTIONS="--no-experimental-webstorage"' : null,
+  ].filter(Boolean).join(' ');
+  return { preferredDir, major, envPrefix: envPrefix || null };
+}
+
 function runStep(command, args, cwd, { trimOutput = true, env } = {}) {
   const effectiveEnv = buildChildNodeEnv(env);
   try {

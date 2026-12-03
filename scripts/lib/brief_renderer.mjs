@@ -1,6 +1,7 @@
 import { Buffer } from 'node:buffer';
-import { dirname, extname, posix, resolve } from 'node:path';
+import { basename, dirname, extname, posix, resolve } from 'node:path';
 import { loadArchitectureRules } from './architecture_rules.mjs';
+import { describeLocalNodeRuntime } from './product_checker.mjs';
 import { isProductTestPath, loadProjectConfig } from './workspace_observer.mjs';
 import {
   buildSourceEvidence,
@@ -194,6 +195,47 @@ function collectDirectCallers({ sourceEvidence, observedTextPaths, sourceBytesBy
   return callers;
 }
 
+function collectRelatedTestPaths(excerptedPaths, observedTextPaths, directCallers, maxTests = 8) {
+  const testPaths = observedTextPaths.filter(isProductTestPath);
+  if (testPaths.length === 0) return [];
+  const related = new Set();
+  const stems = new Set();
+  for (const p of excerptedPaths) {
+    if (isProductTestPath(p)) continue;
+    const stem = basename(p, extname(p)).toLowerCase();
+    stems.add(stem);
+    const parent = basename(dirname(p)).toLowerCase();
+    if (parent && parent !== '.') stems.add(`${parent}.${stem}`);
+  }
+  for (const tp of testPaths) {
+    const testStem = basename(tp).replace(/\.(?:test|spec)\.[^.]+$/iu, '').toLowerCase();
+    if (stems.has(testStem)) related.add(tp);
+  }
+  for (const item of directCallers) {
+    for (const loc of item.locations) {
+      const fp = loc.replace(/:L\d+$/u, '');
+      if (isProductTestPath(fp)) related.add(fp);
+    }
+  }
+  return [...related].sort().slice(0, maxTests);
+}
+
+function collectLocalCommands(repositoryRoot) {
+  const cfg = loadProjectConfig(repositoryRoot);
+  const fmt = (cmd) => (Array.isArray(cmd) && cmd.length > 0 ? cmd.join(' ') : null);
+  const typecheck = fmt(cfg.typecheckCommand);
+  const lint = fmt(cfg.lintCommand);
+  const test = fmt(cfg.testCommand);
+  if (!cfg.projectRoot && !typecheck && !lint && !test) return null;
+  return {
+    cwd: cfg.projectRoot,
+    typecheck,
+    lint,
+    test,
+    runtimePrefix: describeLocalNodeRuntime().envPrefix,
+  };
+}
+
 export function buildDemandBrief({ repositoryRoot, intent, workspaceObservation, explicitTargetPaths = [], sourceRef = null }) {
   const { discovery, sourceBytesByPath } = workspaceObservation;
   const textFiles = discovery.files.filter(({ kind }) => kind === 'UTF8_TEXT');
@@ -291,6 +333,8 @@ export function buildDemandBrief({ repositoryRoot, intent, workspaceObservation,
     skeletonSymbols,
     directImports,
     directCallers,
+    relatedTests: collectRelatedTestPaths(excerptedPaths, observedTextPaths, directCallers),
+    localCommands: collectLocalCommands(repositoryRoot),
     topography,
     sourceEvidence: sourceEvidence.map(({ path, startLine, endLine, truncated, selection, content }) => ({
       path, startLine, endLine, truncated, selection, content,
@@ -346,7 +390,24 @@ export function renderBriefMarkdown(brief) {
     const extra = brief.coverage.pathsWithoutExcerpt.length > 12 ? ` (+${brief.coverage.pathsWithoutExcerpt.length - 12})` : '';
     lines.push(`- **Fora deste brief (${brief.coverage.pathsWithoutExcerpt.length}):** ${shown}${extra}`);
   }
+  if ((brief.relatedTests ?? []).length > 0) {
+    lines.push(`- **Testes relacionados (${brief.relatedTests.length}):** ${brief.relatedTests.map((p) => `\`${p}\``).join(', ')}`);
+  }
   lines.push('');
+
+  const cmds = brief.localCommands;
+  if (cmds && (cmds.typecheck || cmds.lint || cmds.test || cmds.runtimePrefix)) {
+    const parts = [
+      cmds.cwd ? `cwd: \`${cmds.cwd}\`` : null,
+      cmds.typecheck ? `typecheck: \`${cmds.typecheck}\`` : null,
+      cmds.lint ? `lint: \`${cmds.lint}\`` : null,
+      cmds.test ? `testes: \`${cmds.test}\`` : null,
+    ].filter(Boolean);
+    lines.push('## Comandos locais (`project.json`)');
+    if (parts.length > 0) lines.push(`- ${parts.join(' · ')}`);
+    if (cmds.runtimePrefix) lines.push(`- **Prefixo Node detectado:** \`${cmds.runtimePrefix}\``);
+    lines.push('');
+  }
 
   if (brief.directImports.length > 0) {
     lines.push(`## Dependências diretas (1 salto — ${brief.directImports.length})`);
