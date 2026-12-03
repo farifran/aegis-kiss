@@ -103,6 +103,17 @@ export function describeLocalNodeRuntime() {
   return { preferredDir, major, envPrefix: envPrefix || null };
 }
 
+export function listDirtyPathsOutsideProduct(repositoryRoot) {
+  const statusRes = runStep('git', ['-c', 'core.quotepath=false', 'status', '--porcelain', '-z', '-uall'], repositoryRoot, { trimOutput: false });
+  if (!statusRes.ok || !statusRes.output) return [];
+  const cfg = loadProjectConfig(repositoryRoot);
+  const sourceRoots = resolveSourceRoots(repositoryRoot);
+  const { entries } = parseGitPorcelainZ(statusRes.output);
+  return entries
+    .map((e) => e.path)
+    .filter((p) => p !== '.harness/runtime' && !p.startsWith('.harness/runtime/') && !isEditableProductPath(p, sourceRoots, cfg.protectedPaths));
+}
+
 function runStep(command, args, cwd, { trimOutput = true, env } = {}) {
   const effectiveEnv = buildChildNodeEnv(env);
   try {

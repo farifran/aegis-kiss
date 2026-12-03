@@ -99,19 +99,22 @@ async function handleBrief(paths, args) {
   let maxBytes;
   let sourceRef = null;
 
+  const previousMeta = readBriefMeta(paths);
   if (useIssue) {
     const resolved = await resolveIssueDemand(positional, { repositoryRoot: paths.root });
     demandText = resolved.demandText;
     maxBytes = resolved.maxBytes;
     sourceRef = resolved.issueRef;
+  } else if (positional.length === 0 && typeof previousMeta?.intent === 'string' && previousMeta.intent.trim().length > 0) {
+    demandText = previousMeta.intent;
+    sourceRef = previousMeta.sourceRef ?? null;
   } else {
     demandText = positional[0];
-    if (positional.length !== 1) throw new Error('invalid_demand_arity');
+    if (positional.length !== 1) throw new Error('invalid_demand_arity — uso: ./aegis brief "<demanda>"');
   }
 
   const intent = captureDemand([demandText], maxBytes ? { maxBytes } : {});
   const cachedSkeleton = await readCachedSkeleton(paths);
-  const previousMeta = readBriefMeta(paths);
   const workspaceObservation = observeWorkspace(paths.root, {
     cachedWorkspaceSkeleton: cachedSkeleton,
     cachedSnapshotDigest: previousMeta?.sourceSnapshotDigest ?? null,
@@ -131,6 +134,7 @@ async function handleBrief(paths, args) {
     writeFileAtomic(paths.briefMdPath, markdown),
     writeFileAtomic(paths.briefMetaPath, `${JSON.stringify({
       schema: 'aegis.brief_meta.v1',
+      intent,
       baseCommitSha,
       sourceSnapshotDigest: brief.sourceSnapshotDigest,
       sourceRef: brief.sourceRef,
@@ -147,10 +151,13 @@ async function handleBrief(paths, args) {
   if (emitJson) {
     process.stdout.write(`${JSON.stringify(brief, null, 2)}\n`);
   } else {
+    const dirty = brief.dirtyOutsideProduct ?? [];
+    const dirtyShown = dirty.slice(0, 6).join(', ') + (dirty.length > 6 ? ` (+${dirty.length - 6})` : '');
     process.stdout.write([
       `[AEGIS][BRIEF] OK -> .harness/runtime/brief.md (${markdown.length} bytes)`,
       `- ${brief.coverage.discoveryRoot}/ snapshot: ${brief.sourceSnapshotDigest.slice(0, 12)} (${brief.coverage.observedTextFileCount} arquivos, ${brief.coverage.excerptedPaths.length} no brief)`,
       `- símbolos AST: ${brief.skeletonSymbols.length}${brief.topography ? ` · mapa topográfico: ${Object.keys(brief.topography).length} arquivos` : ''}`,
+      ...(dirty.length > 0 ? [`- AVISO: working tree tem alterações fora da fronteira (${dirtyShown}) — commite ou faça stash antes de selar para evitar fail-fast no ./aegis check.`] : []),
     ].join('\n') + '\n');
   }
 }

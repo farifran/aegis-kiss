@@ -2160,6 +2160,67 @@ try {
       rmSync(uxRepo, { recursive: true, force: true });
     }
   }
+
+  // 24. Brief DX: protectedPaths + path exato de project.json, ./aegis brief sem args (reaproveita intent) e aviso de working tree suja fora de src/
+  {
+    const dxRepo = mkdtempSync(resolve(tmpdir(), 'aegis-brief-dx-'));
+    const dxCliPath = resolve(rootDir, 'scripts/aegis_cli.mjs');
+    try {
+      mkdirSync(resolve(dxRepo, 'src'), { recursive: true });
+      mkdirSync(resolve(dxRepo, '.harness/config'), { recursive: true });
+      writeFileSync(resolve(dxRepo, 'README.md'), '# Repo\n');
+      writeFileSync(resolve(dxRepo, 'src/app.ts'), 'export const answer = 42;\n');
+      writeFileSync(resolve(dxRepo, 'src/locked.ts'), 'export const locked = true;\n');
+      writeFileSync(resolve(dxRepo, '.harness/config/project.json'), JSON.stringify({
+        sourceRoots: ['src'],
+        protectedPaths: ['src/locked.ts'],
+      }, null, 2));
+      execFileSync('git', ['init'], { cwd: dxRepo, stdio: 'ignore' });
+      execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: dxRepo, stdio: 'ignore' });
+      execFileSync('git', ['config', 'user.name', 'Test'], { cwd: dxRepo, stdio: 'ignore' });
+      execFileSync('git', ['add', '.'], { cwd: dxRepo, stdio: 'ignore' });
+      execFileSync('git', ['commit', '-m', 'init'], { cwd: dxRepo, stdio: 'ignore' });
+
+      // Sem brief anterior, ./aegis brief sem argumento falha com invalid_demand_arity
+      assert.throws(
+        () => execFileSync(process.execPath, [dxCliPath, 'brief'], { cwd: dxRepo, encoding: 'utf8', stdio: 'pipe' }),
+        (err) => /invalid_demand_arity/u.test(String(err.stderr || err.message)),
+      );
+
+      // Com working tree limpa: brief exibe .harness/config/project.json, protectedPaths e sem aviso de working tree
+      const firstBrief = execFileSync(process.execPath, [dxCliPath, 'brief', 'ajustar answer em src/app.ts'], { cwd: dxRepo, encoding: 'utf8' });
+      assert.ok(!firstBrief.includes('AVISO: working tree'));
+      const briefText = readFileSync(resolve(dxRepo, '.harness/runtime/brief.md'), 'utf8');
+      assert.ok(briefText.includes('## Comandos locais (`.harness/config/project.json`)'));
+      assert.ok(briefText.includes('`src/locked.ts`'));
+      assert.ok(!briefText.includes('AVISO (working tree)'));
+      const meta1 = JSON.parse(readFileSync(resolve(dxRepo, '.harness/runtime/brief-meta.json'), 'utf8'));
+      assert.equal(meta1.intent, 'ajustar answer em src/app.ts');
+
+      // Alteração fora de src/ dispara aviso no stdout e no brief.md; ./aegis brief sem args reaproveita intent e atualiza baseCommitSha
+      writeFileSync(resolve(dxRepo, 'README.md'), '# Repo alterado\n');
+      const dirtyBrief = execFileSync(process.execPath, [dxCliPath, 'brief'], { cwd: dxRepo, encoding: 'utf8' });
+      assert.ok(dirtyBrief.includes('AVISO: working tree'));
+      assert.ok(dirtyBrief.includes('README.md'));
+      const dirtyBriefMd = readFileSync(resolve(dxRepo, '.harness/runtime/brief.md'), 'utf8');
+      assert.ok(dirtyBriefMd.includes('AVISO (working tree)'));
+      assert.ok(dirtyBriefMd.includes('`README.md`'));
+      assert.ok(dirtyBriefMd.includes('ajustar answer em src/app.ts'));
+
+      // Após commit de README.md, ./aegis brief sem args limpa o aviso e atualiza baseCommitSha
+      execFileSync('git', ['add', 'README.md'], { cwd: dxRepo, stdio: 'ignore' });
+      execFileSync('git', ['commit', '-m', 'docs'], { cwd: dxRepo, stdio: 'ignore' });
+      const refreshed = execFileSync(process.execPath, [dxCliPath, 'brief'], { cwd: dxRepo, encoding: 'utf8' });
+      assert.ok(!refreshed.includes('AVISO: working tree'));
+      const meta2 = JSON.parse(readFileSync(resolve(dxRepo, '.harness/runtime/brief-meta.json'), 'utf8'));
+      assert.notEqual(meta2.baseCommitSha, meta1.baseCommitSha);
+      assert.equal(meta2.intent, meta1.intent);
+
+      process.stdout.write('  PASS: Brief DX (protectedPaths, no-arg brief refresh, dirty-outside-product warning) verified\n');
+    } finally {
+      rmSync(dxRepo, { recursive: true, force: true });
+    }
+  }
 } finally {
   rmSync(fixtureDir, { recursive: true, force: true });
 }
