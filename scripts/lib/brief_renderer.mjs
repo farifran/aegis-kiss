@@ -11,7 +11,7 @@ import {
   resolveDiscoveryScope,
 } from './source_evidence.mjs';
 import { buildTopographicalMap, shouldShowTopography } from './topography.mjs';
-import { extractAstIdentifierLines, extractAstImports, loadTsconfigPathAliases } from './workspace_skeleton.mjs';
+import { extractAstIdentifierLines, extractAstImports, loadTsconfigPathAliases, scanStructuralIntentMatches } from './workspace_skeleton.mjs';
 
 const codeLangByExt = { '.ts': 'ts', '.tsx': 'ts', '.mts': 'ts', '.cts': 'ts', '.js': 'js', '.jsx': 'js', '.mjs': 'js', '.cjs': 'js', '.py': 'python', '.sh': 'bash', '.bash': 'bash', '.json': 'json' };
 const codeFenceLang = (fp) => codeLangByExt[extname(fp).toLowerCase()] ?? '';
@@ -26,6 +26,20 @@ function extractIntentHighlights(intent) {
 
 function formatNumberedContent(content, startLine = 1) {
   return content.split('\n').map((line, idx) => `${startLine + idx} | ${line}`).join('\n');
+}
+
+function countLinesInBytes(rawBytes) {
+  if (!rawBytes) return null;
+  let lines = 1;
+  for (let i = 0; i < rawBytes.length; i += 1) {
+    if (rawBytes[i] === 0x0a) lines += 1;
+  }
+  return lines;
+}
+
+function formatPathWithLines(filePath, lineCounts) {
+  const count = lineCounts?.[filePath];
+  return Number.isInteger(count) ? `\`${filePath}\` (${count}L)` : `\`${filePath}\``;
 }
 
 function resolveImportTargetPath(fromFile, specifier, observedSet, pathAliases = []) {
@@ -312,6 +326,25 @@ export function buildDemandBrief({ repositoryRoot, intent, workspaceObservation,
   const excerptedSet = new Set(excerptedPaths);
   const referencedPathsNotDiscovered = referencedPaths.filter((ref) => !observedTextPaths.includes(ref)
     && !observedTextPaths.some((fp) => fp.startsWith(ref.endsWith('/') ? ref : `${ref}/`)));
+  const relatedTests = collectRelatedTestPaths(excerptedPaths, observedTextPaths, directCallers);
+  const localCommands = collectLocalCommands(repositoryRoot);
+  const structuralScans = scanStructuralIntentMatches({
+    intent,
+    observedTextPaths,
+    sourceBytesByPath,
+    isTestPath: isProductTestPath,
+  });
+  const lineCounts = {};
+  const pathsForCounts = new Set([
+    ...excerptedPaths,
+    ...truncatedPaths,
+    ...rankedCandidatesOut,
+    ...relatedTests,
+  ]);
+  for (const p of pathsForCounts) {
+    const cnt = countLinesInBytes(sourceBytesByPath?.get(p));
+    if (cnt !== null) lineCounts[p] = cnt;
+  }
 
   return {
     schema: 'aegis.brief.v1',
@@ -331,12 +364,14 @@ export function buildDemandBrief({ repositoryRoot, intent, workspaceObservation,
       pathsWithoutExcerpt: observedTextPaths.filter((p) => !excerptedSet.has(p)),
       nextCandidates: rankedCandidatesOut,
       ignoredCount: (discovery.ignoredEntries ?? []).length,
+      lineCounts,
     },
     skeletonSymbols,
     directImports,
     directCallers,
-    relatedTests: collectRelatedTestPaths(excerptedPaths, observedTextPaths, directCallers),
-    localCommands: collectLocalCommands(repositoryRoot),
+    relatedTests,
+    structuralScans,
+    localCommands,
     dirtyOutsideProduct: listDirtyPathsOutsideProduct(repositoryRoot),
     topography,
     sourceEvidence: sourceEvidence.map(({ path, startLine, endLine, truncated, selection, content }) => ({
@@ -381,25 +416,49 @@ export function renderBriefMarkdown(brief) {
   }
 
   const allFull = brief.coverage.excerptedPaths.length > 0 && brief.coverage.truncatedPaths.length === 0;
+  const lineCounts = brief.coverage.lineCounts ?? {};
+  const fmtPath = (p) => formatPathWithLines(p, lineCounts);
   lines.push(`## 2. Cobertura de \`${brief.coverage.discoveryRoot}/\``);
-  lines.push(`- **Incluídos abaixo (${brief.coverage.excerptedPaths.length}${allFull ? ', todos integrais' : ''}):** ${brief.coverage.excerptedPaths.length > 0 ? brief.coverage.excerptedPaths.map((p) => `\`${p}\``).join(', ') : 'nenhum'}`);
+  lines.push(`- **Incluídos abaixo (${brief.coverage.excerptedPaths.length}${allFull ? ', todos integrais' : ''}):** ${brief.coverage.excerptedPaths.length > 0 ? brief.coverage.excerptedPaths.map(fmtPath).join(', ') : 'nenhum'}`);
   if (brief.coverage.truncatedPaths.length > 0) {
-    lines.push(`- **Truncados / janelas parciais:** ${brief.coverage.truncatedPaths.map((p) => `\`${p}\``).join(', ')} *(leia apenas o intervalo faltante se necessário; demais arquivos acima estão integrais)*`);
+    lines.push(`- **Truncados / janelas parciais:** ${brief.coverage.truncatedPaths.map(fmtPath).join(', ')} *(leia apenas o intervalo faltante se necessário; demais arquivos acima estão integrais)*`);
   }
   if (brief.coverage.referencedPathsNotDiscovered.length > 0) {
     lines.push(`- **Citados na demanda mas ausentes no código:** ${brief.coverage.referencedPathsNotDiscovered.map((p) => `\`${p}\``).join(', ')} *(arquivo novo ou caminho inexistente)*`);
   }
   if (brief.coverage.nextCandidates?.length > 0) {
-    lines.push(`- **Se precisar, olhe também (${brief.coverage.nextCandidates.length}):** ${brief.coverage.nextCandidates.map((p) => `\`${p}\``).join(', ')}`);
+    lines.push(`- **Se precisar, olhe também (${brief.coverage.nextCandidates.length}):** ${brief.coverage.nextCandidates.map(fmtPath).join(', ')}`);
   } else if (brief.coverage.pathsWithoutExcerpt.length > 0) {
     const shown = brief.coverage.pathsWithoutExcerpt.slice(0, 12).map((p) => `\`${p}\``).join(', ');
     const extra = brief.coverage.pathsWithoutExcerpt.length > 12 ? ` (+${brief.coverage.pathsWithoutExcerpt.length - 12})` : '';
     lines.push(`- **Fora deste brief (${brief.coverage.pathsWithoutExcerpt.length}):** ${shown}${extra}`);
   }
   if ((brief.relatedTests ?? []).length > 0) {
-    lines.push(`- **Testes relacionados (${brief.relatedTests.length}):** ${brief.relatedTests.map((p) => `\`${p}\``).join(', ')}`);
+    lines.push(`- **Testes relacionados (${brief.relatedTests.length}):** ${brief.relatedTests.map(fmtPath).join(', ')}`);
   }
   lines.push('');
+
+  for (const scan of brief.structuralScans ?? []) {
+    const totalFiles = scan.production.length + scan.tests.length;
+    const protNote = (brief.localCommands?.protectedPaths?.length ?? 0) > 0 ? ', exclui `protectedPaths`' : '';
+    lines.push(`## Varredura AST estrutural: ${scan.label} (${scan.totalHits} ocorrência(s) em ${totalFiles} arquivo(s)${protNote})`);
+    const formatBucket = (label, entries) => {
+      if (entries.length === 0) return;
+      const items = entries.slice(0, 25).map((e) => {
+        const ls = e.lines.slice(0, 10).map((n) => `L${n}`).join(', ') + (e.lines.length > 10 ? ` +${e.lines.length - 10}` : '');
+        return `\`${e.path}\` (${e.lineCount}L: ${ls})`;
+      });
+      const extra = entries.length > 25 ? ` (+${entries.length - 25} arquivos)` : '';
+      lines.push(`- **${label} (${entries.length}):** ${items.join('; ')}${extra}`);
+    };
+    if (totalFiles === 0) {
+      lines.push('- Nenhuma ocorrência encontrada na AST.');
+    } else {
+      formatBucket('Produção', scan.production);
+      formatBucket('Testes', scan.tests);
+    }
+    lines.push('');
+  }
 
   const cmds = brief.localCommands;
   if (cmds && (cmds.typecheck || cmds.lint || cmds.test || cmds.runtimePrefix || (cmds.protectedPaths?.length ?? 0) > 0)) {
@@ -450,6 +509,6 @@ export function renderBriefMarkdown(brief) {
     lines.push('');
   }
 
-  lines.push('---', '**Próximo passo:** se houver lacuna material com alternativas distintas, use a ferramenta interativa de múltipla escolha da IDE (ex.: `ask_question`) em vez de listar opções em texto. Caso contrário, escreva `.harness/runtime/contract.md` enxuto, auto-valide com `./aegis verify-contract --dry-run` e aguarde o humano selar no terminal com `./aegis verify-contract`.');
+  lines.push('---', '**Próximo passo:** se houver lacuna material com alternativas distintas, use a ferramenta interativa de múltipla escolha da IDE (ex.: `ask_question`) em vez de listar opções em texto. Caso contrário, sobrescreva `.harness/runtime/contract.md` diretamente (sem ler versão antiga; marque arquivos inexistentes com `[novo]`), auto-valide com `./aegis verify-contract --dry-run` e aguarde o humano selar no terminal com `./aegis verify-contract`.');
   return `${lines.join('\n')}\n`;
 }

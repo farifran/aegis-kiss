@@ -239,8 +239,14 @@ async function handleVerifyContract(paths, args) {
         baseCommitSha: meta?.baseCommitSha ?? currentHead,
       });
     }
+    const sizeEntries = result.authorizedPaths.slice(0, 20).map((p) => {
+      const cnt = result.authorizedPathLineCounts?.[p];
+      return Number.isInteger(cnt) ? `\`${p}\` (${cnt}L)` : `\`${p}\` [novo]`;
+    });
+    const sizeOverflow = result.authorizedPaths.length > 20 ? ` (+${result.authorizedPaths.length - 20})` : '';
     process.stdout.write([
       `[AEGIS][CONTRACT] PASS${dryRun ? ' [DRY-RUN]' : ''} (${result.scenarioCount} cenários, ${result.authorizedPaths.length} arquivo(s) autorizado(s), workspace: ${result.workspaceFreshness})`,
+      ...(sizeEntries.length > 0 ? [`- Arquivos: ${sizeEntries.join(', ')}${sizeOverflow}`] : []),
       ...result.warnings.map((w) => `- AVISO: ${w}`),
       ...(!dryRun && isActiveContract ? ['- Dica: rode /compact no chat (ou abra nova conversa) antes de implementar se a conversa estiver longa.'] : []),
     ].join('\n') + '\n');

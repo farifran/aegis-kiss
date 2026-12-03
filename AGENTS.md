@@ -2,8 +2,8 @@
 
 ## 1. Fluxo
 - Se o usuário enviar `./aegis "..."` no chat, rode `./aegis "..." && cat .harness/runtime/brief.md` em um único comando; caso contrário, leia `.harness/runtime/brief.md` antes de buscar no código (ou `ARCHITECTURE.md` se não houver brief).
-- Resolva lacunas materiais e conflitos com `ARCHITECTURE.md` junto ao humano; escreva `.harness/runtime/contract.md` (`Escopo`, `Arquivos`, `Decisões`, `Casos de prova` com `AC-1..N` e `Dado:`/`Quando:`/`Então:` em linhas separadas), valide apenas com `./aegis verify-contract --dry-run` (nunca rode sem `--dry-run`) e aguarde o humano selar.
-- Economize turnos: leia arquivos/seções relevantes inteiros de uma vez (sem micro-fatias), filtre `node_modules`/`dist` já no primeiro comando de busca global, agrupe chamadas independentes em paralelo (sem turno exclusivo para checklist/status) e depure falhas com teste/typecheck focal antes de rodar `./aegis check` como portão final único.
+- Resolva lacunas materiais e conflitos com `ARCHITECTURE.md` junto ao humano; sobrescreva `.harness/runtime/contract.md` diretamente (`Escopo`, `Arquivos` marcando inexistentes com `[novo]`, `Decisões`, `Casos de prova` com `AC-1..N` e `Dado:`/`Quando:`/`Então:` em linhas separadas), valide apenas com `./aegis verify-contract --dry-run` (nunca rode sem `--dry-run`) e aguarde o humano selar.
+- Economize turnos: leia inteiro de uma vez qualquer arquivo ≤ 800 linhas (omita `StartLine`/`EndLine`; nunca micro-fatie), use `grep`/`node` (evite `rg` se ausente) filtrando `node_modules`/`dist` já na 1ª busca, agrupe chamadas independentes em paralelo (nunca abra turno exclusivo para `update_steps`/checklist, nem no fechamento) e rode testes focais curtos (`< 10s`, 1–2 arquivos por comando) antes de `./aegis check` como portão final único.
 
 ## 2. Parcimônia PonyTail & Mudanças Cirúrgicas
 - Antes de escrever código novo, pare no primeiro degrau que resolva: YAGNI (não precisa existir) → reusar do repo → stdlib/plataforma nativa → dep já instalada (nunca adicionar dep por poucas linhas) → código mínimo suficiente.

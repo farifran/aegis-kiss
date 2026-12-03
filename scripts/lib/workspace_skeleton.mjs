@@ -19,6 +19,7 @@
  *    falsificabilidade e pureza sem inflar a complexidade do Harness.
  */
 
+import { Buffer } from 'node:buffer';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, extname, posix, resolve } from 'node:path';
 import ts from 'typescript';
@@ -599,4 +600,155 @@ export function buildWorkspaceSkeleton(sourceRecords) {
     ...unsigned,
     digest: canonicalDigest(unsigned),
   };
+}
+
+const structuralRuleSpecs = [
+  {
+    id: 'empty_catch',
+    label: 'catch vazio / .catch(() => {})',
+    intentRe: /(?:`catch`|\bcatch\b[^\n]{0,30}(?:vazi[oa]s?|empt(?:y|ies)|silenc|no-?op)|(?:vazi[oa]s?|empt(?:y|ies)|silenc)[^\n]{0,30}\bcatch\b)/iu,
+    exts: tsExtensions,
+    prefilter: (text) => text.includes('catch'),
+    scanAst(sf) {
+      const lines = new Set();
+      const visit = (node) => {
+        if (ts.isCatchClause(node) && node.block.statements.length === 0) {
+          lines.add(getLine(sf, node.getStart(sf)));
+        } else if (
+          ts.isCallExpression(node)
+          && ts.isPropertyAccessExpression(node.expression)
+          && node.expression.name.text === 'catch'
+          && node.arguments.length >= 1
+          && isEmptyCallback(node.arguments[0])
+        ) {
+          lines.add(getLine(sf, node.getStart(sf)));
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(sf);
+      return [...lines].sort((a, b) => a - b);
+    },
+  },
+  {
+    id: 'explicit_any',
+    label: 'any explícito',
+    intentRe: /(?:`any`|no-explicit-any|\b(?:todos\s+os|catalogar|corrigir|remover|eliminar|banir|substituir|tipagem|zero)\b[^\n]{0,30}\bany\b|\bany\b[^\n]{0,25}\b(?:cr[ií]tic|expl[ií]cit|projeto|produ[cç][aã]o|testes?))/iu,
+    exts: new Set(['.ts', '.tsx', '.mts', '.cts']),
+    prefilter: (text) => /\bany\b/u.test(text),
+    scanAst(sf) {
+      const lines = new Set();
+      const visit = (node) => {
+        if (node.kind === ts.SyntaxKind.AnyKeyword) {
+          lines.add(getLine(sf, node.getStart(sf)));
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(sf);
+      return [...lines].sort((a, b) => a - b);
+    },
+  },
+  {
+    id: 'unsafe_html',
+    label: 'sinks HTML inseguros',
+    intentRe: /\b(?:innerHTML|outerHTML|insertAdjacentHTML|createContextualFragment)\b/u,
+    exts: tsExtensions,
+    prefilter: (text) => /(?:innerHTML|outerHTML|insertAdjacentHTML|createContextualFragment)/u.test(text),
+    scanAst(sf) {
+      const sinks = new Set(['innerHTML', 'outerHTML', 'insertAdjacentHTML', 'createContextualFragment']);
+      const lines = new Set();
+      const visit = (node) => {
+        if (ts.isPropertyAccessExpression(node) && sinks.has(node.name.text)) {
+          lines.add(getLine(sf, node.getStart(sf)));
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(sf);
+      return [...lines].sort((a, b) => a - b);
+    },
+  },
+  {
+    id: 'nondeterministic_time',
+    label: 'Date.now() / new Date()',
+    intentRe: /(?:Date\.now\(\s*\)|new\s+Date\(\s*\))/u,
+    exts: tsExtensions,
+    prefilter: (text) => text.includes('Date'),
+    scanAst(sf) {
+      const lines = new Set();
+      const visit = (node) => {
+        if (
+          ts.isCallExpression(node)
+          && ts.isPropertyAccessExpression(node.expression)
+          && ts.isIdentifier(node.expression.expression)
+          && node.expression.expression.text === 'Date'
+          && node.expression.name.text === 'now'
+        ) {
+          lines.add(getLine(sf, node.getStart(sf)));
+        } else if (
+          ts.isNewExpression(node)
+          && ts.isIdentifier(node.expression)
+          && node.expression.text === 'Date'
+          && (!node.arguments || node.arguments.length === 0)
+        ) {
+          lines.add(getLine(sf, node.getStart(sf)));
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(sf);
+      return [...lines].sort((a, b) => a - b);
+    },
+  },
+];
+
+/**
+ * Varredura AST estrutural acionada apenas quando a demanda cita padrões transversais
+ * (ex.: catch vazio, any explícito, innerHTML, Date.now()). Ignora comentários e strings.
+ */
+export function scanStructuralIntentMatches({
+  intent,
+  observedTextPaths,
+  sourceBytesByPath,
+  isTestPath = () => false,
+  isProtectedPath = () => false,
+}) {
+  if (typeof intent !== 'string' || !intent.trim() || !sourceBytesByPath) return [];
+  const activeSpecs = structuralRuleSpecs.filter((spec) => spec.intentRe.test(intent));
+  if (activeSpecs.length === 0) return [];
+
+  const results = [];
+  for (const spec of activeSpecs) {
+    const production = [];
+    const tests = [];
+    const protectedHits = [];
+    let totalHits = 0;
+
+    for (const filePath of observedTextPaths) {
+      const ext = extname(filePath).toLowerCase();
+      if (!spec.exts.has(ext)) continue;
+      const rawBytes = sourceBytesByPath.get(filePath);
+      if (!rawBytes) continue;
+      const text = Buffer.from(rawBytes).toString('utf8');
+      if (!spec.prefilter(text)) continue;
+
+      const sf = ts.createSourceFile(filePath, text, ts.ScriptTarget.Latest, true);
+      const hitLines = spec.scanAst(sf);
+      if (hitLines.length === 0) continue;
+
+      totalHits += hitLines.length;
+      const lineCount = text.split('\n').length;
+      const entry = { path: filePath, lineCount, lines: hitLines };
+      if (isProtectedPath(filePath)) protectedHits.push(entry);
+      else if (isTestPath(filePath)) tests.push(entry);
+      else production.push(entry);
+    }
+
+    results.push({
+      id: spec.id,
+      label: spec.label,
+      totalHits,
+      production,
+      tests,
+      protected: protectedHits,
+    });
+  }
+  return results;
 }

@@ -2221,6 +2221,99 @@ try {
       rmSync(dxRepo, { recursive: true, force: true });
     }
   }
+
+  // 25. Turn-efficiency DX: scanner AST estrutural (A), contagem de linhas (B) e lembrete [novo] (D)
+  {
+    const effRepo = mkdtempSync(resolve(tmpdir(), 'aegis-turn-eff-'));
+    const effCliPath = resolve(rootDir, 'scripts/aegis_cli.mjs');
+    try {
+      mkdirSync(resolve(effRepo, 'src/tests'), { recursive: true });
+      mkdirSync(resolve(effRepo, '.harness/config'), { recursive: true });
+      writeFileSync(resolve(effRepo, '.harness/config/project.json'), JSON.stringify({
+        sourceRoots: ['src'],
+        protectedPaths: ['src/setup.ts'],
+      }, null, 2));
+      writeFileSync(resolve(effRepo, 'src/service.ts'), [
+        '// comment with catch {} and any and innerHTML and Date.now()',
+        'export function run(x: any): number {',
+        '  const s = "catch {} innerHTML Date.now()";',
+        '  try { return x ? 1 : 0; } catch {}',
+        '}',
+        'export function handled(): void {',
+        '  try { void 0; } catch (e) { console.error(e); }',
+        '  Promise.resolve().catch(() => {});',
+        '  Promise.resolve().catch((e) => console.error(e));',
+        '}',
+        'export function domAndTime(el: { innerHTML: string }): number {',
+        '  el.innerHTML = "ok";',
+        '  return Date.now();',
+        '}',
+      ].join('\n') + '\n');
+      writeFileSync(resolve(effRepo, 'src/tests/service.test.ts'), [
+        'import { run } from "../service";',
+        'try { run(1); } catch {}',
+      ].join('\n') + '\n');
+      writeFileSync(resolve(effRepo, 'src/setup.ts'), 'try { globalThis; } catch {}\n');
+
+      // A1: demanda de catch vazio separa produção (2 hits: L4, L8) e testes (L2), excluindo protectedPaths (src/setup.ts) e ignorando comentários/strings/tratados
+      execFileSync(process.execPath, [effCliPath, 'brief', 'corrigir os `catch` vazio do projeto'], { cwd: effRepo, encoding: 'utf8' });
+      const catchBrief = readFileSync(resolve(effRepo, '.harness/runtime/brief.md'), 'utf8');
+      assert.ok(catchBrief.includes('## Varredura AST estrutural: catch vazio / .catch(() => {}) (3 ocorrência(s) em 2 arquivo(s), exclui `protectedPaths`)'));
+      assert.ok(catchBrief.includes('**Produção (1):** `src/service.ts` (15L: L4, L8)'));
+      assert.ok(catchBrief.includes('**Testes (1):** `src/tests/service.test.ts` (3L: L2)'));
+      assert.ok(!catchBrief.includes('`src/setup.ts` (2L'));
+      // B: contagem de linhas (NL) na Cobertura
+      assert.match(catchBrief, /`src\/service\.ts` \(15L\)/u);
+      // D: rodapé orienta sobrescrever diretamente e marcar [novo]
+      assert.ok(catchBrief.includes('sobrescreva `.harness/runtime/contract.md` diretamente'));
+      assert.ok(catchBrief.includes('marque arquivos inexistentes com `[novo]`'));
+
+      // A2: demanda de any explícito encontra só o nó AnyKeyword real (L2), ignorando comentário L1
+      execFileSync(process.execPath, [effCliPath, 'brief', 'catalogar todos os `any` do projeto'], { cwd: effRepo, encoding: 'utf8' });
+      const anyBrief = readFileSync(resolve(effRepo, '.harness/runtime/brief.md'), 'utf8');
+      assert.ok(anyBrief.includes('## Varredura AST estrutural: any explícito (1 ocorrência(s) em 1 arquivo(s), exclui `protectedPaths`)'));
+      assert.ok(anyBrief.includes('`src/service.ts` (15L: L2)'));
+
+      // A3: demanda citando innerHTML e Date.now() encontra só nós reais (L12 e L13), ignorando comentários/strings
+      execFileSync(process.execPath, [effCliPath, 'brief', 'remover innerHTML e Date.now()'], { cwd: effRepo, encoding: 'utf8' });
+      const htmlTimeBrief = readFileSync(resolve(effRepo, '.harness/runtime/brief.md'), 'utf8');
+      assert.ok(htmlTimeBrief.includes('sinks HTML inseguros (1 ocorrência(s) em 1 arquivo(s), exclui `protectedPaths`)'));
+      assert.ok(htmlTimeBrief.includes('`src/service.ts` (15L: L12)'));
+      assert.ok(htmlTimeBrief.includes('Date.now() / new Date() (1 ocorrência(s) em 1 arquivo(s), exclui `protectedPaths`)'));
+      assert.ok(htmlTimeBrief.includes('`src/service.ts` (15L: L13)'));
+
+      // A4: demanda comum NÃO dispara varredura estrutural (0 falsos positivos)
+      execFileSync(process.execPath, [effCliPath, 'brief', 'ajustar retorno da função run em src/service.ts'], { cwd: effRepo, encoding: 'utf8' });
+      const normalBrief = readFileSync(resolve(effRepo, '.harness/runtime/brief.md'), 'utf8');
+      assert.ok(!normalBrief.includes('## Varredura AST estrutural'));
+
+      // B2: verify-contract --dry-run imprime tamanhos (NL) e [novo] para arquivos autorizados
+      writeFileSync(resolve(effRepo, '.harness/runtime/contract.md'), [
+        '# Contrato',
+        '## Escopo',
+        'Ajustar run em src/service.ts.',
+        '## Arquivos',
+        '- `src/service.ts`',
+        '- `src/tests/new_case.test.ts` [novo]',
+        '## Casos de prova',
+        '### AC-1: Sucesso',
+        '- Dado: x verdadeiro',
+        '- Quando: run(1) executa',
+        '- Então: retorna 1',
+        '### AC-2: Limite',
+        '- Dado: x falso',
+        '- Quando: run(0) executa',
+        '- Então: retorna 0',
+      ].join('\n') + '\n');
+      const dryOut = execFileSync(process.execPath, [effCliPath, 'verify-contract', '--dry-run'], { cwd: effRepo, encoding: 'utf8' });
+      assert.ok(dryOut.includes('PASS [DRY-RUN]'));
+      assert.ok(dryOut.includes('- Arquivos: `src/service.ts` (15L), `src/tests/new_case.test.ts` [novo]'));
+
+      process.stdout.write('  PASS: Turn-efficiency DX (AST structural scanner, line counts, [novo] hint) verified\n');
+    } finally {
+      rmSync(effRepo, { recursive: true, force: true });
+    }
+  }
 } finally {
   rmSync(fixtureDir, { recursive: true, force: true });
 }

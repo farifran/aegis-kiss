@@ -549,11 +549,29 @@ export function verifyContractMarkdown({
     warnings.push('Código de produto foi alterado desde o último ./aegis brief; rode ./aegis brief novamente se o contexto ficou defasado.');
   }
 
+  const authorizedPathLineCounts = {};
+  for (const relPath of authorizedPaths) {
+    const absPath = assertInsideRepo(repositoryRoot, relPath);
+    if (absPath && existsSync(absPath)) {
+      try {
+        const st = lstatSync(absPath);
+        if (st.isFile() && !st.isSymbolicLink()) {
+          authorizedPathLineCounts[relPath] = readFileSync(absPath, 'utf8').split('\n').length;
+          continue;
+        }
+      } catch {
+        // Fallback to null when unreadable
+      }
+    }
+    authorizedPathLineCounts[relPath] = null;
+  }
+
   return {
     ok: errors.length === 0,
     errors,
     warnings,
     authorizedPaths,
+    authorizedPathLineCounts,
     scenarioCount: completeScenarios,
     contractText: markdown,
     sourceRoots: effectiveRoots,
