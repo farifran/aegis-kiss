@@ -151,6 +151,7 @@ export default [
           '@typescript-eslint/no-misused-promises': 'error',
           '@typescript-eslint/only-throw-error': 'error',
           '@typescript-eslint/consistent-type-imports': 'warn',
+          '@typescript-eslint/no-unsafe-type-assertion': 'warn',
         }
         : {}),
 

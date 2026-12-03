@@ -437,6 +437,7 @@ function runDiffAwareUniversalEslint({ repositoryRoot, projectDir, existingRoots
   }
 
   const violations = [];
+  const lintWarnings = [];
   for (const fileResult of Array.isArray(parsed) ? parsed : []) {
     const rawFile = fileResult?.filePath;
     if (!rawFile) continue;
@@ -447,16 +448,19 @@ function runDiffAwareUniversalEslint({ repositoryRoot, projectDir, existingRoots
 
     for (const msg of Array.isArray(fileResult.messages) ? fileResult.messages : []) {
       const isError = msg?.fatal || msg?.severity === 2;
-      if (!isError) continue;
+      const isWarn = !isError && msg?.severity === 1;
+      if (!isError && !isWarn) continue;
       const line = Number.isInteger(msg.line) ? msg.line : null;
       const covered = addedSet === null || (line !== null && addedSet.has(line)) || (msg.fatal && line === null);
       if (!covered) continue;
       const ruleTag = msg.ruleId ? ` [${msg.ruleId}]` : '';
-      violations.push(`${rel}:L${line ?? '?'}${ruleTag} ${msg.message}`);
+      const formatted = `${rel}:L${line ?? '?'}${ruleTag} ${msg.message}`;
+      if (isError) violations.push(formatted);
+      else lintWarnings.push(`eslint_diff: ${formatted}`);
     }
   }
 
-  return { skipped: false, ok: violations.length === 0, violations };
+  return { skipped: false, ok: violations.length === 0, violations, warnings: lintWarnings };
 }
 
 /**
@@ -889,6 +893,9 @@ export function runProductCheck({
           diffError: diffCollectError,
         });
         if (!diffEslint.skipped) {
+          if (Array.isArray(diffEslint.warnings) && diffEslint.warnings.length > 0) {
+            warnings.push(...diffEslint.warnings.slice(0, 10));
+          }
           results.push({
             name: 'eslint_diff',
             ok: diffEslint.ok,

@@ -1847,6 +1847,28 @@ try {
       assert.equal(cleanDiffCheck.ok, true, `Expected clean diff over legacy file to pass, got: ${JSON.stringify(cleanDiffCheck.results)}`);
       assert.ok(cleanDiffCheck.results.some((r) => r.name === 'eslint_diff' && r.ok));
 
+      // Cast cego `unknown as T` em linha nova gera warning em eslint_diff sem bloquear o gate
+      writeFileSync(resolve(diffLintRepo, 'src/app/legacy.ts'), [
+        'export function legacyWithDebt(input: any): number {',
+        '  const copy = structuredClone({ ts: Date.now(), val: input });',
+        '  return copy.ts;',
+        '}',
+        'export function blindCast(raw: unknown): number {',
+        '  return raw as number;',
+        '}',
+        '',
+      ].join('\n'));
+      const warnDiffCheck = runProductCheck({
+        repositoryRoot: diffLintRepo,
+        contractPath: resolve(diffLintRepo, '.harness/runtime/contract.md'),
+        allowPaths: ['src/app/legacy.ts'],
+      });
+      assert.equal(warnDiffCheck.ok, true, `Expected unsafe type assertion warning not to fail gate, got: ${JSON.stringify(warnDiffCheck.results)}`);
+      assert.ok(
+        warnDiffCheck.warnings.some((w) => w.includes('src/app/legacy.ts:L6') && w.includes('no-unsafe-type-assertion')),
+        `Expected eslint_diff warning for no-unsafe-type-assertion, got: ${JSON.stringify(warnDiffCheck.warnings)}`,
+      );
+
       // Linha nova com Date.now() + any no arquivo legado e novo arquivo untracked com double cast falham em eslint_diff
       writeFileSync(resolve(diffLintRepo, 'src/app/legacy.ts'), [
         'export function legacyWithDebt(input: any): number {',
