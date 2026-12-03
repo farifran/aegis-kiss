@@ -8,7 +8,7 @@
  * @description Orquestrador de Sincronização e Ponte para Web Workers (Main Thread Client).
  */
 
-import { AppState, state, getPersistableState } from '../state';
+import { AppState, Habit, state, getPersistableState } from '../state';
 import { loadState, persistStateLocally } from './persistence';
 import { pushToOneSignal, createDebounced, logger, escapeHTML } from '../utils';
 import { ui } from '../render/ui';
@@ -42,8 +42,29 @@ let isSyncInProgress = false;
 let pendingSyncQueue: AppState[] = [];
 const debouncedSync = createDebounced(() => { if (!isSyncInProgress) performSync(); }, CLOUD_SYNC_DEBOUNCE_MS);
 
+type DecryptWithHashResult = { value: unknown; hash?: unknown };
+type DecryptedCore = Partial<Omit<AppState, 'lastModified' | 'archives' | 'monthlyLogs'>>;
+type ApiErrorBody = { error?: unknown; code?: unknown; detail?: unknown; detailType?: unknown; raw?: unknown };
+type SyncManagerRegistration = ServiceWorkerRegistration & {
+    sync?: { register: (tag: string) => Promise<void> };
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isDecryptWithHashResult(value: unknown): value is DecryptWithHashResult {
+    return isRecord(value) && 'value' in value;
+}
+
+function getErrorMessage(error: unknown, fallback = 'Erro desconhecido'): string {
+    if (error instanceof Error && error.message) return error.message;
+    if (isRecord(error) && typeof error.message === 'string' && error.message) return error.message;
+    return fallback;
+}
+
 // Mantém API pública (tests e outros módulos dependem disso), mas delega o plumbing.
-function estimateWorkerPayloadBytes(payload: any): number {
+function estimateWorkerPayloadBytes(payload: unknown): number {
     if (payload == null) return 0;
     if (typeof payload === 'string') return workerPayloadEncoder.encode(payload).length;
 
@@ -54,7 +75,7 @@ function estimateWorkerPayloadBytes(payload: any): number {
     }
 }
 
-function calculateAdaptiveWorkerTimeoutMs(payload: any): number {
+function calculateAdaptiveWorkerTimeoutMs(payload: unknown): number {
     const payloadBytes = estimateWorkerPayloadBytes(payload);
     const extraWindows = Math.ceil(payloadBytes / (256 * 1024));
     const computed = CLOUD_WORKER_TIMEOUT_MS + (extraWindows * CLOUD_WORKER_TIMEOUT_PER_256KB_MS);
@@ -67,13 +88,13 @@ function isWorkerTimeoutError(error: unknown): boolean {
 
 export async function runWorkerTask<T>(
     type: WorkerTaskType,
-    payload: any,
+    payload: unknown,
     key?: string
 ): Promise<T> {
     const timeoutMs = calculateAdaptiveWorkerTimeoutMs(payload);
 
     try {
-        return await runWorkerTaskInternal<T>(type as any, payload, {
+        return await runWorkerTaskInternal<T>(type, payload, {
             key,
             timeoutMs,
             workerUrl: './sync-worker.js'
@@ -85,7 +106,7 @@ export async function runWorkerTask<T>(
 
         const retryTimeoutMs = Math.min(timeoutMs * 2, CLOUD_WORKER_MAX_TIMEOUT_MS);
         logger.warn(`[Sync] Worker timeout on ${type}. Retrying with timeout=${retryTimeoutMs}ms.`);
-        return await runWorkerTaskInternal<T>(type as any, payload, {
+        return await runWorkerTaskInternal<T>(type, payload, {
             key,
             timeoutMs: retryTimeoutMs,
             workerUrl: './sync-worker.js'
@@ -93,8 +114,8 @@ export async function runWorkerTask<T>(
     }
 }
 
-function splitIntoShards(appState: AppState): Record<string, any> {
-    const shards: Record<string, any> = {};
+function splitIntoShards(appState: AppState): Record<string, unknown> {
+    const shards: Record<string, unknown> = {};
     // Core: Dados leves e críticos para o boot
     shards['core'] = {
         version: appState.version,
@@ -254,12 +275,14 @@ function enqueueSyncState(appState: AppState, options?: { prioritize?: boolean }
 }
 
 async function readApiErrorMessage(response: Response, fallbackMessage: string): Promise<{ message: string; code?: string }> {
-    const errorData = await response.json().catch(() => ({} as any));
-    const code = errorData.code ? ` [${errorData.code}]` : '';
-    const detail = errorData.detail ? ` (${errorData.detail}${errorData.detailType ? `:${errorData.detailType}` : ''})` : '';
+    const rawErrorData: unknown = await response.json().catch(() => ({}));
+    const errorData: ApiErrorBody = isRecord(rawErrorData) ? rawErrorData : {};
+    const codeStr = typeof errorData.code === 'string' ? errorData.code : undefined;
+    const code = codeStr ? ` [${codeStr}]` : '';
+    const detail = errorData.detail ? ` (${String(errorData.detail)}${errorData.detailType ? `:${String(errorData.detailType)}` : ''})` : '';
     const raw = errorData.raw ? ` raw=${JSON.stringify(errorData.raw)}` : '';
     const message = String(errorData.error || fallbackMessage) + code + detail + raw;
-    return { message, code: errorData.code };
+    return { message, code: codeStr };
 }
 
 export function addSyncLog(msg: string, type: 'success' | 'error' | 'info' = 'info') {
@@ -287,30 +310,29 @@ async function decryptServerShards(
     shards: Record<string, string>,
     syncKey: string,
     options: { updateHashCache: boolean }
-): Promise<Record<string, any>> {
-    const decrypted: Record<string, any> = {};
+): Promise<Record<string, unknown>> {
+    const decrypted: Record<string, unknown> = {};
     for (const key in shards) {
         if (key === 'lastModified') continue;
         try {
             if (options.updateHashCache) {
                 try {
-                    const res = await runWorkerTask<any>('decrypt-with-hash', shards[key], syncKey);
-                    if (!res || typeof res !== 'object' || !('value' in res)) {
+                    const res = await runWorkerTask<unknown>('decrypt-with-hash', shards[key], syncKey);
+                    if (!isDecryptWithHashResult(res)) {
                         throw new Error('decrypt-with-hash unsupported');
                     }
-                    decrypted[key] = (res as any).value;
-                    const hash = (res as any).hash;
-                    if (typeof hash === 'string') lastSyncedHashes.set(key, hash);
+                    decrypted[key] = res.value;
+                    if (typeof res.hash === 'string') lastSyncedHashes.set(key, res.hash);
                 } catch {
                     // Backward-compat / test mocks: fall back to plain decrypt.
-                    const value = await runWorkerTask<any>('decrypt', shards[key], syncKey);
+                    const value = await runWorkerTask<unknown>('decrypt', shards[key], syncKey);
                     decrypted[key] = value;
                     try {
                         lastSyncedHashes.set(key, murmurHash3(JSON.stringify(value)));
                     } catch {}
                 }
             } else {
-                decrypted[key] = await runWorkerTask<any>('decrypt', shards[key], syncKey);
+                decrypted[key] = await runWorkerTask<unknown>('decrypt', shards[key], syncKey);
             }
         } catch (e) {
             logger.warn(`[Sync] Skip decrypt ${key}`, e);
@@ -319,14 +341,18 @@ async function decryptServerShards(
     return decrypted;
 }
 
-function buildAppStateFromDecryptedShards(decryptedShards: Record<string, any>, lastModifiedRaw: string | undefined): AppState | undefined {
-    const core = decryptedShards['core'];
-    if (core && (!Array.isArray(core.habits) || !core.habits.every((h: any) => h && typeof h.id === 'string' && Array.isArray(h.scheduleHistory)))) {
+function buildAppStateFromDecryptedShards(decryptedShards: Record<string, unknown>, lastModifiedRaw: string | undefined): AppState | undefined {
+    const rawCore = decryptedShards['core'];
+    if (
+        rawCore !== undefined
+        && (!isRecord(rawCore) || !Array.isArray(rawCore.habits) || !rawCore.habits.every((h) => isRecord(h) && typeof h.id === 'string' && Array.isArray(h.scheduleHistory)))
+    ) {
         logger.error('[Sync] Decrypted core data has invalid structure. Aborting reconstruction.');
         return undefined;
     }
 
-    const result: any = {
+    const core: DecryptedCore | undefined = isRecord(rawCore) ? (rawCore as DecryptedCore) : undefined;
+    const result: AppState = {
         version: core?.version || 0,
         lastModified: parseInt(lastModifiedRaw || '0', 10),
         habits: core?.habits || [],
@@ -335,29 +361,38 @@ function buildAppStateFromDecryptedShards(decryptedShards: Record<string, any>, 
         archives: {},
         monthlyLogs: new Map(),
         notificationsShown: core?.notificationsShown || [],
+        pending21DayHabitIds: core?.pending21DayHabitIds || [],
+        pendingConsolidationHabitIds: core?.pendingConsolidationHabitIds || [],
         hasOnboarded: core?.hasOnboarded ?? true,
-        quoteState: core?.quoteState
+        syncLogs: core?.syncLogs || [],
+        quoteState: core?.quoteState,
+        aiDailyCount: core?.aiDailyCount || 0,
+        aiQuotaDate: core?.aiQuotaDate || '',
+        lastAIContextHash: core?.lastAIContextHash ?? null
     };
 
     for (const key in decryptedShards) {
         if (key.startsWith('archive:')) {
-            result.archives[key.replace('archive:', '')] = decryptedShards[key];
+            result.archives[key.replace('archive:', '')] = decryptedShards[key] as AppState['archives'][string];
         }
-        if (key.startsWith('logs:')) {
-            decryptedShards[key].forEach(([k, v]: [string, string]) => {
+        if (key.startsWith('logs:') && Array.isArray(decryptedShards[key])) {
+            for (const entry of decryptedShards[key]) {
+                if (!Array.isArray(entry) || entry.length < 2) continue;
+                const [k, v] = entry;
+                if (typeof k !== 'string' || (typeof v !== 'string' && typeof v !== 'number' && typeof v !== 'bigint')) continue;
                 try {
                     result.monthlyLogs.set(k, BigInt(v));
                 } catch (e) {
                     logger.warn(`[Sync] Invalid log value for ${k}, skipping.`, e);
                 }
-            });
+            }
         }
     }
 
-    return result as AppState;
+    return result;
 }
 
-function confirmDeduplicationViaModal(identity: string, winnerHabit: any, loserHabit: any): Promise<'deduplicate' | 'keep_separate'> {
+function confirmDeduplicationViaModal(identity: string, winnerHabit: Habit, loserHabit: Habit): Promise<'deduplicate' | 'keep_separate'> {
     const winnerName = escapeHTML((winnerHabit.scheduleHistory?.[winnerHabit.scheduleHistory.length - 1]?.name
         || winnerHabit.scheduleHistory?.[winnerHabit.scheduleHistory.length - 1]?.nameKey
         || identity
@@ -423,7 +458,7 @@ async function resolveConflictWithServerState(serverShards: Record<string, strin
         addSyncLog("Mesclagem concluída.", "success");
         clearSyncHashCache(); 
         syncStateWithCloud(mergedState, true);
-    } catch (error: any) {
+    } catch (error: unknown) {
         if (localStateBeforeMerge) {
             try {
                 addSyncLog('Falha ao aplicar mesclagem. Restaurando checkpoint local...', 'info');
@@ -432,11 +467,11 @@ async function resolveConflictWithServerState(serverShards: Record<string, strin
                 renderApp();
                 clearConflictRecoveryBackup();
                 addSyncLog('Checkpoint local restaurado.', 'success');
-            } catch (rollbackError: any) {
-                addSyncLog(`Rollback falhou: ${rollbackError.message}`, 'error');
+            } catch (rollbackError: unknown) {
+                addSyncLog(`Rollback falhou: ${getErrorMessage(rollbackError)}`, 'error');
             }
         }
-        addSyncLog(`Erro na resolução: ${error.message}`, "error");
+        addSyncLog(`Erro na resolução: ${getErrorMessage(error)}`, "error");
         setSyncStatus('syncError');
     }
 }
@@ -519,13 +554,14 @@ async function performSync() {
             throw err;
         }
         logger.info(`[Sync Perf] encrypt=${(encryptEnd - encryptStart).toFixed(1)}ms payload=${(payloadEnd - payloadStart).toFixed(1)}ms post=${(postEnd - postStart).toFixed(1)}ms total=${(performance.now() - perfStart).toFixed(1)}ms`);
-    } catch (error: any) {
-        const status = Number(error?.status || 0);
-        const code = String(error?.code || '');
+    } catch (error: unknown) {
+        const errRecord = isRecord(error) ? error : {};
+        const status = Number(errRecord.status || 0);
+        const code = typeof errRecord.code === 'string' ? errRecord.code : '';
         const isTransient = status === 503 || code === 'LUA_UNAVAILABLE' || status === 429 || status >= 500;
 
-        const formatTransientSyncLog = (err: any) => {
-            const tech = String(err?.message || 'Erro desconhecido');
+        const formatTransientSyncLog = (err: unknown) => {
+            const tech = getErrorMessage(err);
             if (code === 'LUA_UNAVAILABLE' || tech.includes('Atomic sync unavailable') || status === 503) {
                 return 'Servidor de sync temporariamente indisponível. Reenfileirado.';
             }
@@ -543,12 +579,14 @@ async function performSync() {
             addSyncLog(formatTransientSyncLog(error), 'info');
             setSyncStatus('syncSaving');
         } else {
-            addSyncLog(`Falha no envio: ${error.message}`, "error");
+            addSyncLog(`Falha no envio: ${getErrorMessage(error)}`, "error");
             setSyncStatus('syncError');
         }
 
         if ('serviceWorker' in navigator && 'SyncManager' in window) {
-            navigator.serviceWorker.ready.then(reg => (reg as any).sync?.register('sync-cloud-pending')).catch(() => {});
+            navigator.serviceWorker.ready
+                .then(reg => (reg as SyncManagerRegistration).sync?.register('sync-cloud-pending'))
+                .catch(() => {});
         }
     } finally {
         isSyncInProgress = false;

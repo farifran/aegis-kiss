@@ -120,11 +120,8 @@ async function saveSplitState(main: AppState): Promise<void> {
         const tx = db.transaction(STORE_NAME, 'readwrite');
         const store = tx.objectStore(STORE_NAME);
         
-        const logs = main.monthlyLogs;
-        const jsonState = { ...main };
+        const { monthlyLogs: logs, ...jsonState } = main;
         // Remove logs do objeto principal para não duplicar no armazenamento
-        delete (jsonState as any).monthlyLogs;
-        
         store.put(jsonState, STATE_JSON_KEY);
         
         if (logs && logs.size > 0) {
@@ -251,7 +248,7 @@ export const persistStateLocally = async (data: AppState) => {
 
 export async function loadState(cloudState?: AppState): Promise<AppState | null> {
     let mainState = cloudState;
-    let binaryLogsData: any;
+    let binaryLogsData: unknown;
 
     // 1. Load from IDB if no Cloud State provided
     if (!mainState) {
@@ -281,8 +278,8 @@ export async function loadState(cloudState?: AppState): Promise<AppState | null>
         // Se temos logs binários do IDB, precisamos injetá-los no objeto ANTES da migração.
         // Se a migração rodar num objeto sem logs, ela pode assumir que é um estado novo 
         // e ignorar a atualização necessária dos bitmasks (ex: v8 -> v9), corrompendo os dados.
-        if (binaryLogsData && !mainState.monthlyLogs) {
-            (mainState as any).monthlyLogs = binaryLogsData;
+        if (binaryLogsData && !mainState.monthlyLogs && typeof binaryLogsData === 'object') {
+            (mainState as Omit<AppState, 'monthlyLogs'> & { monthlyLogs?: unknown }).monthlyLogs = binaryLogsData;
         }
 
         // 3. Migrate State (Handles Schema Upgrades & Bitmask Expansion)
@@ -328,7 +325,7 @@ export async function loadState(cloudState?: AppState): Promise<AppState | null>
         state.pending21DayHabitIds = [...(migrated.pending21DayHabitIds || [])];
         state.pendingConsolidationHabitIds = [...(migrated.pendingConsolidationHabitIds || [])];
         state.hasOnboarded = migrated.hasOnboarded ?? true;
-        state.syncLogs = (migrated.syncLogs || []).map((log: any) => ({
+        state.syncLogs = (migrated.syncLogs || []).map((log) => ({
             time: log.time,
             msg: log.msg,
             type: log.type
@@ -345,8 +342,12 @@ export async function loadState(cloudState?: AppState): Promise<AppState | null>
         Object.assign(state.uiDirtyState, { calendarVisuals: true, habitListStructure: true, chartData: true });
         
         const runCleanup = () => pruneOrphanedDailyData(state.habits, state.dailyData);
-        if ('scheduler' in window && (window as any).scheduler) {
-             (window as any).scheduler.postTask(runCleanup, { priority: 'background' });
+        type WindowWithScheduler = Window & {
+            scheduler?: { postTask?: (cb: () => void, opts: { priority: string }) => unknown };
+        };
+        const scheduler = (window as WindowWithScheduler).scheduler;
+        if (scheduler?.postTask) {
+            void scheduler.postTask(runCleanup, { priority: 'background' });
         } else if ('requestIdleCallback' in window) {
             requestIdleCallback(() => runCleanup());
         } else {

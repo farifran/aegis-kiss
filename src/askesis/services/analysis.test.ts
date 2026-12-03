@@ -121,5 +121,35 @@ describe('🧠 Análise diária IA (analysis.ts)', () => {
             expect(payload.dataContext.firstEntry).toBe(false);
             expect(payload.dataContext.daysBeforeTargetWithNotes).toBe(1);
         });
+
+        it('AC-4: deduplica chamadas concorrentes via _analysisInFlight e persiste diagnóstico', async () => {
+            const habitId = createTestHabit({ name: 'Diário', time: 'Morning' });
+            const supportDates = ['2026-02-07', '2026-02-08', '2026-02-09', '2026-02-10', '2026-02-11', '2026-02-12'];
+            supportDates.forEach((date) => {
+                state.dailyData[date] = {
+                    [habitId]: {
+                        instances: { Morning: {} },
+                        dailySchedule: undefined
+                    }
+                };
+            });
+            addTestNote(habitId, '2026-02-13', 'Morning', 'Nota concorrente.');
+
+            vi.mocked(runWorkerTask).mockResolvedValue({ prompt: 'p', systemInstruction: 's' });
+            vi.mocked(apiFetch).mockResolvedValue(new Response(JSON.stringify({
+                analysis: { determined_level: 2 },
+                relevant_themes: ['disciplina']
+            }), { status: 200 }));
+
+            await Promise.all([
+                checkAndAnalyzeDayContext('2026-02-13'),
+                checkAndAnalyzeDayContext('2026-02-13'),
+            ]);
+
+            expect(runWorkerTask).toHaveBeenCalledTimes(1);
+            expect(apiFetch).toHaveBeenCalledTimes(1);
+            expect(state.dailyDiagnoses['2026-02-13']?.level).toBe(2);
+            expect(state.dailyDiagnoses['2026-02-13']?.themes).toEqual(['disciplina']);
+        });
     });
 });

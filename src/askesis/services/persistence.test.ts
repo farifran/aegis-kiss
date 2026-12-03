@@ -8,7 +8,7 @@ import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { state, getPersistableState, clearAllCaches, APP_VERSION } from '../state';
 import { clearTestState, createTestHabit } from '../tests/test-utils';
 import { HabitService } from './HabitService';
-import { saveState, registerSyncHandler } from './persistence';
+import { saveState, loadState, registerSyncHandler } from './persistence';
 
 // Mock do render module para evitar dependências de DOM
 vi.mock('../render', () => ({
@@ -217,6 +217,36 @@ describe('💾 Persistência e Storage (persistence.ts)', () => {
             expect(handler).toHaveBeenCalledOnce();
 
             registerSyncHandler(() => {}); // reset
+        });
+    });
+
+    describe('loadState — hidratação tipada (AC-3)', () => {
+        it('AC-3: hidrata monthlyLogs, syncLogs e agenda cleanup via scheduler sem any', async () => {
+            const postTask = vi.fn((cb: () => void) => cb());
+            const prevScheduler = (window as Window & { scheduler?: unknown }).scheduler;
+            (window as Window & { scheduler?: { postTask: typeof postTask } }).scheduler = { postTask };
+
+            try {
+                const habitId = createTestHabit({ name: 'Hidratado', time: 'Morning' });
+                HabitService.setStatus(habitId, '2026-01-10', 'Morning', 1);
+                const snapshot = getPersistableState();
+                snapshot.syncLogs = [{ time: 1000, msg: 'ok', type: 'success' }];
+
+                clearTestState();
+                const loaded = await loadState(snapshot);
+
+                expect(loaded).not.toBeNull();
+                expect(state.habits).toHaveLength(1);
+                expect(state.monthlyLogs.size).toBeGreaterThan(0);
+                expect(state.syncLogs).toEqual([{ time: 1000, msg: 'ok', type: 'success' }]);
+                expect(postTask).toHaveBeenCalledTimes(1);
+            } finally {
+                if (prevScheduler === undefined) {
+                    delete (window as Window & { scheduler?: unknown }).scheduler;
+                } else {
+                    (window as Window & { scheduler?: unknown }).scheduler = prevScheduler;
+                }
+            }
         });
     });
 });

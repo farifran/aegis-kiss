@@ -17,7 +17,7 @@ import { t, getAiLanguageName } from '../i18n';
 import { logger, MS_PER_DAY } from '../utils';
 import { saveState } from './persistence';
 
-const _analysisInFlight = new Map<string, Promise<any>>();
+const _analysisInFlight = new Map<string, Promise<void>>();
 const MIN_AI_CONTEXT_DAYS = 7;
 const AI_MIN_INTERVAL_DAYS = 7;
 
@@ -112,7 +112,7 @@ export async function checkAndAnalyzeDayContext(dateISO: string) {
                 } 
             };
             
-            const { prompt, systemInstruction } = await runWorkerTask<any>('build-quote-analysis-prompt', promptPayload);
+            const { prompt, systemInstruction } = await runWorkerTask<{ prompt: string; systemInstruction: string }>('build-quote-analysis-prompt', promptPayload);
 
             const res = await apiFetch('/api/analyze', { 
                 method: 'POST', 

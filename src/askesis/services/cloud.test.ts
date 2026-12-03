@@ -323,4 +323,116 @@ describe('cloud sync basics', () => {
             vi.useRealTimers();
         }
     });
+
+    it('AC-1: rejeita core malformado e ignora entradas logs:* inválidas sem lançar exceção', async () => {
+        class MalformedShardWorker extends MockWorker {
+            postMessage(msg: { id: string; type: string; payload: unknown }) {
+                const { id, type, payload } = msg;
+                if (type === 'decrypt' || type === 'decrypt-with-hash') {
+                    const wrap = (val: unknown) => type === 'decrypt-with-hash' ? { value: val, hash: 'h' } : val;
+                    if (payload === 'badCore') {
+                        this.onmessage?.({ data: { id, status: 'success', result: wrap({ version: 10, habits: 'invalid' }) } } as MessageEvent);
+                        return;
+                    }
+                    if (payload === 'mixedLogs') {
+                        this.onmessage?.({
+                            data: {
+                                id,
+                                status: 'success',
+                                result: wrap([['h1_2024-01', '15'], ['h2_2024-01', 'not-a-bigint'], [123, '1']])
+                            }
+                        } as MessageEvent);
+                        return;
+                    }
+                }
+                super.postMessage(msg);
+            }
+        }
+
+        const prevWorker = globalThis.Worker;
+        vi.resetModules();
+        // @ts-expect-error - test override
+        globalThis.Worker = MalformedShardWorker;
+        try {
+            const { apiFetch, getSyncKey, hasLocalSyncKey } = await import('./api');
+            vi.mocked(hasLocalSyncKey).mockReturnValue(true);
+            vi.mocked(getSyncKey).mockReturnValue('k');
+            const { downloadRemoteState } = await import('./cloud');
+            vi.mocked(apiFetch)
+                .mockResolvedValueOnce({
+                    ok: true,
+                    status: 200,
+                    headers: new Headers(),
+                    json: async () => ({ lastModified: '2000', core: 'badCore' })
+                } as unknown as Response)
+                .mockResolvedValueOnce({
+                    ok: true,
+                    status: 200,
+                    headers: new Headers(),
+                    json: async () => ({ lastModified: '2000', core: 'coreEnc', 'logs:2024-01': 'mixedLogs' })
+                } as unknown as Response);
+
+            const rejected = await downloadRemoteState();
+            expect(rejected).toBeUndefined();
+
+            const reconstructed = await downloadRemoteState();
+            expect(reconstructed).toBeDefined();
+            expect(reconstructed?.monthlyLogs.get('h1_2024-01')).toBe(15n);
+            expect(reconstructed?.monthlyLogs.has('h2_2024-01')).toBe(false);
+        } finally {
+            globalThis.Worker = prevWorker;
+        }
+    });
+
+    it('AC-2: extrai hash de decrypt-with-hash e trata erro unknown no sync', async () => {
+        class HashWorker extends MockWorker {
+            postMessage(msg: { id: string; type: string; payload: unknown }) {
+                const { id, type, payload } = msg;
+                if (type === 'decrypt-with-hash' && payload === 'coreEnc') {
+                    this.onmessage?.({
+                        data: {
+                            id,
+                            status: 'success',
+                            result: {
+                                value: { version: 10, habits: [], dailyData: {}, dailyDiagnoses: {}, notificationsShown: [], hasOnboarded: true },
+                                hash: 'hash-core-1'
+                            }
+                        }
+                    } as MessageEvent);
+                    return;
+                }
+                super.postMessage(msg);
+            }
+        }
+
+        const prevWorker = globalThis.Worker;
+        vi.resetModules();
+        // @ts-expect-error - test override
+        globalThis.Worker = HashWorker;
+        try {
+            const { apiFetch, getSyncKey, hasLocalSyncKey } = await import('./api');
+            vi.mocked(hasLocalSyncKey).mockReturnValue(true);
+            vi.mocked(getSyncKey).mockReturnValue('k');
+            const { state: freshState, getPersistableState: freshGetPersistableState } = await import('../state');
+            const { fetchStateFromCloud, syncStateWithCloud } = await import('./cloud');
+            vi.mocked(apiFetch).mockResolvedValueOnce({
+                ok: true,
+                status: 200,
+                headers: new Headers(),
+                json: async () => ({ lastModified: '2000', core: 'coreEnc' })
+            } as unknown as Response);
+
+            await fetchStateFromCloud();
+            const storedEntries = JSON.parse(localStorage.getItem('askesis_sync_hashes') || '[]');
+            expect(Object.fromEntries(storedEntries).core).toBe('hash-core-1');
+
+            vi.mocked(apiFetch).mockRejectedValueOnce({ status: 503, code: 'LUA_UNAVAILABLE', message: 'Atomic sync unavailable' });
+            syncStateWithCloud({ ...freshGetPersistableState(), lastModified: 9999 }, true);
+            await new Promise(resolve => setTimeout(resolve, 0));
+            expect(freshState.syncState).toBe('syncSaving');
+            expect(freshState.syncLogs.some(l => l.msg.includes('Servidor de sync temporariamente indisponível'))).toBe(true);
+        } finally {
+            globalThis.Worker = prevWorker;
+        }
+    });
 });
