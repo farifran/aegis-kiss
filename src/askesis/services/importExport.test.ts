@@ -67,13 +67,13 @@ describe('import/export round-trip', () => {
         };
 
         const file = new File([JSON.stringify(payload)], 'backup.json', { type: 'application/json' });
-        (fileInput as any).files = [file];
+        Object.defineProperty(fileInput!, 'files', { value: [file], configurable: true });
 
-        await (fileInput as unknown as HTMLInputElement)?.onchange?.({ target: fileInput } as any);
+        await (fileInput as unknown as HTMLInputElement)?.onchange?.({ target: fileInput } as unknown as Event);
         await new Promise(resolve => setTimeout(resolve, 0));
 
         expect(loadState).toHaveBeenCalled();
-        const arg = (loadState as any).mock.calls[0][0];
+        const arg = vi.mocked(loadState).mock.calls[0][0] as unknown as { monthlyLogs: Record<string, string> };
         expect(arg.monthlyLogs).toEqual({ 'h1_2024-01': '0x1' });
     });
 

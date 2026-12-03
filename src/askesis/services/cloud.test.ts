@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { state, getPersistableState } from '../state';
+import type { AppState } from '../state';
+import type { WorkerTaskMessage } from '../contracts/worker';
 import { createTestHabit, clearTestState } from '../tests/test-utils';
 import { HabitService } from './HabitService';
 
@@ -28,14 +30,14 @@ vi.mock('./persistence', () => ({
 }));
 
 vi.mock('./dataMerge', () => ({
-    mergeStates: vi.fn(async (_local: any, remote: any) => remote)
+    mergeStates: vi.fn(async (_local: AppState, remote: AppState) => remote)
 }));
 
 class MockWorker {
     onmessage: ((e: MessageEvent) => void) | null = null;
     onerror: ((e: Event) => void) | null = null;
 
-    postMessage(msg: any) {
+    postMessage(msg: WorkerTaskMessage) {
         const { id, type, payload } = msg;
         if (type === 'encrypt') {
             this.onmessage?.({ data: { id, status: 'success', result: `enc:${JSON.stringify(payload)}` } } as MessageEvent);
@@ -62,7 +64,7 @@ class TimeoutThenSuccessWorker {
     onmessage: ((e: MessageEvent) => void) | null = null;
     onerror: ((e: Event) => void) | null = null;
 
-    postMessage(msg: any) {
+    postMessage(msg: WorkerTaskMessage) {
         const { id, type, payload } = msg;
         if (type === 'encrypt-json') {
             TimeoutThenSuccessWorker.attempts += 1;
@@ -93,7 +95,7 @@ describe('cloud sync basics', () => {
         const { apiFetch, getSyncKey, hasLocalSyncKey } = await import('./api');
         vi.mocked(hasLocalSyncKey).mockReturnValue(true);
         vi.mocked(getSyncKey).mockReturnValue('k');
-        vi.mocked(apiFetch).mockResolvedValue({ ok: true, status: 200, json: async () => ({}) } as any);
+        vi.mocked(apiFetch).mockResolvedValue(new Response('{}', { status: 200 }));
 
         const habitId = createTestHabit({ name: 'H', time: 'Morning', goalType: 'check' });
         HabitService.setStatus(habitId, '2024-01-01', 'Morning', 1);
@@ -117,7 +119,7 @@ describe('cloud sync basics', () => {
         const { apiFetch, getSyncKey, hasLocalSyncKey } = await import('./api');
         vi.mocked(hasLocalSyncKey).mockReturnValue(true);
         vi.mocked(getSyncKey).mockReturnValue('k');
-        vi.mocked(apiFetch).mockResolvedValue({ ok: true, status: 200, json: async () => ({}) } as any);
+        vi.mocked(apiFetch).mockResolvedValue(new Response('{}', { status: 200 }));
 
         const habitId = createTestHabit({ name: 'Snapshot Habit', time: 'Morning', goalType: 'check' });
         HabitService.setStatus(habitId, '2024-01-01', 'Morning', 1);
@@ -148,11 +150,10 @@ describe('cloud sync basics', () => {
 
         vi.mocked(hasLocalSyncKey).mockReturnValue(true);
         vi.mocked(getSyncKey).mockReturnValue('k');
-        vi.mocked(apiFetch).mockResolvedValue({
-            ok: true,
-            status: 200,
-            json: async () => ({ lastModified: '2000', core: 'coreEnc', 'logs:2024-01': 'logsEnc' })
-        } as any);
+        vi.mocked(apiFetch).mockResolvedValue(new Response(
+            JSON.stringify({ lastModified: '2000', core: 'coreEnc', 'logs:2024-01': 'logsEnc' }),
+            { status: 200 }
+        ));
 
         state.lastModified = 1000;
 
@@ -173,12 +174,11 @@ describe('cloud sync basics', () => {
             vi.mocked(getSyncKey).mockReturnValue('k');
 
             vi.mocked(apiFetch)
-                .mockResolvedValueOnce({
-                    ok: false,
-                    status: 503,
-                    json: async () => ({ error: 'Atomic sync unavailable', code: 'LUA_UNAVAILABLE' })
-                } as any)
-                .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({}) } as any);
+                .mockResolvedValueOnce(new Response(
+                    JSON.stringify({ error: 'Atomic sync unavailable', code: 'LUA_UNAVAILABLE' }),
+                    { status: 503 }
+                ))
+                .mockResolvedValueOnce(new Response('{}', { status: 200 }));
 
             const habitId = createTestHabit({ name: 'Retry Habit', time: 'Morning', goalType: 'check' });
             HabitService.setStatus(habitId, '2024-01-01', 'Morning', 1);
@@ -207,10 +207,10 @@ describe('cloud sync basics', () => {
             vi.mocked(hasLocalSyncKey).mockReturnValue(true);
             vi.mocked(getSyncKey).mockReturnValue('k');
 
-            let resolveFirst!: (value: any) => void;
+            let resolveFirst!: (value: Response) => void;
             vi.mocked(apiFetch)
-                .mockImplementationOnce(() => new Promise<any>((resolve) => { resolveFirst = resolve; }) as any)
-                .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({}) } as any);
+                .mockImplementationOnce(() => new Promise<Response>((resolve) => { resolveFirst = resolve; }))
+                .mockResolvedValueOnce(new Response('{}', { status: 200 }));
 
             const habitId = createTestHabit({ name: 'Queued Habit', time: 'Morning', goalType: 'check' });
 
@@ -229,7 +229,7 @@ describe('cloud sync basics', () => {
             await vi.advanceTimersByTimeAsync(0);
             expect(apiFetch).toHaveBeenCalledTimes(1);
 
-            resolveFirst({ ok: true, status: 200, json: async () => ({}) } as any);
+            resolveFirst(new Response('{}', { status: 200 }));
             await vi.runAllTimersAsync();
 
             expect(apiFetch).toHaveBeenCalledTimes(2);
@@ -247,18 +247,11 @@ describe('cloud sync basics', () => {
         vi.mocked(hasLocalSyncKey).mockReturnValue(true);
         vi.mocked(getSyncKey).mockReturnValue('k');
         vi.mocked(apiFetch)
-            .mockResolvedValueOnce({
-                ok: true,
-                status: 200,
-                headers: new Headers({ ETag: '"etag-1"' }),
-                json: async () => ({ lastModified: '2000', core: 'coreEnc', 'logs:2024-01': 'logsEnc' })
-            } as any)
-            .mockResolvedValueOnce({
-                ok: false,
-                status: 304,
-                headers: new Headers({ ETag: '"etag-1"' }),
-                json: async () => ({})
-            } as any);
+            .mockResolvedValueOnce(new Response(
+                JSON.stringify({ lastModified: '2000', core: 'coreEnc', 'logs:2024-01': 'logsEnc' }),
+                { status: 200, headers: { ETag: '"etag-1"' } }
+            ))
+            .mockResolvedValueOnce(new Response(null, { status: 304, headers: { ETag: '"etag-1"' } }));
 
         const { fetchStateFromCloud } = await import('./cloud');
         await fetchStateFromCloud();
@@ -275,11 +268,10 @@ describe('cloud sync basics', () => {
 
         vi.mocked(hasLocalSyncKey).mockReturnValue(true);
         vi.mocked(getSyncKey).mockReturnValue('k');
-        vi.mocked(apiFetch).mockResolvedValueOnce({
-            ok: false,
-            status: 409,
-            json: async () => ({ lastModified: '2000', core: 'coreEnc', 'logs:2024-01': 'logsEnc' })
-        } as any);
+        vi.mocked(apiFetch).mockResolvedValueOnce(new Response(
+            JSON.stringify({ lastModified: '2000', core: 'coreEnc', 'logs:2024-01': 'logsEnc' }),
+            { status: 409 }
+        ));
 
         vi.mocked(persistStateLocally)
             .mockRejectedValueOnce(new Error('IDB quota exceeded'))
@@ -326,7 +318,7 @@ describe('cloud sync basics', () => {
 
     it('AC-1: rejeita core malformado e ignora entradas logs:* inválidas sem lançar exceção', async () => {
         class MalformedShardWorker extends MockWorker {
-            postMessage(msg: { id: string; type: string; payload: unknown }) {
+            postMessage(msg: WorkerTaskMessage) {
                 const { id, type, payload } = msg;
                 if (type === 'decrypt' || type === 'decrypt-with-hash') {
                     const wrap = (val: unknown) => type === 'decrypt-with-hash' ? { value: val, hash: 'h' } : val;
@@ -386,7 +378,7 @@ describe('cloud sync basics', () => {
 
     it('AC-2: extrai hash de decrypt-with-hash e trata erro unknown no sync', async () => {
         class HashWorker extends MockWorker {
-            postMessage(msg: { id: string; type: string; payload: unknown }) {
+            postMessage(msg: WorkerTaskMessage) {
                 const { id, type, payload } = msg;
                 if (type === 'decrypt-with-hash' && payload === 'coreEnc') {
                     this.onmessage?.({
