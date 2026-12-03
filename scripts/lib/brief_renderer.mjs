@@ -380,6 +380,6 @@ export function renderBriefMarkdown(brief) {
     lines.push('');
   }
 
-  lines.push('---', '**Próximo passo:** se houver lacuna material com efeitos públicos distintos, pergunte antes de fechar o contrato. Caso contrário, escreva `.harness/runtime/contract.md` enxuto, auto-valide com `./aegis verify-contract --dry-run` e aguarde aprovação humana (`./aegis verify-contract`).');
+  lines.push('---', '**Próximo passo:** se houver lacuna material com efeitos públicos distintos, pergunte antes de fechar o contrato. Caso contrário, escreva `.harness/runtime/contract.md` enxuto, auto-valide com `./aegis verify-contract --dry-run` e aguarde o humano selar no terminal com `./aegis verify-contract`.');
   return `${lines.join('\n')}\n`;
 }
