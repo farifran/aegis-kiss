@@ -2,7 +2,7 @@
 
 ## 1. Fluxo
 - Se o usuário enviar `./aegis "..."` no chat, rode `./aegis "..." && cat .harness/runtime/brief.md` em um único comando; caso contrário, leia `.harness/runtime/brief.md` antes de buscar no código (ou `ARCHITECTURE.md` se não houver brief).
-- Resolva lacunas materiais e conflitos com `ARCHITECTURE.md` junto ao humano; escreva `.harness/runtime/contract.md` (`Escopo`, `Arquivos`, `Decisões`, `Casos de prova` com `AC-*` e `Dado:`/`Quando:`/`Então:` em linhas separadas), valide apenas com `./aegis verify-contract --dry-run` (nunca rode sem `--dry-run`) e aguarde o humano selar.
+- Resolva lacunas materiais e conflitos com `ARCHITECTURE.md` junto ao humano; escreva `.harness/runtime/contract.md` (`Escopo`, `Arquivos`, `Decisões`, `Casos de prova` com `AC-1..N` e `Dado:`/`Quando:`/`Então:` em linhas separadas), valide apenas com `./aegis verify-contract --dry-run` (nunca rode sem `--dry-run`) e aguarde o humano selar.
 - Economize turnos: leia arquivos/seções relevantes inteiros de uma vez (sem micro-fatias), filtre `node_modules`/`dist` já no primeiro comando de busca global, agrupe chamadas independentes em paralelo e depure falhas com teste/typecheck focal antes de rodar `./aegis check` como portão final único.
 
 ## 2. Parcimônia PonyTail & Mudanças Cirúrgicas
@@ -17,5 +17,5 @@
 - Pergunte apenas sobre lacunas materiais com resultados públicos distintos (ou exceções `[default]`): apresente contexto, alternativas no mesmo cenário e recomendação justificada, sem responder pelo usuário.
 
 ## 4. Provas Falsificáveis
-- Cada teste `AC-*` deve poder refutar exatamente a propriedade alegada (sucesso, falha, limites e entradas malformadas) exercitando o ramo real do `Dado:` e cobrindo todo módulo executável alterado; leia o setup dos testes antes de editar e evite asserções rasas (ex.: apenas `.toBeDefined()`).
+- Cada teste `AC-1..N` deve poder refutar exatamente a propriedade alegada (sucesso, falha, limites e entradas malformadas) exercitando o ramo real do `Dado:` e cobrindo todo módulo executável alterado; leia o setup dos testes antes de editar e evite asserções rasas (ex.: apenas `.toBeDefined()`).
 - Ao finalizar, reporte honestamente o que foi podado, não verificado ou deixou risco residual.
