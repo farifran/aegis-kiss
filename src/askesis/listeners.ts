@@ -126,11 +126,17 @@ export function setupEventListeners() {
                 setLocalPushOptIn(true);
                 updateNotificationUI();
                 if ('serviceWorker' in navigator) {
-                    navigator.serviceWorker.register('./sw.js?push=1').catch(() => {});
+                    navigator.serviceWorker.register('./sw.js?push=1').catch((e) => {
+                        logger.warn('[Push] Failed to register push service worker.', e);
+                    });
                 }
                 ensureOneSignalReady()
-                    .then((OneSignal) => OneSignal.Notifications.requestPermission?.().catch(() => {}))
-                    .catch(() => {});
+                    .then((OneSignal) => OneSignal.Notifications.requestPermission?.().catch((e) => {
+                        logger.warn('[Push] OneSignal requestPermission failed.', e);
+                    }))
+                    .catch((e) => {
+                        logger.warn('[Push] Failed to initialize OneSignal after permission grant.', e);
+                    });
             } else if (perm === 'denied') {
                 setLocalPushOptIn(false);
                 updateNotificationUI();
@@ -138,7 +144,9 @@ export function setupEventListeners() {
                 // User dismissed/ignored the browser prompt. Keep undecided state for future retries.
                 updateNotificationUI();
             }
-        } catch {}
+        } catch (e) {
+            logger.warn('[Push] Automatic push permission request failed.', e);
+        }
     };
 
     const oneShot = () => {
@@ -174,7 +182,9 @@ export function setupEventListeners() {
             setupDragHandler(container);
             setupSwipeHandler(container);
             setupChartListeners();
-        } catch (e) {}
+        } catch (e) {
+            logger.error('[Listeners] Failed to initialize heavy interactions.', e);
+        }
     };
 
     if (window.scheduler?.postTask) {

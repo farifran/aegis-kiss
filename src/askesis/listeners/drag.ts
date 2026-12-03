@@ -17,7 +17,7 @@
 import { handleHabitDrop, reorderHabit } from '../services/habitActions';
 import { TimeOfDay, state } from '../state';
 import { getEffectiveScheduleForHabitOnDate } from '../services/selectors';
-import { triggerHaptic } from '../utils';
+import { triggerHaptic, logger } from '../utils';
 import { DOM_SELECTORS, CSS_CLASSES } from '../render/constants';
 import { renderApp } from '../render';
 import { DRAG_SCROLL_ZONE_PX, DRAG_MAX_SCROLL_SPEED, DRAG_DROP_INDICATOR_GAP } from '../constants';
@@ -93,7 +93,7 @@ const _forceReset = (arg?: boolean | Event) => {
         try {
             DragMachine.sourceEl.releasePointerCapture(DragMachine.activePointerId);
         } catch (e) {
-            // Ignora erro se o ponteiro já não existir
+            logger.warn('[Drag] Failed to release pointer capture.', e);
         }
     }
 

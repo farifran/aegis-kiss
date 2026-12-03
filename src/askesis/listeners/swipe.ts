@@ -14,18 +14,18 @@
  *    - Feedback visual (.is-charging) informa o usuário.
  */
 
-import { triggerHaptic } from '../utils';
+import { triggerHaptic, logger } from '../utils';
 import { DOM_SELECTORS, CSS_CLASSES } from '../render/constants';
 import { renderApp } from '../render';
 import { state } from '../state';
-import { startDragSession, isDragging as isDragActive } from './drag'; 
+import { startDragSession, isDragging as isDragActive } from './drag';
 import {
     SWIPE_ACTION_THRESHOLD,
     SWIPE_BLOCK_CLICK_MS
 } from '../constants';
 
 // CONFIGURAÇÃO FÍSICA
-const DIRECTION_LOCKED_THRESHOLD = 5; 
+const DIRECTION_LOCKED_THRESHOLD = 5;
 const ACTION_THRESHOLD = SWIPE_ACTION_THRESHOLD;
 const LONG_PRESS_DELAY = 500;
 const HOLD_TOLERANCE_PX = 10; // Tolerância de tremor para Long Press
@@ -42,20 +42,20 @@ const SwipeMachine = {
     currentY: 0,
     pointerId: -1,
     rafId: 0,
-    
+
     // State Flags
     wasOpenLeft: false,
     wasOpenRight: false,
-    
+
     // Timers
     longPressTimer: 0,
-    
+
     // Progressive Haptics
     lastFeedbackStep: 0,
-    limitVibrationTimer: 0, 
-    
+    limitVibrationTimer: 0,
+
     initialEvent: null as PointerEvent | null,
-    
+
     // Cached Layout
     actionWidth: 60,
     hasTypedOM: false
@@ -87,7 +87,7 @@ const _activeTouchGuard = (e: TouchEvent) => {
 
     const dx = touch.clientX - SwipeMachine.startX;
     const dy = touch.clientY - SwipeMachine.startY;
-    const dist = Math.sqrt(dx*dx + dy*dy);
+    const dist = Math.sqrt(dx * dx + dy * dy);
 
     // Se estiver dentro da tolerância de "Segurar", bloqueia o scroll
     if (dist < HOLD_TOLERANCE_PX) {
@@ -123,19 +123,19 @@ const _renderFrame = () => {
     // RENDER: SWIPE HORIZONTAL
     if (SwipeMachine.state === 'SWIPING') {
         let tx = (SwipeMachine.currentX - SwipeMachine.startX) | 0;
-        
+
         if (SwipeMachine.wasOpenLeft) tx += SwipeMachine.actionWidth;
         if (SwipeMachine.wasOpenRight) tx -= SwipeMachine.actionWidth;
 
         const absX = Math.abs(tx);
-        const actionPoint = SwipeMachine.actionWidth; 
-        
+        const actionPoint = SwipeMachine.actionWidth;
+
         let visualX = tx;
 
         if (absX >= actionPoint) {
             const excess = absX - actionPoint;
-            const resistanceFactor = 0.25; 
-            const maxVisualOvershoot = 20; 
+            const resistanceFactor = 0.25;
+            const maxVisualOvershoot = 20;
             const visualOvershoot = Math.min(excess * resistanceFactor, maxVisualOvershoot);
             const sign = tx > 0 ? 1 : -1;
             visualX = (actionPoint + visualOvershoot) * sign;
@@ -143,17 +143,17 @@ const _renderFrame = () => {
             if (!SwipeMachine.limitVibrationTimer) {
                 triggerHaptic('heavy');
                 SwipeMachine.limitVibrationTimer = window.setInterval(() => {
-                    triggerHaptic('medium'); 
-                }, 80); 
+                    triggerHaptic('medium');
+                }, 80);
             }
         } else {
             _stopLimitVibration();
-            const HAPTIC_GRAIN = 8; 
+            const HAPTIC_GRAIN = 8;
             const currentStep = Math.floor(absX / HAPTIC_GRAIN);
             if (currentStep !== SwipeMachine.lastFeedbackStep) {
                 if (currentStep > SwipeMachine.lastFeedbackStep) {
                     const ratio = absX / actionPoint;
-                    if (ratio > 0.6) triggerHaptic('light'); 
+                    if (ratio > 0.6) triggerHaptic('light');
                     else triggerHaptic('selection');
                 }
                 SwipeMachine.lastFeedbackStep = currentStep;
@@ -166,7 +166,7 @@ const _renderFrame = () => {
             SwipeMachine.content.style.transform = `translateX(${visualX}px)`;
         }
     }
-    
+
     SwipeMachine.rafId = 0;
 };
 
@@ -184,7 +184,7 @@ const _forceReset = () => {
     if (SwipeMachine.rafId) cancelAnimationFrame(SwipeMachine.rafId);
     _cancelLongPress();
     _stopLimitVibration();
-    
+
     if (SwipeMachine.container) {
         SwipeMachine.container.classList.remove('is-locking-scroll');
     }
@@ -192,13 +192,15 @@ const _forceReset = () => {
     const { card, content, pointerId } = SwipeMachine;
     if (card) {
         card.classList.remove(CSS_CLASSES.IS_SWIPING);
-        card.classList.remove('is-pressing'); 
+        card.classList.remove('is-pressing');
         card.classList.remove('is-charging');
-        
+
         if (pointerId !== -1) {
-            try { 
-                if (card.hasPointerCapture(pointerId)) card.releasePointerCapture(pointerId); 
-            } catch(_e: unknown){}
+            try {
+                if (card.hasPointerCapture(pointerId)) card.releasePointerCapture(pointerId);
+            } catch (e: unknown) {
+                logger.warn('[Swipe] Failed to release pointer capture.', e);
+            }
         }
     }
     if (content) {
@@ -208,26 +210,26 @@ const _forceReset = () => {
             content.style.transform = '';
         }
     }
-    
+
     document.body.classList.remove('is-interaction-active');
-    
+
     SwipeMachine.state = 'IDLE';
     SwipeMachine.card = null;
     SwipeMachine.content = null;
     SwipeMachine.initialEvent = null;
     SwipeMachine.pointerId = -1;
     SwipeMachine.rafId = 0;
-    
+
     if (state.uiDirtyState.habitListStructure && !isDragActive()) {
         requestAnimationFrame(() => renderApp());
     }
-    
+
     _cleanListeners();
 };
 
 const _finalizeAction = (finalDeltaX: number) => {
     if (!SwipeMachine.card) return;
-    
+
     const { card, wasOpenLeft, wasOpenRight } = SwipeMachine;
     const threshold = ACTION_THRESHOLD;
 
@@ -260,14 +262,14 @@ const _bridgeTouchBlock = (e: TouchEvent) => {
 const _triggerDrag = () => {
     SwipeMachine.longPressTimer = 0;
     _stopLimitVibration();
-    
+
     if (!SwipeMachine.card || !SwipeMachine.content || !SwipeMachine.initialEvent) return;
 
     // ANDROID FIX [2026-02-06]: Registrar bloqueador de touchmove ANTES de qualquer coisa.
     // Isso garante que, mesmo durante o setup do drag, o navegador não consiga iniciar
     // um scroll nativo vertical que dispararia 'pointercancel'.
     window.addEventListener('touchmove', _bridgeTouchBlock, { passive: false });
-    
+
     // ANDROID FIX [2026-02-06]: Aplicar lock de scroll no container imediatamente.
     // Mesmo que touch-action via CSS não tenha efeito retroativo no Android,
     // overflow:hidden impede o container de scrollar e ajuda a evitar pointercancel.
@@ -285,20 +287,20 @@ const _triggerDrag = () => {
     }
 
     triggerHaptic('medium');
-    
+
     // Limpa feedback visual
     SwipeMachine.card.classList.remove('is-charging');
-    
+
     // Inicia a sessão de Drag
     startDragSession(SwipeMachine.card, SwipeMachine.content, SwipeMachine.initialEvent);
-    
+
     // Remove o bloqueador ponte - o drag.ts agora tem seu próprio listener ativo
     window.removeEventListener('touchmove', _bridgeTouchBlock);
-    
+
     _cleanListeners();
     SwipeMachine.state = 'IDLE';
-    SwipeMachine.card.classList.remove('is-pressing'); 
-    
+    SwipeMachine.card.classList.remove('is-pressing');
+
     if (SwipeMachine.hasTypedOM && SwipeMachine.content.attributeStyleMap) {
         SwipeMachine.content.attributeStyleMap.clear();
     } else {
@@ -310,7 +312,9 @@ function _startSwiping(pointerId: number) {
     _cancelLongPress();
     try {
         if (SwipeMachine.card) SwipeMachine.card.setPointerCapture(pointerId);
-    } catch(_err: unknown) {}
+    } catch (err: unknown) {
+        logger.warn('[Swipe] Failed to set pointer capture.', err);
+    }
 
     SwipeMachine.state = 'SWIPING';
     document.body.classList.add('is-interaction-active');
@@ -358,7 +362,7 @@ function _installPostSwipeClickBlocker(dx: number) {
 
 const _onPointerMove = (e: PointerEvent) => {
     if (SwipeMachine.state === 'IDLE' || SwipeMachine.state === 'LOCKED_OUT') return;
-    
+
     if (isDragActive()) {
         _forceReset();
         return;
@@ -404,16 +408,16 @@ const _onPointerUp = (e: PointerEvent) => {
 export function setupSwipeHandler(container: HTMLElement) {
     updateLayoutMetrics();
     SwipeMachine.container = container;
-    
+
     container.addEventListener('contextmenu', (e) => {
         if (e.cancelable) {
             e.preventDefault();
         }
     });
-    
+
     container.addEventListener('pointerdown', (e) => {
         if (e.button !== 0 || isDragActive()) return;
-        
+
         _forceReset();
 
         const target = e.target as HTMLElement;
@@ -426,7 +430,7 @@ export function setupSwipeHandler(container: HTMLElement) {
         SwipeMachine.initialEvent = e;
         SwipeMachine.startX = SwipeMachine.currentX = e.clientX | 0;
         SwipeMachine.startY = SwipeMachine.currentY = e.clientY | 0;
-        SwipeMachine.pointerId = e.pointerId; 
+        SwipeMachine.pointerId = e.pointerId;
         SwipeMachine.wasOpenLeft = card.classList.contains(CSS_CLASSES.IS_OPEN_LEFT);
         SwipeMachine.wasOpenRight = card.classList.contains(CSS_CLASSES.IS_OPEN_RIGHT);
         SwipeMachine.lastFeedbackStep = 0;
@@ -439,19 +443,19 @@ export function setupSwipeHandler(container: HTMLElement) {
 
         // Detecção de Swipe, Scroll ou Long Press
         SwipeMachine.state = 'DETECTING';
-        
+
         // Inicia Timer de Long Press
         SwipeMachine.longPressTimer = window.setTimeout(_triggerDrag, LONG_PRESS_DELAY);
-        
+
         // Visual Feedback
         card.classList.add('is-pressing');
         card.classList.add('is-charging');
-        
+
         window.addEventListener('pointermove', _onPointerMove, { passive: false });
         window.addEventListener('pointerup', _onPointerUp);
         window.addEventListener('pointercancel', _forceReset);
         window.addEventListener('blur', _forceReset);
-        
+
         // Touch Guard para garantir Long Press sem scroll
         window.addEventListener('touchmove', _activeTouchGuard, { passive: false });
     });

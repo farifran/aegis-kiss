@@ -703,16 +703,12 @@ describe('🟠 TESTE DE CENARIO 7: Cloud, Network & Data Resilience', () => {
             const seenIds = new Set<string>();
             for (let day = 1; day <= 7; day++) {
                 const date = `2024-01-${String(day).padStart(2, '0')}`;
-                try {
-                    const quote = selectBestQuote(STOIC_QUOTES, date);
-                    if (quote) seenIds.add(quote.id);
-                } catch { /* pode falhar se dependências mockadas */ }
+                const quote = selectBestQuote(STOIC_QUOTES, date);
+                expect(quote).toBeTruthy();
+                if (quote) seenIds.add(quote.id);
             }
             
-            // Se executou, deve ter diversidade
-            if (seenIds.size > 0) {
-                expect(seenIds.size).toBeGreaterThan(1);
-            }
+            expect(seenIds.size).toBeGreaterThan(1);
         });
     });
 

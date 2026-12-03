@@ -129,7 +129,9 @@ export async function performAIAnalysis(type: 'monthly' | 'quarterly' | 'histori
                 const errorJson = await res.json();
                 if (errorJson.error) errorDetail = errorJson.error;
                 if (errorJson.details) errorDetail += `: ${errorJson.details}`;
-            } catch (e) { }
+            } catch (e) {
+                logger.warn('[AI] Failed to parse error response JSON.', e);
+            }
             throw new Error(`AI Request: ${errorDetail}`);
         }
 

@@ -262,20 +262,20 @@ describe('🔥 NUCLEAR QA: Fuzzing & Oracle (Propriedade-Based Testing)', () => 
             }
         });
 
-        // Testes de rejeição: valores que DEVEM causar erros
-        const invalidCases = [
-            { habitId: 'h1', date: '2024-01-01', time: 'Morning' as const, state: NaN, name: 'NaN state' },
+        // Testes de rejeição e valores fora da faixa esperada
+        expect(() => HabitService.setStatus('h1', '2024-01-01', 'Morning', NaN)).toThrow(RangeError);
+
+        const outOfRangeCases = [
             { habitId: 'h1', date: '2024-01-01', time: 'Morning' as const, state: -999, name: 'Negative state' },
             { habitId: 'h1', date: '2024-01-01', time: 'Morning' as const, state: 255, name: 'Out of range' },
         ];
 
-        // Estes devem lançar ou ser silenciosamente ignorados
-        invalidCases.forEach((tc) => {
-            try {
-                HabitService.setStatus(tc.habitId, tc.date, tc.time, tc.state);
-            } catch (e) {
-                // Exceção esperada para valores inválidos
-            }
+        outOfRangeCases.forEach((tc) => {
+            expect(() => HabitService.setStatus(tc.habitId, tc.date, tc.time, tc.state)).not.toThrow();
+            const stored = HabitService.getStatus(tc.habitId, tc.date, tc.time);
+            expect(Number.isInteger(stored)).toBe(true);
+            expect(stored).toBeGreaterThanOrEqual(0);
+            expect(stored).toBeLessThanOrEqual(3);
         });
 
         logger.info('✅ Validação de guard clauses completa');

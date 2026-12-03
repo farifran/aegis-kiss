@@ -18,14 +18,14 @@ if (_pushEnabled) {
     try {
         importScripts("https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js");
     } catch (e) {
-        // Non-blocking failure
+        console.warn('[SW] Failed to load OneSignal SW SDK:', e);
     }
 }
 
 try {
     importScripts('./workbox-sw.js');
 } catch (e) {
-    // Workbox runtime opcional
+    console.warn('[SW] Workbox runtime unavailable, using fallback cache:', e);
 }
 
 const HTML_FALLBACK = '/index.html';

@@ -25,7 +25,7 @@
  * 2. **State Tracking:** A posição visual é rastreada em JS (`currentVisualX`), eliminando a necessidade de ler a matriz CSS.
  */
 
-import { getNormalizedKeyboardKey } from '../utils';
+import { getNormalizedKeyboardKey, logger } from '../utils';
 
 interface RotaryConfig {
     viewportEl: HTMLElement;
@@ -190,7 +190,7 @@ export function setupReelRotary({
                 viewportEl.releasePointerCapture(e.pointerId);
             }
         } catch (err) {
-            // Ignore
+            logger.warn('[Rotary] Failed to release pointer capture.', err);
         }
         
         // Restaura transição para snap

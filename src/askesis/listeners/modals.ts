@@ -153,7 +153,11 @@ const _enableNotificationsAsync = async (perm: string) => {
         // Carrega OneSignal em background para finalizar subscription.
         ensureOneSignalReady()
             .then(async (OneSignal) => {
-                try { await OneSignal.Notifications.requestPermission?.(); } catch {}
+                try {
+                    await OneSignal.Notifications.requestPermission?.();
+                } catch (e) {
+                    logger.warn('[Push] OneSignal requestPermission failed.', e);
+                }
                 try {
                     const optedIn = !!OneSignal.User.PushSubscription.optedIn;
                     // Só persiste quando o SDK confirma opt-in. Se optedIn=false logo após
@@ -161,10 +165,14 @@ const _enableNotificationsAsync = async (perm: string) => {
                     if (optedIn) {
                         setLocalPushOptIn(true);
                     }
-                } catch {}
+                } catch (e) {
+                    logger.warn('[Push] Failed to read OneSignal subscription status.', e);
+                }
                 updateNotificationUI();
                 if ('serviceWorker' in navigator) {
-                    navigator.serviceWorker.register('./sw.js?push=1').catch(() => {});
+                    navigator.serviceWorker.register('./sw.js?push=1').catch((e) => {
+                        logger.warn('[Push] Failed to register push service worker.', e);
+                    });
                 }
             })
             .catch(() => { updateNotificationUI(); });
@@ -199,7 +207,9 @@ const _handleNotificationToggleChange = () => {
                 await OneSignal.User.PushSubscription.optOut();
                 setLocalPushOptIn(false);
                 if ('serviceWorker' in navigator) {
-                    navigator.serviceWorker.register('./sw.js').catch(() => {});
+                    navigator.serviceWorker.register('./sw.js').catch((e) => {
+                        logger.warn('[Push] Failed to restore default service worker.', e);
+                    });
                 }
             } catch {
                 // Persiste opt-out mesmo em caso de falha do SDK (sem conexão, timeout, etc.)

@@ -252,7 +252,9 @@ function finalizeInit(loader: HTMLElement | null) {
         // além de conflitar com a solicitação feita pelo toggle. Apenas inicializamos a conexão.
         const permission = (typeof Notification !== 'undefined' && Notification.permission) ? Notification.permission : 'default';
         if (getLocalPushOptIn() === true && permission === 'granted') {
-            ensureOneSignalReady().catch(() => {});
+            ensureOneSignalReady().catch((e) => {
+                logger.warn('[Boot] OneSignal background initialization failed.', e);
+            });
         }
     };
     if (window.scheduler?.postTask) {

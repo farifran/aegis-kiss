@@ -219,7 +219,9 @@ function setStoredRemoteStateEtag(etag: string | null) {
             return;
         }
         localStorage.setItem(REMOTE_STATE_ETAG_STORAGE_KEY, etag);
-    } catch {}
+    } catch (e) {
+        logger.warn('[Sync] Failed to persist remote state ETag.', e);
+    }
 }
 
 function updateStoredRemoteStateEtagFromResponse(response: Response) {
@@ -245,7 +247,9 @@ function storeConflictRecoveryBackup(appState: AppState) {
 function clearConflictRecoveryBackup() {
     try {
         localStorage.removeItem(CONFLICT_RECOVERY_BACKUP_KEY);
-    } catch {}
+    } catch (e) {
+        logger.warn('[Sync] Failed to clear conflict recovery backup.', e);
+    }
 }
 
 function buildConditionalSyncGetHeaders(): HeadersInit | undefined {
@@ -329,7 +333,9 @@ async function decryptServerShards(
                     decrypted[key] = value;
                     try {
                         lastSyncedHashes.set(key, murmurHash3(JSON.stringify(value)));
-                    } catch {}
+                    } catch (e) {
+                        logger.warn(`[Sync] Failed to compute fallback hash for ${key}.`, e);
+                    }
                 }
             } else {
                 decrypted[key] = await runWorkerTask<unknown>('decrypt', shards[key], syncKey);
@@ -586,7 +592,9 @@ async function performSync() {
         if ('serviceWorker' in navigator && 'SyncManager' in window) {
             navigator.serviceWorker.ready
                 .then(reg => (reg as SyncManagerRegistration).sync?.register('sync-cloud-pending'))
-                .catch(() => {});
+                .catch((e) => {
+                    logger.warn('[Sync] Failed to register background sync.', e);
+                });
         }
     } finally {
         isSyncInProgress = false;

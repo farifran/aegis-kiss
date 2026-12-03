@@ -77,7 +77,9 @@ export function arrayBufferToHex(buffer: ArrayBuffer): string {
 export function generateUUID(): string {
     try {
         if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
-    } catch (e) {}
+    } catch (e) {
+        logger.warn('[Utils] crypto.randomUUID failed, falling back to getRandomValues.', e);
+    }
 
     const rnds = new Uint8Array(16);
     try {
@@ -343,7 +345,9 @@ export function getLocalPushOptIn(): boolean | null {
 export function setLocalPushOptIn(value: boolean) {
     try {
         localStorage.setItem(ONESIGNAL_OPTIN_STORAGE_KEY, value ? '1' : '0');
-    } catch {}
+    } catch (e) {
+        logger.warn('[Push] Failed to persist push opt-in state.', e);
+    }
 }
 
 export function hasRequestedPushPermission(): boolean {
@@ -371,7 +375,9 @@ export function getPushPermissionRequestAgeMs(): number | null {
 export function markPushPermissionRequested() {
     try {
         localStorage.setItem(PUSH_PERMISSION_REQUESTED_KEY, String(Date.now()));
-    } catch {}
+    } catch (e) {
+        logger.warn('[Push] Failed to persist push permission request timestamp.', e);
+    }
 }
 
 /**
@@ -383,7 +389,9 @@ export function clearPushPermissionState() {
     try {
         localStorage.removeItem(ONESIGNAL_OPTIN_STORAGE_KEY);
         localStorage.removeItem(PUSH_PERMISSION_REQUESTED_KEY);
-    } catch {}
+    } catch (e) {
+        logger.warn('[Push] Failed to clear push permission state.', e);
+    }
 }
 
 const _loadedScripts = new WeakSet<HTMLScriptElement>();
@@ -410,7 +418,9 @@ export async function enableOneSignalInServiceWorker(): Promise<void> {
     try {
         if (!('serviceWorker' in navigator)) return;
         await navigator.serviceWorker.register('./sw.js?push=1');
-    } catch {}
+    } catch (e) {
+        logger.warn('[Push] Failed to register push service worker.', e);
+    }
 }
 
 export function pushToOneSignal(callback: (oneSignal: OneSignalLike) => void) {
@@ -453,7 +463,9 @@ export async function ensureOneSignalReady(): Promise<OneSignalLike> {
             if (optedIn) {
                 setLocalPushOptIn(true);
             }
-        } catch {}
+        } catch (e) {
+            logger.warn('[Push] Failed to sync OneSignal opt-in state.', e);
+        }
         // Habilita SW (push delivery) só após opt-in explícito.
         await enableOneSignalInServiceWorker();
         return oneSignal;
@@ -467,8 +479,8 @@ export function triggerHaptic(type: keyof typeof HAPTIC_PATTERNS) {
         try {
             const pattern = HAPTIC_PATTERNS[type];
             navigator.vibrate(typeof pattern === 'number' ? pattern : [...pattern]);
-        } catch {
-            // Best-effort vibration: browser may block without user activation.
+        } catch (e) {
+            logger.warn('[Haptics] Vibration blocked or unsupported.', e);
         }
     }
 }

@@ -34,7 +34,9 @@ function rejectAllPending(reason: string) {
 function resetWorker(reason: string) {
     try {
         if (syncWorker) syncWorker.terminate();
-    } catch {}
+    } catch (e) {
+        logger.warn('[Worker] Failed to terminate worker cleanly.', e);
+    }
     syncWorker = null;
     rejectAllPending(reason);
 }
