@@ -81,6 +81,8 @@ export const storeKey = (k: string) => {
 
 export const clearKey = () => {
     localStorage.removeItem(SYNC_KEY_STORAGE_KEY);
+    cachedHash = null;
+    lastKeyForHash = null;
 };
 
 // --- VALIDAÇÃO ---
@@ -158,12 +160,9 @@ export async function apiFetch(endpoint: string, options: RequestInit = {}, incl
         try {
             const response = await fetchWithTimeout(endpoint, config, API_TIMEOUT_MS);
 
-            // Gestão de Resiliência: Se o servidor diz que a chave não existe mais, limpa localmente
+            // Gestão de Resiliência: Preserva a chave local em 401 para evitar desconexão por falha transitória ou modo degradado.
             if (response.status === 401 && hasLocalSyncKey()) {
-                clearKey();
-                cachedHash = null;
-                lastKeyForHash = null;
-                logWarn('Unauthorized. Sync key cleared.');
+                logWarn('Unauthorized (401). Preserving local sync key.');
             }
 
             return response;

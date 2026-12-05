@@ -4,10 +4,13 @@
  * P0 - Crítico: Perda de dados se encrypt/decrypt falhar.
  */
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { encrypt, decrypt } from './crypto';
 
 describe('🔐 Criptografia AES-GCM (crypto.ts)', () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
 
     describe('Roundtrip encrypt → decrypt', () => {
         it('deve criptografar e descriptografar texto simples', async () => {
@@ -142,6 +145,46 @@ describe('🔐 Criptografia AES-GCM (crypto.ts)', () => {
                 const decrypted = await decrypt(encrypted, pwd);
                 expect(decrypted).toBe(text);
             }
+        });
+    });
+
+    describe('Resiliência e hardening (AC-1 / AC-2)', () => {
+        it('AC-1: criptografa e descriptografa payload > 256 KB sem Stack Overflow mantendo formato Base64', async () => {
+            const largePlaintext = JSON.stringify({
+                note: '🏛️ Ἄσκησις — consistência diária',
+                blob: 'x'.repeat(300_000)
+            });
+            const password = '12345678-1234-4123-8123-123456789abc';
+
+            const encrypted = await encrypt(largePlaintext, password);
+            expect(encrypted).toMatch(/^[A-Za-z0-9+/]+=*$/);
+
+            const decodedBinary = atob(encrypted);
+            const utf8Len = new TextEncoder().encode(largePlaintext).length;
+            // SALT(16) + IV(12) + ciphertext(utf8Len) + GCM tag(16)
+            expect(decodedBinary.length).toBe(16 + 12 + utf8Len + 16);
+
+            const decrypted = await decrypt(encrypted, password);
+            expect(decrypted).toBe(largePlaintext);
+        });
+
+        it('AC-2: deriva CryptoKey AES-GCM com extractable=false', async () => {
+            const deriveKeySpy = vi.spyOn(crypto.subtle, 'deriveKey');
+            const password = '12345678-1234-4123-8123-123456789abc';
+
+            const encrypted = await encrypt('segredo', password);
+            const decrypted = await decrypt(encrypted, password);
+
+            expect(decrypted).toBe('segredo');
+            expect(deriveKeySpy).toHaveBeenCalledTimes(2);
+
+            for (const call of deriveKeySpy.mock.calls) {
+                expect(call[3]).toBe(false);
+            }
+
+            const derivedKey = await deriveKeySpy.mock.results[0].value;
+            expect(derivedKey.extractable).toBe(false);
+            await expect(crypto.subtle.exportKey('raw', derivedKey)).rejects.toThrow();
         });
     });
 });

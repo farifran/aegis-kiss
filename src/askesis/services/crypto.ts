@@ -6,6 +6,16 @@
 
 const SALT_LEN = 16;
 const IV_LEN = 12;
+const BASE64_CHUNK_SIZE = 8192;
+
+function uint8ArrayToBase64(bytes: Uint8Array): string {
+    const chunks: string[] = [];
+    for (let i = 0; i < bytes.length; i += BASE64_CHUNK_SIZE) {
+        const chunk = bytes.subarray(i, i + BASE64_CHUNK_SIZE);
+        chunks.push(String.fromCharCode(...chunk));
+    }
+    return btoa(chunks.join(''));
+}
 
 async function deriveKey(password: string, salt: Uint8Array): Promise<CryptoKey> {
     const enc = new TextEncoder();
@@ -13,7 +23,7 @@ async function deriveKey(password: string, salt: Uint8Array): Promise<CryptoKey>
     return crypto.subtle.importKey("raw", enc.encode(password), { name: "PBKDF2" }, false, ["deriveKey"])
         .then(keyMaterial => crypto.subtle.deriveKey(
             { name: "PBKDF2", salt: exactSalt, iterations: 100000, hash: "SHA-256" },
-            keyMaterial, { name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]
+            keyMaterial, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]
         ));
 }
 
@@ -31,8 +41,8 @@ export async function encrypt(text: string, password: string): Promise<string> {
     combined.set(iv, salt.length);
     combined.set(new Uint8Array(encrypted), salt.length + iv.length);
     
-    // Converte para Base64 para transporte seguro
-    return btoa(String.fromCharCode(...combined));
+    // Converte para Base64 em chunks para evitar Stack Overflow em shards grandes
+    return uint8ArrayToBase64(combined);
 }
 
 export async function decrypt(encryptedBase64: string, password: string): Promise<string> {
