@@ -2740,7 +2740,43 @@ try {
       }));
       assert.ok(!briefWithoutSetup.includes('Setup de testes'));
 
-      process.stdout.write('  PASS: Edge deterministic improvements (diff_guard TS AST, verify-contract pre-flight warnings, brief testSetup) verified\n');
+      // (e) Discovery conservador: ignora barrel facade, rejeita falso cognato de 4 letras (move/moveis) e cai em silêncio léxico limpo para símbolo privado/vago
+      const consRepo = mkdtempSync(resolve(tmpdir(), 'aegis-cons-disc-'));
+      try {
+        mkdirSync(resolve(consRepo, 'src/core'), { recursive: true });
+        const pad = `// ${'x'.repeat(200)}\n`.repeat(45);
+        writeFileSync(resolve(consRepo, 'src/core/drag_motion.ts'), `${pad}export function moveCard(id: string): string { return id; }\n`);
+        writeFileSync(resolve(consRepo, 'src/core/engine.ts'), `${pad}interface PerformanceState { score: number; }\nexport function computeInvoice(n: number): number { const s: PerformanceState = { score: n }; return s.score; }\n`);
+        writeFileSync(resolve(consRepo, 'src/core/facade.ts'), "export { computeInvoice } from './engine.js';\nexport { moveCard } from './drag_motion.js';\n");
+        const consObs = observeWorkspace(consRepo);
+
+        const vagueMob = buildDemandBrief({
+          repositoryRoot: consRepo,
+          intent: 'Investigar lentidão geral em dispositivos móveis antigos',
+          workspaceObservation: consObs,
+        });
+        assert.deepEqual(vagueMob.coverage.excerptedPaths, [], '4-char prefix move must NOT match moveis and inject noise');
+        assert.ok(vagueMob.topography && Object.keys(vagueMob.topography).length >= 2);
+
+        const vaguePerf = buildDemandBrief({
+          repositoryRoot: consRepo,
+          intent: 'Auditoria geral de performance e memória do aplicativo',
+          workspaceObservation: consObs,
+        });
+        assert.deepEqual(vaguePerf.coverage.excerptedPaths, [], 'Unexported PerformanceState must NOT hijack vague performance audit');
+        assert.ok(vaguePerf.topography && Object.keys(vaguePerf.topography).length >= 2);
+
+        const exactSym = buildDemandBrief({
+          repositoryRoot: consRepo,
+          intent: 'Corrigir computeInvoice para negativos',
+          workspaceObservation: consObs,
+        });
+        assert.deepEqual(exactSym.coverage.excerptedPaths, ['src/core/engine.ts'], 'Pure barrel facade must NOT steal Pick #2 alongside real definition');
+      } finally {
+        rmSync(consRepo, { recursive: true, force: true });
+      }
+
+      process.stdout.write('  PASS: Edge deterministic improvements (diff_guard TS AST, verify-contract pre-flight warnings, brief testSetup, conservative discovery) verified\n');
     } finally {
       rmSync(edgeRepo, { recursive: true, force: true });
     }

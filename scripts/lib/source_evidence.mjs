@@ -102,7 +102,11 @@ function splitIdentifierParts(raw) {
 
 function normTokensMatch(a, queryTerm) {
   if (a === queryTerm) return 'exact';
-  if ((a.length >= 4 && queryTerm.startsWith(a)) || (queryTerm.length >= 4 && a.startsWith(queryTerm))) return 'prefix';
+  const minLen = Math.min(a.length, queryTerm.length);
+  const maxLen = Math.max(a.length, queryTerm.length);
+  if ((minLen >= 5 || (minLen === 4 && maxLen <= 5)) && (queryTerm.startsWith(a) || a.startsWith(queryTerm))) {
+    return 'prefix';
+  }
   const rA = a.length >= 6 && a.endsWith('e') ? a.slice(0, -1) : a;
   const rB = queryTerm.length >= 6 && queryTerm.endsWith('e') ? queryTerm.slice(0, -1) : queryTerm;
   return ((rA.length >= 5 && rB.startsWith(rA)) || (rB.length >= 5 && rA.startsWith(rB))) ? 'prefix' : null;
@@ -345,14 +349,18 @@ function indexFileHits(prodFiles, cleanLinesByPath, symbolsByPath, queryTerms, e
         for (const dt of dirToks) { const m = normTokensMatch(dt, term); if (m) best = Math.max(best, (m === 'exact' ? 2.0 : 1.1) * meta.boost); }
       }
       for (const s of syms) {
+        const isPublic = s.exported !== false;
         if (stripDiacritics(s.name) === term || normalizeMorph(s.name) === term || meta.literals.has(s.name)) {
-          best = Math.max(best, 6.0 * meta.boost); isDef = true; hitLines.add(s.startLine); hitSpans.push([s.startLine, s.endLine ?? s.startLine]); continue;
+          best = Math.max(best, (isPublic ? 6.0 : 2.6) * meta.boost);
+          if (isPublic) isDef = true;
+          hitLines.add(s.startLine); hitSpans.push([s.startLine, s.endLine ?? s.startLine]); continue;
         }
         if (!meta.isCodeLit && symToks.get(s).some((st) => {
           const m = normTokensMatch(st, term);
           if (!m) return false;
-          best = Math.max(best, (m === 'exact' ? 3.8 : 2.0) * meta.boost);
-          isDef = true; hitLines.add(s.startLine); hitSpans.push([s.startLine, s.endLine ?? s.startLine]);
+          best = Math.max(best, (isPublic ? (m === 'exact' ? 3.8 : 2.0) : (m === 'exact' ? 2.2 : 1.2)) * meta.boost);
+          if (isPublic && m === 'exact') isDef = true;
+          hitLines.add(s.startLine); hitSpans.push([s.startLine, s.endLine ?? s.startLine]);
           return true;
         })) continue;
       }
@@ -629,14 +637,16 @@ export function buildSourceEvidence(repositoryRoot, { intent = '', discovery }, 
     while (chosenPaths.length < maxLargeWorkspaceFiles) {
       let best = { path: null, score: 0, hasSpecificDef: false };
       for (const f of prodFiles) {
-        if (chosenSet.has(f.path)) continue;
+        if (chosenSet.has(f.path) || isBarrelFacade.get(f.path)) continue;
         const c = evalCand(f.path);
-        if (topScore > 0 && !c.isCollab && !c.hasSpecificDef && c.score < topScore * 0.22) continue;
+        const hasFirst = chosenPaths.length > 0;
+        if (!c.hasSpecificDef && !(hasFirst && c.isCollab)) continue;
+        if (topScore > 0 && c.score < Math.max(4.5, topScore * 0.42)) continue;
         if (c.score > best.score || (c.score === best.score && best.path && compareCodeUnits(f.path, best.path) < 0)) {
           best = { path: f.path, score: c.score, hasSpecificDef: c.hasSpecificDef };
         }
       }
-      if (!best.path || best.score < 2.0) break;
+      if (!best.path || best.score < (chosenPaths.length === 0 ? 3.5 : 4.5)) break;
       if (topScore === 0) topScore = best.score;
       if (best.hasSpecificDef) hasStrongMatch = true;
       registerPick(best.path, chosenPaths.length === 0);
