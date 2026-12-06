@@ -108,27 +108,30 @@ for (const c of cases) {
   });
 }
 
+const isJson = process.argv.includes('--json');
 const pct = (n) => `${(n * 100).toFixed(0)}%`;
 const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
 
-process.stdout.write(`=== AEGIS DISCOVERY BENCHMARK (Askesis: ${obs.discovery.files.length} arquivos, observeWorkspace=${obsMs.toFixed(0)}ms, topografia pura=${topoBytes} bytes) ===\n\n`);
+if (!isJson) {
+  process.stdout.write(`=== AEGIS DISCOVERY BENCHMARK (Askesis: ${obs.discovery.files.length} arquivos, observeWorkspace=${obsMs.toFixed(0)}ms, topografia pura=${topoBytes} bytes) ===\n\n`);
 
-process.stdout.write('--- Casos com alvo definido (A–D: 16 demandas sem nome de arquivo) ---\n');
-for (const r of targeted) {
-  const tag = r.hitAllTop ? 'EXACT' : (r.hitAnyTop ? 'PARTIAL' : (r.hitAnyCand ? 'CAND-ONLY' : 'MISS'));
-  process.stdout.write(
-    `[${r.id}][${tag.padEnd(9)}] (${r.ms.toFixed(0).padStart(3)}ms, ${String(r.mdBytes).padStart(5)}B, lixo=${String(r.wastedBytes).padStart(5)}B) `
-    + `picks=[${r.picks.join(', ')}] | expected=[${r.expectedShort.join(', ')}]${r.hitAnyTop ? '' : ` | next=[${r.next.join(', ')}]`}\n`,
-  );
-}
+  process.stdout.write('--- Casos com alvo definido (A–D: 16 demandas sem nome de arquivo) ---\n');
+  for (const r of targeted) {
+    const tag = r.hitAllTop ? 'EXACT' : (r.hitAnyTop ? 'PARTIAL' : (r.hitAnyCand ? 'CAND-ONLY' : 'MISS'));
+    process.stdout.write(
+      `[${r.id}][${tag.padEnd(9)}] (${r.ms.toFixed(0).padStart(3)}ms, ${String(r.mdBytes).padStart(5)}B, lixo=${String(r.wastedBytes).padStart(5)}B) `
+      + `picks=[${r.picks.join(', ')}] | expected=[${r.expectedShort.join(', ')}]${r.hitAnyTop ? '' : ` | next=[${r.next.join(', ')}]`}\n`,
+    );
+  }
 
-process.stdout.write('\n--- Armadilhas vagas / transversais (E1–E4) ---\n');
-for (const r of vague) {
-  const tag = r.ok ? 'PASS' : 'NOISE';
-  process.stdout.write(
-    `[${r.id}][${tag.padEnd(5)}] (${r.ms.toFixed(0).padStart(3)}ms, ${String(r.mdBytes).padStart(5)}B, code=${String(r.codeBytes).padStart(5)}B) `
-    + `picks=[${r.picks.join(', ')}] silence=${r.triggeredSilence} scan=${r.triggeredScan}\n`,
-  );
+  process.stdout.write('\n--- Armadilhas vagas / transversais (E1–E4) ---\n');
+  for (const r of vague) {
+    const tag = r.ok ? 'PASS' : 'NOISE';
+    process.stdout.write(
+      `[${r.id}][${tag.padEnd(5)}] (${r.ms.toFixed(0).padStart(3)}ms, ${String(r.mdBytes).padStart(5)}B, code=${String(r.codeBytes).padStart(5)}B) `
+      + `picks=[${r.picks.join(', ')}] silence=${r.triggeredSilence} scan=${r.triggeredScan}\n`,
+    );
+  }
 }
 
 const hitAnyTopRate = avg(targeted.map((r) => (r.hitAnyTop ? 1 : 0)));
@@ -140,6 +143,34 @@ const topoCoverRate = avg(targeted.map((r) => (r.hitAllTopo ? 1 : 0)));
 const silenceOkRate = avg(vague.filter((r) => r.expectSilence).map((r) => (r.ok ? 1 : 0)));
 const totalCodeBytes = targeted.reduce((s, r) => s + r.codeBytes, 0);
 const totalWastedBytes = targeted.reduce((s, r) => s + r.wastedBytes, 0);
+const silenceCases = vague.filter((r) => r.expectSilence);
+const scanCases = vague.filter((r) => r.expectScan);
+const avgMs = avg([...targeted, ...vague].map((r) => r.ms));
+
+if (process.argv.includes('--json')) {
+  process.stdout.write(`${JSON.stringify({
+    targetedCount: targeted.length,
+    hitAnyTop: targeted.filter((r) => r.hitAnyTop).length,
+    hitAllTop: targeted.filter((r) => r.hitAllTop).length,
+    hitAnyCand: targeted.filter((r) => r.hitAnyCand).length,
+    meanPrec: +meanPrec.toFixed(4),
+    meanRec: +meanRec.toFixed(4),
+    totalCodeBytes,
+    totalWastedBytes,
+    wastedRate: +(totalWastedBytes / Math.max(totalCodeBytes, 1)).toFixed(4),
+    avgMdBytes: Math.round(avg(targeted.map((r) => r.mdBytes))),
+    avgPicks: +(avg(targeted.map((r) => r.picks.length))).toFixed(2),
+    silenceOk: silenceCases.filter((r) => r.ok).length,
+    silenceTotal: silenceCases.length,
+    silenceNoiseBytes: silenceCases.reduce((s, r) => s + r.codeBytes, 0),
+    scanOk: scanCases.filter((r) => r.ok).length,
+    scanTotal: scanCases.length,
+    topoBytes,
+    topoCover: targeted.filter((r) => r.hitAllTopo).length,
+    avgMs: +avgMs.toFixed(1),
+  })}\n`);
+  process.exit(0);
+}
 
 process.stdout.write('\n--- Resumo por categoria ---\n');
 for (const cat of ['A-PT-Produto', 'B-PT-Técnico', 'C-Bug-UI', 'D-EN-Símbolo']) {

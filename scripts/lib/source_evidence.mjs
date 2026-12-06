@@ -76,6 +76,7 @@ export const discoveryStopwords = new Set([
   'decisoes', 'efeitos', 'trecho', 'origem', 'evidencias', 'evidencia',
   'src', 'source', 'root', 'code', 'file', 'files', 'produto', 'contrato', 'demanda', 'teste', 'testes', 'rejeitar',
   'const', 'return', 'async', 'await', 'function', 'class', 'default', 'interface', 'type',
+  'local', 'global', 'value', 'values', 'item', 'items', 'name', 'names', 'options', 'result', 'results', 'helper', 'helpers', 'common', 'shared', 'utils',
   'the', 'and', 'for', 'with', 'from', 'that', 'this', 'when', 'where', 'into', 'only', 'without',
   'ensure', 'audit', 'fix', 'make', 'keep', 'avoid', 'prevent', 'update', 'create', 'change', 'should', 'must', 'does',
 ]);
@@ -104,12 +105,7 @@ function normTokensMatch(a, queryTerm) {
   if (a === queryTerm) return 'exact';
   const minLen = Math.min(a.length, queryTerm.length);
   const maxLen = Math.max(a.length, queryTerm.length);
-  if ((minLen >= 5 || (minLen === 4 && maxLen <= 5)) && (queryTerm.startsWith(a) || a.startsWith(queryTerm))) {
-    return 'prefix';
-  }
-  const rA = a.length >= 6 && a.endsWith('e') ? a.slice(0, -1) : a;
-  const rB = queryTerm.length >= 6 && queryTerm.endsWith('e') ? queryTerm.slice(0, -1) : queryTerm;
-  return ((rA.length >= 5 && rB.startsWith(rA)) || (rB.length >= 5 && rA.startsWith(rB))) ? 'prefix' : null;
+  return ((minLen >= 5 || (minLen === 4 && maxLen <= 5)) && (queryTerm.startsWith(a) || a.startsWith(queryTerm))) ? 'prefix' : null;
 }
 
 const tokensMatch = (codeToken, queryTerm) => normTokensMatch(normalizeMorph(codeToken), queryTerm);
@@ -384,7 +380,7 @@ function indexFileHits(prodFiles, cleanLinesByPath, symbolsByPath, queryTerms, e
   return { fileHits, dfByTerm };
 }
 
-// Extrator O(L) via prefix-sum (1–2 janelas centradas em picos AST/léxicos), usado só em mega-arquivos.
+// Extrator O(L) via prefix-sum (janela única centrada no maior pico AST/léxico), usado só em mega-arquivos.
 function extractFileWindows({ filePath, lines, limit, totalBytes, matched, idfByTerm }) {
   const n = lines.length;
   const weights = new Float64Array(n + 1);
@@ -396,73 +392,35 @@ function extractFileWindows({ filePath, lines, limit, totalBytes, matched, idfBy
     }
   }
 
-  const maxWins = limit >= 4_500 && totalBytes > 10_000 ? 2 : 1;
-  const centers = [];
-  for (let k = 0; k < maxWins; k += 1) {
-    const pref = new Float64Array(n + 1);
-    for (let i = 1; i <= n; i += 1) pref[i] = pref[i - 1] + weights[i];
-    let bestStart = 1; let bestEnd = 1; let bestVal = 0;
-    for (let i = 1; i <= n; i += 1) {
-      const val = pref[Math.min(n, i + 24)] - pref[Math.max(1, i - 24) - 1];
-      if (val > bestVal + 1e-6) { bestVal = val; bestStart = i; bestEnd = i; }
-      else if (bestVal > 0 && Math.abs(val - bestVal) <= 1e-6 && i === bestEnd + 1) bestEnd = i;
-    }
-    if (bestVal <= 0 || (k > 0 && bestVal < centers[0].score * 0.28)) break;
-    const center = Math.round((bestStart + bestEnd) / 2);
-    centers.push({ center, score: bestVal });
-    for (let j = Math.max(1, center - 55); j <= Math.min(n, center + 55); j += 1) weights[j] = 0;
+  const pref = new Float64Array(n + 1);
+  for (let i = 1; i <= n; i += 1) pref[i] = pref[i - 1] + weights[i];
+  let bestStart = 1; let bestEnd = 1; let bestVal = 0;
+  for (let i = 1; i <= n; i += 1) {
+    const val = pref[Math.min(n, i + 24)] - pref[Math.max(1, i - 24) - 1];
+    if (val > bestVal + 1e-6) { bestVal = val; bestStart = i; bestEnd = i; }
+    else if (bestVal > 0 && Math.abs(val - bestVal) <= 1e-6 && i === bestEnd + 1) bestEnd = i;
   }
-  if (centers.length === 0) centers.push({ center: 1, score: 1 });
-
-  const expand = (s0, e0, cap) => {
-    let s = s0; let e = e0;
-    while (s > 0 || e < n) {
-      const ns = s > 0 ? s - 1 : s;
-      const ne = e < n ? e + 1 : e;
-      if (Buffer.byteLength(lines.slice(ns, ne).join('\n'), 'utf8') > cap) break;
-      s = ns; e = ne;
-    }
-    return [s + 1, e];
-  };
-
-  const totalScore = centers.reduce((a, c) => a + c.score, 0) || 1;
-  const intervals = centers.map(({ center, score }) => {
-    const share = centers.length === 1 ? limit : Math.max(Math.floor(limit * 0.42), Math.min(Math.floor(limit * 0.58), Math.floor(limit * (score / totalScore))));
-    return expand(center - 1, center, share);
-  }).sort((a, b) => a[0] - b[0]);
-
-  const merged = [];
-  for (const iv of intervals) {
-    const prev = merged[merged.length - 1];
-    if (prev && iv[0] <= prev[1] + 16) prev[1] = Math.max(prev[1], iv[1]);
-    else merged.push([...iv]);
+  const center = bestVal > 0 ? Math.round((bestStart + bestEnd) / 2) : 1;
+  let s = center - 1; let e = center;
+  while (s > 0 || e < n) {
+    const ns = s > 0 ? s - 1 : s;
+    const ne = e < n ? e + 1 : e;
+    if (Buffer.byteLength(lines.slice(ns, ne).join('\n'), 'utf8') > limit) break;
+    s = ns; e = ne;
   }
-  if (merged.length === 1) merged[0] = expand(merged[0][0] - 1, merged[0][1], limit);
-
-  const out = [];
-  let usedBytes = 0;
-  for (const [s, e] of merged) {
-    const avail = limit - usedBytes;
-    if (avail <= 0) break;
-    let content = lines.slice(s - 1, e).join('\n');
-    let chunkBytes = Buffer.byteLength(content, 'utf8');
-    if (chunkBytes > avail) { content = decodeUtf8Prefix(Buffer.from(content, 'utf8'), avail); chunkBytes = Buffer.byteLength(content, 'utf8'); }
-    if (chunkBytes > 0) {
-      usedBytes += chunkBytes;
-      out.push({ path: filePath, content, startLine: s, endLine: s + content.split('\n').length - 1, truncated: chunkBytes < totalBytes, selection: 'LEXICAL_WINDOW', consumedBytes: chunkBytes });
-    }
-  }
-  return out;
+  let content = lines.slice(s, e).join('\n');
+  let chunkBytes = Buffer.byteLength(content, 'utf8');
+  if (chunkBytes > limit) { content = decodeUtf8Prefix(Buffer.from(content, 'utf8'), limit); chunkBytes = Buffer.byteLength(content, 'utf8'); }
+  return chunkBytes > 0 ? [{ path: filePath, content, startLine: s + 1, endLine: s + content.split('\n').length, truncated: chunkBytes < totalBytes, selection: 'LEXICAL_WINDOW', consumedBytes: chunkBytes }] : [];
 }
 
 // Alocação Full-File-First para 1–3 alvos: protege Pick #1 integral e distribui sobra proporcionalmente.
-function allocateFileBudgets(chosenPaths, bytesByPath, explicitSet, constHeavySet) {
+function allocateFileBudgets(chosenPaths, bytesByPath, explicitSet) {
   const wants = chosenPaths.map((p, idx) => {
     const bytes = bytesByPath.get(p).byteLength;
     const isPrimary = idx === 0 || explicitSet.has(p);
-    const isDataHeavy = !explicitSet.has(p) && constHeavySet.has(p);
-    const isMega = isDataHeavy || bytes > (isPrimary ? fullFileCapPrimary : fullFileCapSecondary);
-    const want = isDataHeavy ? Math.min(bytes, 4_600) : (isMega ? (isPrimary ? megaWindowCapPrimary : megaWindowCapSecondary) : bytes);
+    const isMega = bytes > (isPrimary ? fullFileCapPrimary : fullFileCapSecondary);
+    const want = isMega ? (isPrimary ? megaWindowCapPrimary : megaWindowCapSecondary) : bytes;
     return { p, bytes, isPrimary, want };
   });
   const budget = new Map();
@@ -563,24 +521,17 @@ export function buildSourceEvidence(repositoryRoot, { intent = '', discovery }, 
   const N = Math.max(prodFiles.length, 1);
   const hubThreshold = Math.max(16, Math.floor(N * 0.22));
   const idfByTerm = new Map(queryTerms.map(([t]) => [t, Math.log((N + 1) / ((dfByTerm.get(t) || 1) + 1)) + 0.5]));
-  const constHeavySet = new Set(prodFiles.filter((f) => {
-    const syms = symbolsByPath.get(f.path) ?? [];
-    const fnCount = syms.filter((s) => s.kind === 'FUNCTION' || s.kind === 'CLASS').length;
-    return syms.length >= 6 && fnCount > 0 && (fnCount / syms.length) < 0.25 && (bytesByPath.get(f.path)?.byteLength ?? 0) > 6_000;
-  }).map((f) => f.path));
 
   const qualityFactor = (p) => {
     if (explicitSet.has(p)) return 1.0;
     const hasFn = (symbolsByPath.get(p) ?? []).some((s) => s.kind === 'FUNCTION' || s.kind === 'CLASS');
     if (isAnyTestHelper(p) || !codeFilePattern.test(p) || isBarrelFacade.get(p) || isEntrypointPath(p)) return 0.25;
     if ((inDegree.get(p) ?? 0) >= hubThreshold) return 0.40;
-    if (!hasFn) return 0.20;
-    return constHeavySet.has(p) ? 0.55 : 1.0;
+    return hasFn ? 1.0 : 0.20;
   };
 
-  const termCover = new Map(queryTerms.map(([t]) => [t, 0]));
   const isSpec = (t) => (dfByTerm.get(t) ?? N) <= Math.max(6, N * 0.28);
-  const isSpecHit = (name) => splitIdentifierParts(name).some((pt) => queryTerms.some(([t]) => isSpec(t) && tokensMatch(pt, t)));
+  const isSpecHit = (name) => splitIdentifierParts(name).some((pt) => queryTerms.some(([t, meta]) => !meta.isSplitPart && isSpec(t) && tokensMatch(pt, t)));
 
   const chosenPaths = [];
   const chosenSet = new Set();
@@ -590,9 +541,6 @@ export function buildSourceEvidence(repositoryRoot, { intent = '', discovery }, 
   const registerPick = (p, propagate = true) => {
     chosenPaths.push(p);
     chosenSet.add(p);
-    for (const [t, info] of fileHits.get(p)?.entries() ?? []) {
-      termCover.set(t, (termCover.get(t) ?? 0) + (info.isDef ? 1 : 0.5));
-    }
     if (!propagate) return;
     for (const { target, names } of importsByFile.get(p) ?? []) {
       const deg = inDegree.get(target) ?? 0;
@@ -616,18 +564,12 @@ export function buildSourceEvidence(repositoryRoot, { intent = '', discovery }, 
     const matched = fileHits.get(p);
     const mult = collabMult.get(p) ?? 1;
     if (!matched || matched.size === 0) return { score: 0, hasSpecificDef: false, isCollab: false };
-    let baseRel = 0; let nov = 0; let dist = 0; let hasSpecificDef = false;
+    let rel = 0; let hasSpecificDef = false;
     for (const [t, { channelScore, isDef }] of matched.entries()) {
-      const w = channelScore * idfByTerm.get(t);
-      baseRel += w;
-      nov += w * ((termCover.get(t) ?? 0) > 0 ? 0.35 : 1.0);
-      dist += 1;
+      rel += channelScore * idfByTerm.get(t);
       if (isDef && isSpec(t) && !terms.get(t)?.isSplitPart) hasSpecificDef = true;
     }
-    const score = (0.30 * baseRel + 0.70 * nov)
-      * (1 + Math.min(dist - 1, 4) * 0.15)
-      * qualityFactor(p) * (hasSpecificDef || mult > 1 ? 1.0 : 0.40) * mult
-      * (targetPrefixes.size > 0 && longestPrefixLen(p, targetPrefixes) > 0 ? 1.15 : 1.0);
+    const score = rel * qualityFactor(p) * mult;
     return { score, hasSpecificDef, isCollab: mult > 1 };
   };
 
@@ -667,7 +609,7 @@ export function buildSourceEvidence(repositoryRoot, { intent = '', discovery }, 
       .sort((a, b) => b.score - a.score || compareCodeUnits(a.path, b.path)).slice(0, 6).map((x) => x.path));
   }
 
-  const budgetByPath = allocateFileBudgets(chosenPaths, bytesByPath, explicitSet, constHeavySet);
+  const budgetByPath = allocateFileBudgets(chosenPaths, bytesByPath, explicitSet);
   const evidence = [];
   let rem = sourceEvidenceByteLimit;
   for (const p of chosenPaths) {
