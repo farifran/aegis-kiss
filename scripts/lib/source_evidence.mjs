@@ -19,7 +19,8 @@ const testHelperPathPattern = /(?:^|\/)(?:tests?|__tests__|__mocks__)\//iu;
 
 export const isEntrypointPath = (filePath) => entrypointPattern.test(filePath);
 export const stripDiacritics = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-export const isFallbackOnlyEvidence = (ev) => ev.length <= 1 && ev.every((e) => e.selection === 'ENTRYPOINT_PREFIX' || e.selection === 'FULL_SOURCE');
+export const isFallbackOnlyEvidence = (ev) => Array.isArray(ev) && ev.length === 1
+  && (ev[0].selection === 'ENTRYPOINT_PREFIX' || ev[0].selection === 'FULL_SOURCE');
 
 // Ponte genérica enxuta PT->EN de engenharia de software.
 const genericPtEnAliases = {
@@ -595,16 +596,11 @@ export function buildSourceEvidence(repositoryRoot, { intent = '', discovery }, 
   const dirOfPath = (fp) => { const p = splitRootRelativePath(fp, sourceRoots).rel.split('/').filter(Boolean); return p.length > 1 ? p[0] : ''; };
 
   const { targetDirs, targetPrefixes, explicitFilePaths } = resolveDiscoveryScope(textFiles, intent, contextData, sourceRoots);
-  const explicitSet = new Set([...explicitFilePaths, ...(explicitTargetPaths ?? [])].filter((p) => filesByPath.has(p)));
-  for (const p of explicitTargetPaths ?? []) {
-    if (!filesByPath.has(p)) continue;
-    const dir = dirOfPath(p);
-    if (dir) {
-      targetDirs.add(dir);
-      const parent = p.slice(0, p.lastIndexOf('/') + 1);
-      if (parent && !sourceRoots.some((r) => parent === `${r}/`)) targetPrefixes.add(parent);
-    }
-  }
+  const flagExplicitPaths = [...new Set((explicitTargetPaths ?? []).filter((p) => filesByPath.has(p)))].sort(compareCodeUnits);
+  const strictFlagMode = flagExplicitPaths.length > 0;
+  const explicitSet = strictFlagMode
+    ? new Set(flagExplicitPaths)
+    : new Set(explicitFilePaths.filter((p) => filesByPath.has(p)));
 
   const mentionsTests = /\b(?:test|tests|teste|testes|spec|vitest|property)\b/iu.test(intent);
   const mentionsAssets = /\b(?:locale|locales|i18n|css|stylesheet)\b/iu.test(intent);
@@ -617,6 +613,7 @@ export function buildSourceEvidence(repositoryRoot, { intent = '', discovery }, 
   const cleanLinesByPath = new Map();
   const prodFiles = [];
   for (const f of textFiles) {
+    if (strictFlagMode && !explicitSet.has(f.path)) continue;
     if (!smallWorkspace && !explicitSet.has(f.path)) {
       if (!mentionsTests && isAnyTestHelper(f.path)) continue;
       if (!mentionsAssets && !codeFilePattern.test(f.path)) continue;
@@ -638,8 +635,8 @@ export function buildSourceEvidence(repositoryRoot, { intent = '', discovery }, 
   }
 
   if (smallWorkspace) {
-    let selectedPaths = textFiles.map((f) => f.path);
-    if (textFiles.length > 1) {
+    let selectedPaths = strictFlagMode ? flagExplicitPaths : textFiles.map((f) => f.path);
+    if (!strictFlagMode && textFiles.length > 1) {
       const hasScope = explicitSet.size > 0 || targetDirs.size > 0 || targetPrefixes.size > 0;
       const strong = [...fileHits.entries()].filter(([p, m]) => !isEntrypointPath(p) && [...m.values()].some((i) => (i.isDef || i.channelScore >= 2.5) && i.channelScore >= 2.0)).map(([p]) => p);
       const base = entrypoints.length > 0 ? entrypoints : [textFiles[0].path];
@@ -648,6 +645,10 @@ export function buildSourceEvidence(repositoryRoot, { intent = '', discovery }, 
         ...(hasScope ? textFiles.map((f) => f.path).filter((p) => targetDirs.has(dirOfPath(p)) || [...targetPrefixes].some((pref) => p.startsWith(pref))) : []),
         ...strong,
       ])];
+    }
+    if (contextData && typeof contextData === 'object') {
+      if (strictFlagMode) contextData.hasStrongMatch = true;
+      contextData.lexicalSilence = false;
     }
     const evidence = [];
     let rem = sourceEvidenceByteLimit;
@@ -727,10 +728,12 @@ export function buildSourceEvidence(repositoryRoot, { intent = '', discovery }, 
     }
   };
 
-  const maxExplicitFiles = Math.max(maxLargeWorkspaceFiles, Math.min(explicitSet.size, 4));
+  const maxExplicitFiles = strictFlagMode
+    ? flagExplicitPaths.length
+    : Math.max(maxLargeWorkspaceFiles, Math.min(explicitSet.size, 4));
   for (const p of [...explicitSet].sort(compareCodeUnits)) {
     if (chosenPaths.length >= maxExplicitFiles) break;
-    registerPick(p, true);
+    registerPick(p, !strictFlagMode);
   }
 
   const evalCand = (p) => {
@@ -754,45 +757,52 @@ export function buildSourceEvidence(repositoryRoot, { intent = '', discovery }, 
 
   let topScore = 0;
   let hasStrongMatch = explicitSet.size > 0;
-  while (chosenPaths.length < maxLargeWorkspaceFiles) {
-    let best = { path: null, score: 0, hasSpecificDef: false };
-    for (const f of prodFiles) {
-      if (chosenSet.has(f.path)) continue;
-      const c = evalCand(f.path);
-      if (topScore > 0 && !c.isCollab) {
-        const sz = bytesByPath.get(f.path)?.byteLength ?? 0;
-        if (chosenPaths.length >= 2 && c.score < topScore * 0.075) continue;
-        if (chosenPaths.length >= 1 && !c.hasSpecificDef && (chosenPaths.length >= 3 || c.score < topScore * 0.22)) continue;
-        if (chosenPaths.length >= 1 && sz > fullFileCapSecondary && c.score < topScore * 0.25) continue;
+  if (!strictFlagMode) {
+    while (chosenPaths.length < maxLargeWorkspaceFiles) {
+      let best = { path: null, score: 0, hasSpecificDef: false };
+      for (const f of prodFiles) {
+        if (chosenSet.has(f.path)) continue;
+        const c = evalCand(f.path);
+        if (topScore > 0 && !c.isCollab) {
+          const sz = bytesByPath.get(f.path)?.byteLength ?? 0;
+          if (chosenPaths.length >= 2 && c.score < topScore * 0.075) continue;
+          if (chosenPaths.length >= 1 && !c.hasSpecificDef && (chosenPaths.length >= 3 || c.score < topScore * 0.22)) continue;
+          if (chosenPaths.length >= 1 && sz > fullFileCapSecondary && c.score < topScore * 0.25) continue;
+        }
+        if (c.score > best.score || (c.score === best.score && best.path && compareCodeUnits(f.path, best.path) < 0)) {
+          best = { path: f.path, score: c.score, hasSpecificDef: c.hasSpecificDef };
+        }
       }
-      if (c.score > best.score || (c.score === best.score && best.path && compareCodeUnits(f.path, best.path) < 0)) {
-        best = { path: f.path, score: c.score, hasSpecificDef: c.hasSpecificDef };
-      }
+      if (!best.path || best.score < 2.0) break;
+      if (topScore === 0) topScore = best.score;
+      if (best.hasSpecificDef) hasStrongMatch = true;
+      registerPick(best.path, best.score >= topScore * 0.16);
     }
-    if (!best.path || best.score < 2.0) break;
-    if (topScore === 0) topScore = best.score;
-    if (best.hasSpecificDef) hasStrongMatch = true;
-    registerPick(best.path, best.score >= topScore * 0.16);
   }
-  if (contextData && typeof contextData === 'object') contextData.hasStrongMatch = hasStrongMatch;
+  if (contextData && typeof contextData === 'object') {
+    contextData.hasStrongMatch = hasStrongMatch;
+    contextData.lexicalSilence = false;
+  }
 
   // Colaborador minúsculo (<= 2.5 KB) em 1 salto (sub-módulo exclusivo do alvo principal, dentro do teto de bytes)
-  const tinyPool = new Set([...collabMult.keys(), ...exclusiveSubs]);
-  const tinyHelpers = [...tinyPool]
-    .filter((t) => !chosenSet.has(t) && qualityFactor(t) >= 0.9 && (bytesByPath.get(t)?.byteLength ?? Infinity) <= 2_500
-      && (exclusiveSubs.has(t) || [...(fileHits.get(t)?.entries() ?? [])].some(([term, info]) => info.isDef && isSpec(term))))
-    .map((t) => ({ t, sc: evalCand(t).score + (exclusiveSubs.has(t) ? 5 : 0) }))
-    .sort((a, b) => b.sc - a.sc || compareCodeUnits(a.t, b.t))
-    .slice(0, 1);
-  for (const { t } of tinyHelpers) registerPick(t, false);
-
-  let usedFallback = false;
-  if (chosenPaths.length === 0) {
-    const fallback = entrypoints.length > 0 ? entrypoints[0] : prodFiles[0]?.path;
-    if (fallback) { registerPick(fallback, false); usedFallback = true; }
+  if (!strictFlagMode) {
+    const tinyPool = new Set([...collabMult.keys(), ...exclusiveSubs]);
+    const tinyHelpers = [...tinyPool]
+      .filter((t) => !chosenSet.has(t) && qualityFactor(t) >= 0.9 && (bytesByPath.get(t)?.byteLength ?? Infinity) <= 2_500
+        && (exclusiveSubs.has(t) || [...(fileHits.get(t)?.entries() ?? [])].some(([term, info]) => info.isDef && isSpec(term))))
+      .map((t) => ({ t, sc: evalCand(t).score + (exclusiveSubs.has(t) ? 5 : 0) }))
+      .sort((a, b) => b.sc - a.sc || compareCodeUnits(a.t, b.t))
+      .slice(0, 1);
+    for (const { t } of tinyHelpers) registerPick(t, false);
   }
 
-  if (Array.isArray(contextData?.rankedCandidatesOut)) {
+  // Silêncio léxico explícito em repositórios grandes: não despeja ENTRYPOINT_PREFIX arbitrário.
+  if (chosenPaths.length === 0) {
+    if (contextData && typeof contextData === 'object') contextData.lexicalSilence = true;
+    return [];
+  }
+
+  if (!strictFlagMode && Array.isArray(contextData?.rankedCandidatesOut)) {
     contextData.rankedCandidatesOut.push(...prodFiles.filter((f) => !chosenSet.has(f.path))
       .map((f) => ({ path: f.path, score: evalCand(f.path).score })).filter((x) => x.score >= 2.0)
       .sort((a, b) => b.score - a.score || compareCodeUnits(a.path, b.path)).slice(0, 6).map((x) => x.path));
@@ -810,11 +820,11 @@ export function buildSourceEvidence(repositoryRoot, { intent = '', discovery }, 
     const lines = text.split('\n');
     const matched = fileHits.get(p);
 
-    if (usedFallback || !matched || matched.size === 0) {
+    if (!matched || matched.size === 0) {
       const content = bytes <= limit ? text : decodeUtf8Prefix(bytesByPath.get(p), limit);
       const consumed = Buffer.byteLength(content, 'utf8');
       rem -= consumed;
-      evidence.push({ path: p, content, startLine: 1, endLine: content.split('\n').length, truncated: consumed < bytes, selection: usedFallback || consumed < bytes ? 'ENTRYPOINT_PREFIX' : 'FULL_FILE' });
+      evidence.push({ path: p, content, startLine: 1, endLine: content.split('\n').length, truncated: consumed < bytes, selection: consumed < bytes ? 'FILE_PREFIX' : 'FULL_FILE' });
       continue;
     }
     if (bytes <= limit) {

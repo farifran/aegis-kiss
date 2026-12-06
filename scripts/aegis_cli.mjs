@@ -344,7 +344,9 @@ function handleGuardPath(paths, args) {
     process.stdout.write(`[AEGIS][GUARD] ALLOW ${decision.path}\n`);
     return;
   }
-  process.stderr.write(`[AEGIS][GUARD] DENY ${decision.path} — ${decision.reason}\n`);
+  const codeTag = decision.code ? ` [${decision.code}]` : '';
+  const hintSuffix = decision.fixHint ? ` | Ação: ${decision.fixHint}` : '';
+  process.stderr.write(`[AEGIS][GUARD] DENY${codeTag} ${decision.path} — ${decision.reason}${hintSuffix}\n`);
   process.exitCode = 1;
 }
 

@@ -17,12 +17,17 @@
 | T6 | Caminho explícito força excerpt; citado-inexistente é reportado | D-08 | `notDiscoveredMet == false` |
 | T7 | Prod-first: testes não poluem chamadores com produção presente | D-02, D-09 | `testCallerLocations > 0` |
 | T8 | Eficiência: brief/bytes/latência comparáveis entre baseline e opções | todas | regressão sem ganho de precisão |
+| T9 | `--files` estrito: `explicitFiles` não expande para termos da prosa | D-11 | `forbiddenFileHits > 0` ou `excerptPrecision < 1` |
+| T10 | Silêncio léxico curto (< 3 palavras): cai limpo no mapa topográfico | D-12 | `topographyMet == false` ou `excerpted > 0` |
 
 ## Métricas por demanda
 
 - `latencyMs` — tempo de `buildDemandBrief` (exclui `observe`, reportado à parte).
 - `briefBytes` / `estTokens` (bytes/4 — estimativa, não contagem real).
 - `recall` — fração de `expectedFiles` excerptados.
+- `excerptPrecision` — fração de `excerptedPaths` presentes em `expectedFiles`.
+- `forbiddenFileHits` — arquivos proibidos presentes em `excerptedPaths` (objetivo: 0).
+- `topographyFiles` / `topographySymbols` / `topographyFnClassShare` — cobertura panorâmica e proporção de funções/classes no mapa topográfico.
 - `expectedCallerHits/Total` — referências verdadeiras encontradas.
 - `forbiddenHits` — falsos positivos conhecidos presentes (objetivo: 0).
 - `unlinkedProxy` — locais sem aresta direta de import (proxy imperfeito: ignora barrel/aliases; **triagem, não ground truth**).

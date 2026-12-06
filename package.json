@@ -12,9 +12,10 @@
     "aegis:verify-structure": "npm run aegis:lint && node scripts/aegis_cli.mjs check --skip-diff",
     "aegis:check": "bash aegis check",
     "aegis:test:workspace-skeleton": "node scripts/substrates/test/test_workspace_skeleton.mjs",
+    "aegis:test:ts-resolver": "node scripts/substrates/test/test_ts_resolver.mjs",
     "aegis:test:issue-intake": "node scripts/substrates/test/test_issue_intake.mjs",
     "aegis:test:discovery-and-cli": "node scripts/substrates/test/test_discovery_and_cli.mjs",
-    "aegis:test": "npm run aegis:test:workspace-skeleton && npm run aegis:test:issue-intake && npm run aegis:test:discovery-and-cli"
+    "aegis:test": "npm run aegis:test:workspace-skeleton && npm run aegis:test:ts-resolver && npm run aegis:test:issue-intake && npm run aegis:test:discovery-and-cli"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",

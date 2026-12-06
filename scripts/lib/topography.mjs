@@ -10,6 +10,16 @@ const silenceStopwords = new Set([
   'alterar', 'remover', 'atualizar', 'incluir', 'permitir', 'calcular', 'executar',
 ]);
 
+const symbolKindPriority = {
+  FUNCTION: 0,
+  CLASS: 1,
+  CONST: 2,
+  INTERFACE: 3,
+  TYPE_ALIAS: 4,
+  ENUM: 5,
+  VARIABLE: 6,
+};
+
 /**
  * Avalia se o brief deve incluir um mapa topográfico panorâmico (< 4 KB)
  * para o próprio agente da IDE resolver silêncio léxico em repositórios grandes.
@@ -19,6 +29,7 @@ export function shouldShowTopography({
   discovery,
   sourceEvidence = [],
   explicitTargetPaths = [],
+  lexicalSilence = false,
 }) {
   if (Array.isArray(explicitTargetPaths) && explicitTargetPaths.length > 0) return false;
   if (!discovery || discovery.status !== 'SOURCE_OBSERVED') return false;
@@ -28,17 +39,11 @@ export function shouldShowTopography({
   if (totalBytes <= sourceEvidenceByteLimit) return false;
   if ((discovery.workspaceSkeleton?.symbolCount ?? 0) === 0) return false;
 
-  if (isFallbackOnlyEvidence(sourceEvidence)) return true;
+  if (lexicalSilence || sourceEvidence.length === 0 || isFallbackOnlyEvidence(sourceEvidence)) return true;
 
   // Se o discovery já selecionou >= 4 arquivos distintos relevantes, não há silêncio léxico.
   const distinctEvidenceFiles = new Set(sourceEvidence.map((e) => e.path)).size;
   if (distinctEvidenceFiles >= 4) return false;
-
-  const intentWords = stripDiacritics(intent)
-    .split(/[^a-z0-9_$-]+/i)
-    .filter((w) => w.length >= 4);
-  const domainWords = intentWords.filter((w) => !silenceStopwords.has(w));
-  if (domainWords.length < 3) return false;
 
   const sourceRoots = discovery.sourceRoots ?? (discovery.sourceRoot ? discovery.sourceRoot.split(',') : ['src']);
   const coveredSubdirs = new Set();
@@ -50,6 +55,12 @@ export function shouldShowTopography({
     }
   }
   if (coveredSubdirs.size > 1) return false;
+
+  const intentWords = stripDiacritics(intent)
+    .split(/[^a-z0-9_$-]+/i)
+    .filter((w) => w.length >= 4);
+  const domainWords = intentWords.filter((w) => !silenceStopwords.has(w));
+  if (domainWords.length === 0) return true;
 
   const deliveredContent = sourceEvidence.map((e) => (e.content ?? '').toLowerCase()).join(' ');
   const coveredWordsCount = domainWords.filter((dw) => deliveredContent.includes(dw)).length;
@@ -73,7 +84,10 @@ export function buildTopographicalMap(workspaceSkeleton, maxSymbolsPerFile = 2, 
   const queuesByDir = new Map();
   for (const [path, syms] of symbolsByPath.entries()) {
     const exported = syms.filter((s) => s.exported);
-    const chosen = (exported.length > 0 ? exported : syms).slice(0, maxSymbolsPerFile).map((s) => s.name);
+    const pool = [...(exported.length > 0 ? exported : syms)].sort(
+      (a, b) => (symbolKindPriority[a.kind] ?? 9) - (symbolKindPriority[b.kind] ?? 9),
+    );
+    const chosen = pool.slice(0, maxSymbolsPerFile).map((s) => s.name);
     if (chosen.length === 0) continue;
     const dir = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '.';
     if (!queuesByDir.has(dir)) queuesByDir.set(dir, []);

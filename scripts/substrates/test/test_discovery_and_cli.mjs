@@ -8,8 +8,9 @@ import { loadArchitectureRules } from '../../lib/architecture_rules.mjs';
 import { buildDemandBrief, renderBriefMarkdown } from '../../lib/brief_renderer.mjs';
 import { extractScenarioIds, verifyContractMarkdown, writeContractVerificationStamp } from '../../lib/contract_verifier.mjs';
 import { evaluateGuardPath } from '../../lib/path_guard.mjs';
-import { runProductCheck } from '../../lib/product_checker.mjs';
+import { formatCheckReport, runProductCheck } from '../../lib/product_checker.mjs';
 import { inspectHarnessDiagnostics } from '../../lib/project_onboarding.mjs';
+import { buildSourceEvidence, isFallbackOnlyEvidence } from '../../lib/source_evidence.mjs';
 import { buildTopographicalMap, shouldShowTopography } from '../../lib/topography.mjs';
 import { inspectWorkspaceFreshness, isProtectedPath, observeWorkspace, resolveSourceRoots } from '../../lib/workspace_observer.mjs';
 import { inspectTestFileAssertions } from '../../lib/workspace_skeleton.mjs';
@@ -1433,9 +1434,10 @@ try {
           'scripts/lib/canonical_json.mjs', 'scripts/lib/contract_verifier.mjs', 'scripts/lib/issue_intake.mjs',
           'scripts/lib/node_test_reporter.mjs', 'scripts/lib/path_guard.mjs', 'scripts/lib/product_checker.mjs',
           'scripts/lib/project_onboarding.mjs',
-          'scripts/lib/source_evidence.mjs', 'scripts/lib/topography.mjs', 'scripts/lib/workspace_observer.mjs',
-          'scripts/lib/workspace_skeleton.mjs', 'scripts/substrates/test/test_discovery_and_cli.mjs',
-          'scripts/substrates/test/test_issue_intake.mjs', 'scripts/substrates/test/test_workspace_skeleton.mjs',
+          'scripts/lib/source_evidence.mjs', 'scripts/lib/topography.mjs', 'scripts/lib/ts_resolver.mjs',
+          'scripts/lib/workspace_observer.mjs', 'scripts/lib/workspace_skeleton.mjs',
+          'scripts/substrates/test/test_discovery_and_cli.mjs', 'scripts/substrates/test/test_issue_intake.mjs',
+          'scripts/substrates/test/test_ts_resolver.mjs', 'scripts/substrates/test/test_workspace_skeleton.mjs',
         ]],
       });
       assert.equal(greenRes.ok, true, `Expected greenfield commitless repo to pass, got: ${JSON.stringify(greenRes.results)}`);
@@ -2312,6 +2314,261 @@ try {
       process.stdout.write('  PASS: Turn-efficiency DX (AST structural scanner, line counts, [novo] hint) verified\n');
     } finally {
       rmSync(effRepo, { recursive: true, force: true });
+    }
+  }
+
+  // 24. Etapa 2 (Precision-First): --files estrito (small & large), silêncio explícito sem ENTRYPOINT_PREFIX, vacuidade e topografia por tipo
+  {
+    // (a) Vacuidade em isFallbackOnlyEvidence([])
+    assert.equal(isFallbackOnlyEvidence([]), false, 'Empty evidence must NOT be treated as fallback-only by vacuity');
+    assert.equal(isFallbackOnlyEvidence([{ selection: 'FULL_SOURCE' }]), true);
+    assert.equal(isFallbackOnlyEvidence([{ selection: 'ENTRYPOINT_PREFIX' }]), true);
+    assert.equal(isFallbackOnlyEvidence([{ selection: 'FULL_FILE' }]), false);
+
+    // (b) --files estrito em smallWorkspace vs menção em prosa
+    const smallRepo = mkdtempSync(resolve(tmpdir(), 'aegis-strict-small-'));
+    try {
+      mkdirSync(resolve(smallRepo, 'src'), { recursive: true });
+      writeFileSync(resolve(smallRepo, 'src/index.ts'), 'export function bootApp() { return 1; }\n');
+      writeFileSync(resolve(smallRepo, 'src/only_me.ts'), 'export function selectWidget() { return "ok"; }\n');
+      writeFileSync(resolve(smallRepo, 'src/crypto.ts'), 'export function encryptSecret(v: string) { return v; }\n');
+      const obs = observeWorkspace(smallRepo);
+
+      const strictBrief = buildDemandBrief({
+        repositoryRoot: smallRepo,
+        intent: 'revisar encryptSecret em src/crypto.ts',
+        workspaceObservation: obs,
+        explicitTargetPaths: ['src/only_me.ts'],
+      });
+      assert.deepEqual(
+        strictBrief.coverage.excerptedPaths,
+        ['src/only_me.ts'],
+        'Strict --files in smallWorkspace must NOT pull entrypoints or prose-mentioned files',
+      );
+
+      const proseBrief = buildDemandBrief({
+        repositoryRoot: smallRepo,
+        intent: 'revisar encryptSecret em src/crypto.ts',
+        workspaceObservation: obs,
+      });
+      assert.ok(
+        proseBrief.coverage.excerptedPaths.includes('src/crypto.ts'),
+        'Without --files, prose-mentioned path must still be discovered normally',
+      );
+    } finally {
+      rmSync(smallRepo, { recursive: true, force: true });
+    }
+
+    // (c) --files estrito em large workspace + silêncio explícito sem ENTRYPOINT_PREFIX + demanda curta (< 3 palavras)
+    const largeRepo = mkdtempSync(resolve(tmpdir(), 'aegis-strict-large-'));
+    try {
+      mkdirSync(resolve(largeRepo, 'src'), { recursive: true });
+      const pad = `// ${'x'.repeat(200)}\n`.repeat(45); // ~9 KB por arquivo (> 14.3 KB total)
+      writeFileSync(resolve(largeRepo, 'src/index.ts'), `${pad}export function mainEntry() { return 0; }\n`);
+      writeFileSync(resolve(largeRepo, 'src/selectors.ts'), `${pad}export const RATE = 1;\nexport function getScore() { return RATE; }\n`);
+      writeFileSync(resolve(largeRepo, 'src/crypto.ts'), `${pad}export function encryptPayload(s: string) { return s; }\n`);
+      const obs = observeWorkspace(largeRepo);
+
+      const strictLarge = buildDemandBrief({
+        repositoryRoot: largeRepo,
+        intent: 'alterar encryptPayload em src/crypto.ts',
+        workspaceObservation: obs,
+        explicitTargetPaths: ['src/selectors.ts'],
+      });
+      assert.deepEqual(strictLarge.coverage.excerptedPaths, ['src/selectors.ts']);
+      assert.deepEqual(strictLarge.coverage.nextCandidates, []);
+      assert.equal(strictLarge.topography, null);
+
+      const silenceCtx = { hasStrongMatch: false, lexicalSilence: false, rankedCandidatesOut: [] };
+      const silentEv = buildSourceEvidence(largeRepo, { intent: 'auditoria geral', discovery: obs.discovery }, obs, [], silenceCtx);
+      assert.deepEqual(silentEv, [], 'Large-workspace lexical silence must return [] without ENTRYPOINT_PREFIX');
+      assert.equal(silenceCtx.lexicalSilence, true);
+
+      const shortSilentBrief = buildDemandBrief({
+        repositoryRoot: largeRepo,
+        intent: 'auditoria geral',
+        workspaceObservation: obs,
+      });
+      assert.deepEqual(shortSilentBrief.coverage.excerptedPaths, []);
+      assert.ok(shortSilentBrief.topography && Object.keys(shortSilentBrief.topography).length >= 2);
+      assert.equal(
+        shouldShowTopography({
+          intent: 'revisar ux',
+          discovery: obs.discovery,
+          sourceEvidence: [{ path: 'src/selectors.ts', selection: 'FULL_FILE', content: 'export const RATE = 1;' }],
+        }),
+        true,
+        'Short (< 3 domain words) uncovered demand must fall back cleanly to topography',
+      );
+    } finally {
+      rmSync(largeRepo, { recursive: true, force: true });
+    }
+
+    // (d) Topografia ordenada por tipo: FUNCTION -> CLASS -> CONST -> INTERFACE
+    const sortedTopo = buildTopographicalMap({
+      symbols: [
+        { path: 'src/core/mod.ts', name: 'ModConfig', kind: 'INTERFACE', exported: true },
+        { path: 'src/core/mod.ts', name: 'MAX_ITEMS', kind: 'CONST', exported: true },
+        { path: 'src/core/mod.ts', name: 'ModEngine', kind: 'CLASS', exported: true },
+        { path: 'src/core/mod.ts', name: 'runEngine', kind: 'FUNCTION', exported: true },
+      ],
+    }, 2, 150);
+    assert.deepEqual(sortedTopo['src/core/mod.ts'], ['runEngine', 'ModEngine']);
+
+    process.stdout.write('  PASS: Precision-First (--files strict, explicit silence, vacuity fix, kind-sorted topography) verified\n');
+  }
+
+  // 25. Etapa 3: code + fixHint estruturados em path_guard, product_checker, aegis_cli e .agents/aegis_hook.mjs (PreToolUse + Stop)
+  {
+    const hintRepo = mkdtempSync(resolve(tmpdir(), 'aegis-fixhint-'));
+    try {
+      mkdirSync(resolve(hintRepo, 'src'), { recursive: true });
+      mkdirSync(resolve(hintRepo, '.agents'), { recursive: true });
+      mkdirSync(resolve(hintRepo, '.harness/config'), { recursive: true });
+      mkdirSync(resolve(hintRepo, '.harness/runtime'), { recursive: true });
+      cpSync(resolve(rootDir, 'scripts'), resolve(hintRepo, 'scripts'), { recursive: true });
+      cpSync(resolve(rootDir, '.agents/aegis_hook.mjs'), resolve(hintRepo, '.agents/aegis_hook.mjs'));
+      writeFileSync(resolve(hintRepo, '.harness/config/project.json'), `${JSON.stringify({
+        sourceRoots: ['src'],
+        protectedPaths: ['src/locked.ts'],
+        typecheckCommand: null,
+        lintCommand: null,
+        testCommand: null,
+      }, null, 2)}\n`);
+      writeFileSync(resolve(hintRepo, '.gitignore'), 'node_modules/\n.harness/runtime/\n');
+      writeFileSync(resolve(hintRepo, 'src/ok.ts'), 'export const ok = 1;\n');
+      writeFileSync(resolve(hintRepo, 'src/other.ts'), 'export const other = 2;\n');
+      writeFileSync(resolve(hintRepo, 'src/locked.ts'), 'export const locked = 3;\n');
+
+      execFileSync('git', ['init', '-q'], { cwd: hintRepo });
+      execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: hintRepo });
+      execFileSync('git', ['config', 'user.name', 'Test'], { cwd: hintRepo });
+      execFileSync('git', ['add', '.'], { cwd: hintRepo });
+      execFileSync('git', ['commit', '-q', '-m', 'init'], { cwd: hintRepo });
+      symlinkSync(resolve(rootDir, 'node_modules'), resolve(hintRepo, 'node_modules'));
+
+      const contractPath = resolve(hintRepo, '.harness/runtime/contract.md');
+      const stampPath = resolve(hintRepo, '.harness/runtime/contract-verified.json');
+      const hookPath = resolve(hintRepo, '.agents/aegis_hook.mjs');
+      const cliPath = resolve(hintRepo, 'scripts/aegis_cli.mjs');
+
+      // (a) path_guard: códigos estáveis + fixHint em 1 linha sem quebrar reason
+      const missingContract = evaluateGuardPath({ repositoryRoot: hintRepo, targetPath: 'src/ok.ts', contractPath });
+      assert.equal(missingContract.allowed, false);
+      assert.equal(missingContract.code, 'CONTRACT_MISSING');
+      assert.ok(missingContract.fixHint && !missingContract.fixHint.includes('\n'));
+      assert.ok(missingContract.reason.includes('Sem contract.md ativo'));
+
+      const protectedHit = evaluateGuardPath({ repositoryRoot: hintRepo, targetPath: 'src/locked.ts', contractPath });
+      assert.equal(protectedHit.allowed, false);
+      assert.equal(protectedHit.code, 'PROTECTED_PATH');
+      assert.ok(protectedHit.fixHint && !protectedHit.fixHint.includes('\n'));
+
+      const draftAllow = evaluateGuardPath({ repositoryRoot: hintRepo, targetPath: '.harness/runtime/contract.md', contractPath });
+      assert.equal(draftAllow.allowed, true);
+      assert.equal(draftAllow.code, 'CONTRACT_DRAFT_ALLOWED');
+      assert.equal(draftAllow.fixHint, null);
+
+      writeFileSync(contractPath, [
+        '# Contrato',
+        '## Escopo',
+        'Ajustar ok em src/ok.ts.',
+        '## Arquivos',
+        '- `src/ok.ts`',
+        '## Casos de prova',
+        '### AC-1: Valor',
+        '- Dado: ok definido',
+        '- Quando: lido',
+        '- Então: retorna 1',
+        '### AC-2: Limite',
+        '- Dado: ok verificado',
+        '- Quando: comparado com 0',
+        '- Então: permanece positivo',
+      ].join('\n') + '\n');
+
+      const unsealed = evaluateGuardPath({ repositoryRoot: hintRepo, targetPath: 'src/ok.ts', contractPath, contractVerifiedPath: stampPath });
+      assert.equal(unsealed.allowed, false);
+      assert.equal(unsealed.code, 'CONTRACT_UNSEALED');
+      assert.ok(unsealed.fixHint.includes('--dry-run'));
+
+      // (b) aegis_cli guard-path --json e stderr em texto carregam code + fixHint
+      let cliGuardJson = null;
+      try {
+        execFileSync(process.execPath, [cliPath, 'guard-path', 'src/ok.ts', '--json'], { cwd: hintRepo, env: humanEnvFor(hintRepo), encoding: 'utf8', stdio: 'pipe' });
+      } catch (err) {
+        cliGuardJson = JSON.parse(String(err.stdout || '{}'));
+      }
+      assert.equal(cliGuardJson?.code, 'CONTRACT_UNSEALED');
+      assert.ok(typeof cliGuardJson?.fixHint === 'string' && cliGuardJson.fixHint.length > 0);
+
+      let cliGuardErr = '';
+      try {
+        execFileSync(process.execPath, [cliPath, 'guard-path', 'src/ok.ts'], { cwd: hintRepo, env: humanEnvFor(hintRepo), encoding: 'utf8', stdio: 'pipe' });
+      } catch (err) {
+        cliGuardErr = String(err.stderr || '');
+      }
+      assert.ok(cliGuardErr.includes('[CONTRACT_UNSEALED]') && cliGuardErr.includes('| Ação:'));
+
+      // (c) PreToolUse hook devolve code + fixHint estruturados (edit_file, run_command, JSON malformado)
+      const evalHook = (inputObj) => JSON.parse(execFileSync(process.execPath, [hookPath], {
+        cwd: hintRepo,
+        input: typeof inputObj === 'string' ? inputObj : JSON.stringify(inputObj),
+        encoding: 'utf8',
+      }));
+
+      const hookUnsealed = evalHook({ hookEventName: 'PreToolUse', toolCall: { name: 'edit_file', args: { Path: resolve(hintRepo, 'src/ok.ts') } } });
+      assert.equal(hookUnsealed.decision, 'deny');
+      assert.equal(hookUnsealed.code, 'CONTRACT_UNSEALED');
+      assert.ok(hookUnsealed.fixHint && !hookUnsealed.fixHint.includes('\n'));
+      assert.ok(hookUnsealed.reason.includes('[CONTRACT_UNSEALED]') && hookUnsealed.reason.includes('| Ação:'));
+
+      const hookVerify = evalHook({ hookEventName: 'PreToolUse', toolCall: { name: 'run_command', args: { CommandLine: './aegis verify-contract' } } });
+      assert.equal(hookVerify.decision, 'deny');
+      assert.equal(hookVerify.code, 'HUMAN_SEAL_REQUIRED');
+      assert.ok(hookVerify.fixHint && hookVerify.reason.includes('Aprovação humana obrigatória'));
+
+      const hookStamp = evalHook({ hookEventName: 'PreToolUse', toolCall: { name: 'run_command', args: { CommandLine: "echo '{}' > .harness/runtime/contract-verified.json" } } });
+      assert.equal(hookStamp.decision, 'deny');
+      assert.equal(hookStamp.code, 'STAMP_WRITE_FORBIDDEN');
+      assert.ok(hookStamp.fixHint);
+
+      const hookBadJson = evalHook('{not-json');
+      assert.equal(hookBadJson.decision, 'deny');
+      assert.equal(hookBadJson.code, 'INVALID_HOOK_JSON');
+      assert.ok(hookBadJson.fixHint);
+
+      // (d) Sela contrato, viola escopo editando src/other.ts -> product_checker + formatCheckReport + Stop hook emitem SCOPE_VIOLATION + fixHint
+      execFileSync(process.execPath, [cliPath, 'verify-contract'], { cwd: hintRepo, env: humanEnvFor(hintRepo), encoding: 'utf8' });
+
+      const outsideScope = evaluateGuardPath({ repositoryRoot: hintRepo, targetPath: 'src/other.ts', contractPath, contractVerifiedPath: stampPath });
+      assert.equal(outsideScope.allowed, false);
+      assert.equal(outsideScope.code, 'OUTSIDE_CONTRACT_SCOPE');
+      assert.ok(outsideScope.fixHint.includes('src/other.ts'));
+
+      writeFileSync(resolve(hintRepo, 'src/other.ts'), 'export const other = 999;\n');
+      const checkReport = runProductCheck({ repositoryRoot: hintRepo, contractPath });
+      assert.equal(checkReport.ok, false);
+      const scopeStep = checkReport.results.find((r) => r.name === 'scope');
+      assert.equal(scopeStep?.code, 'SCOPE_VIOLATION');
+      assert.ok(scopeStep?.fixHint && !scopeStep.fixHint.includes('\n'));
+      assert.ok(scopeStep?.summary.includes('violação'));
+      assert.ok(formatCheckReport(checkReport).includes('Ação [SCOPE_VIOLATION]:'));
+
+      const stopFail = evalHook({
+        hookEventName: 'Stop',
+        terminationReason: 'NO_TOOL_CALL',
+        executionNum: 0,
+        continuationActive: false,
+      });
+      assert.equal(stopFail.decision, 'continue');
+      assert.equal(stopFail.code, 'SCOPE_VIOLATION');
+      assert.deepEqual(stopFail.codes, ['SCOPE_VIOLATION']);
+      assert.ok(stopFail.fixHint && !stopFail.fixHint.includes('\n'));
+      assert.ok(stopFail.reason.includes('[AEGIS][CHECK] FAIL [SCOPE_VIOLATION]') && stopFail.reason.includes('| Ação:'));
+
+      process.stdout.write('  PASS: Structured code + 1-line fixHint (path_guard, product_checker, CLI, PreToolUse & Stop hooks) verified\n');
+    } finally {
+      rmSync(hintRepo, { recursive: true, force: true });
     }
   }
 } finally {

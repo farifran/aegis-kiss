@@ -27,8 +27,8 @@
       "theory": "T1-true-positive-control",
       "expectedFiles": ["src/askesis/services/crypto.ts", "src/askesis/services/sync.worker.ts"],
       "expectedCallers": [
-        { "symbol": "encrypt", "definedIn": "src/askesis/services/crypto.ts", "locations": ["src/askesis/services/sync.worker.ts:L13", "src/askesis/services/sync.worker.ts:L39"] },
-        { "symbol": "decrypt", "definedIn": "src/askesis/services/crypto.ts", "locations": ["src/askesis/services/sync.worker.ts:L13", "src/askesis/services/sync.worker.ts:L48"] }
+        { "symbol": "encrypt", "definedIn": "src/askesis/services/crypto.ts", "locations": ["src/askesis/services/sync.worker.ts:L13", "src/askesis/services/sync.worker.ts:L41"] },
+        { "symbol": "decrypt", "definedIn": "src/askesis/services/crypto.ts", "locations": ["src/askesis/services/sync.worker.ts:L13", "src/askesis/services/sync.worker.ts:L49"] }
       ],
       "forbiddenCallers": [],
       "maxTestCallerLocations": 0,
@@ -98,7 +98,7 @@
       "expectedFiles": ["src/askesis/services/crypto.ts"],
       "expectNotDiscovered": ["src/askesis/api/inexistente.ts"],
       "expectedCallers": [
-        { "symbol": "encrypt", "definedIn": "src/askesis/services/crypto.ts", "locations": ["src/askesis/services/sync.worker.ts:L39"] }
+        { "symbol": "encrypt", "definedIn": "src/askesis/services/crypto.ts", "locations": ["src/askesis/services/sync.worker.ts:L41"] }
       ],
       "forbiddenCallers": [],
       "notes": "Caminho explícito força excerpt; caminho citado mas inexistente deve ser reportado em referencedPathsNotDiscovered."
@@ -109,7 +109,7 @@
       "theory": "T7-prod-first",
       "expectedFiles": ["src/askesis/services/crypto.ts", "src/askesis/services/sync.worker.ts"],
       "expectedCallers": [
-        { "symbol": "encrypt", "definedIn": "src/askesis/services/crypto.ts", "locations": ["src/askesis/services/sync.worker.ts:L39"] }
+        { "symbol": "encrypt", "definedIn": "src/askesis/services/crypto.ts", "locations": ["src/askesis/services/sync.worker.ts:L41"] }
       ],
       "forbiddenCallers": [],
       "maxTestCallerLocations": 0,
@@ -126,6 +126,27 @@
       ],
       "forbiddenCallers": [],
       "notes": "Demanda de eficiência: brief, bytes e latência são comparados entre baseline e opções. O corte de tokens frontier mora no teto de 14.336 B, não na semântica."
+    },
+    {
+      "id": "D-11",
+      "intent": "revisar criptografia e sincronizacao em nuvem no modal",
+      "theory": "T9-strict-explicit-files",
+      "explicitFiles": ["src/askesis/services/selectors.ts"],
+      "expectedFiles": ["src/askesis/services/selectors.ts"],
+      "forbiddenFiles": ["src/askesis/services/crypto.ts", "src/askesis/services/cloud.ts", "src/askesis/render/modals.ts"],
+      "expectedCallers": [],
+      "forbiddenCallers": [],
+      "notes": "Flag --files (explicitFiles) deve ser estrita: entrega exclusivamente os arquivos solicitados sem expansão heurística para termos da prosa."
+    },
+    {
+      "id": "D-12",
+      "intent": "auditoria geral",
+      "theory": "T10-short-lexical-silence",
+      "expectedFiles": [],
+      "expectTopography": true,
+      "expectedCallers": [],
+      "forbiddenCallers": [],
+      "notes": "Demanda curta (< 3 palavras de domínio) sob silêncio léxico deve cair limpa no mapa topográfico com 0 arquivos excerptados (sem ENTRYPOINT_PREFIX)."
     }
   ]
 }

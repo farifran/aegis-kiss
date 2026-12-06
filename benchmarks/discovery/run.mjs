@@ -4,8 +4,12 @@
 // Uso (na raiz do repo):
 //   node benchmarks/discovery/run.mjs [--demand D-01] [--root .]
 // Saída: JSON com métricas por demanda + agregado. Exit 0 (medição, não gate).
-import { readFileSync, existsSync } from 'node:fs';
+import { Buffer } from 'node:buffer';
+import console from 'node:console';
+import { readFileSync } from 'node:fs';
 import { dirname, posix, resolve } from 'node:path';
+import { performance } from 'node:perf_hooks';
+import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { observeWorkspace } from '../../scripts/lib/workspace_observer.mjs';
 import { buildDemandBrief, renderBriefMarkdown } from '../../scripts/lib/brief_renderer.mjs';
@@ -25,6 +29,11 @@ const workspaceObservation = observeWorkspace(repoRoot, {});
 const observeMs = Math.round(performance.now() - tObserve0);
 
 const observed = new Set(workspaceObservation.discovery.files.map((f) => f.path));
+const symbolKindByKey = new Map();
+for (const s of workspaceObservation.discovery.workspaceSkeleton?.symbols ?? []) {
+  const key = `${s.path}\0${s.name}`;
+  if (!symbolKindByKey.has(key)) symbolKindByKey.set(key, s.kind);
+}
 function resolveLocal(from, spec) {
   if (!spec.startsWith('.')) return null;
   const base = posix.normalize(posix.join(posix.dirname(from), spec)).replace(/\.(js|mjs|cjs|ts|tsx)$/, '');
@@ -48,7 +57,12 @@ function callerMap(brief) {
 const rows = [];
 for (const d of demands) {
   const t0 = performance.now();
-  const brief = buildDemandBrief({ repositoryRoot: repoRoot, intent: d.intent, workspaceObservation });
+  const brief = buildDemandBrief({
+    repositoryRoot: repoRoot,
+    intent: d.intent,
+    workspaceObservation,
+    explicitTargetPaths: d.explicitFiles ?? [],
+  });
   const latencyMs = Math.round(performance.now() - t0);
   const md = renderBriefMarkdown(brief);
   const briefBytes = Buffer.byteLength(md, 'utf8');
@@ -60,7 +74,12 @@ for (const d of demands) {
   const expectedHits = (d.expectedCallers ?? []).flatMap((e) => hasCaller(e.symbol, e.definedIn, e.locations).map((l) => `${e.symbol}@${l}`));
   const expectedTotal = (d.expectedCallers ?? []).reduce((a, e) => a + e.locations.length, 0);
   const forbiddenHits = (d.forbiddenCallers ?? []).flatMap((e) => hasCaller(e.symbol, e.definedIn, e.locations).map((l) => `${e.symbol}@${l}`));
-  const recall = d.expectedFiles.length ? d.expectedFiles.filter((f) => excerpted.has(f)).length / d.expectedFiles.length : null;
+  const expectedFileHits = d.expectedFiles.filter((f) => excerpted.has(f)).length;
+  const recall = d.expectedFiles.length ? +(expectedFileHits / d.expectedFiles.length).toFixed(2) : null;
+  const excerptPrecision = d.expectedFiles.length
+    ? (brief.coverage.excerptedPaths.length > 0 ? +(expectedFileHits / brief.coverage.excerptedPaths.length).toFixed(2) : 0)
+    : null;
+  const forbiddenFileHitsList = (d.forbiddenFiles ?? []).filter((f) => excerpted.has(f));
   const testCallerLocations = brief.directCallers.flatMap((c) => c.locations).filter((l) => /\.test\.ts:L\d+$/.test(l)).length;
   const unlinked = [];
   for (const c of brief.directCallers) for (const l of c.locations) if (isImportUnlinked(c.symbol, c.definedIn, l)) unlinked.push(`${c.symbol}@${l}`);
@@ -68,11 +87,25 @@ for (const d of demands) {
   for (const c of brief.directCallers) definedInCounts.set(c.definedIn, (definedInCounts.get(c.definedIn) ?? 0) + 1);
   const hubMaxShare = brief.directCallers.length ? Math.max(...definedInCounts.values()) / brief.directCallers.length : 0;
   const securityFound = (d.securityFiles ?? []).filter((f) => excerpted.has(f)).length;
+  const topoEntries = brief.topography ? Object.entries(brief.topography) : [];
+  const topographyFiles = topoEntries.length;
+  const topographySymbols = topoEntries.reduce((a, [, names]) => a + names.length, 0);
+  const topoFnClassCount = topoEntries.reduce((a, [fp, names]) => (
+    a + names.filter((n) => {
+      const k = symbolKindByKey.get(`${fp}\0${n}`);
+      return k === 'FUNCTION' || k === 'CLASS';
+    }).length
+  ), 0);
+  const topographyFnClassShare = topographySymbols > 0 ? +(topoFnClassCount / topographySymbols).toFixed(2) : null;
 
   rows.push({
     id: d.id, theory: d.theory, latencyMs, briefBytes, estTokens: Math.round(briefBytes / 4),
     excerpted: brief.coverage.excerptedPaths.length, topography: Boolean(brief.topography),
-    recall, expectedCallerHits: expectedHits.length, expectedCallerTotal: expectedTotal,
+    topographyFiles, topographySymbols, topographyFnClassShare,
+    recall, excerptPrecision,
+    forbiddenFileHits: forbiddenFileHitsList.length,
+    ...(forbiddenFileHitsList.length > 0 ? { forbiddenFileHitsList } : {}),
+    expectedCallerHits: expectedHits.length, expectedCallerTotal: expectedTotal,
     forbiddenHits: forbiddenHits.length, forbiddenHitsList: forbiddenHits,
     testCallerLocations, unlinkedProxy: unlinked.length, unlinkedList: unlinked,
     hubMaxShare: +hubMaxShare.toFixed(2), securityFilesFound: (d.securityFiles ?? []).length ? securityFound : undefined,
@@ -82,6 +115,8 @@ for (const d of demands) {
 }
 
 const sum = (f) => rows.reduce((a, r) => a + (f(r) ?? 0), 0);
+const precRows = rows.filter((r) => r.excerptPrecision !== null);
+const topoRows = rows.filter((r) => r.topography && r.topographyFnClassShare !== null);
 console.log(JSON.stringify({
   observeMs,
   files: workspaceObservation.discovery.files.length,
@@ -90,6 +125,11 @@ console.log(JSON.stringify({
     briefBytes: sum((r) => r.briefBytes),
     estTokens: sum((r) => r.estTokens),
     meanLatencyMs: Math.round(rows.reduce((a, r) => a + r.latencyMs, 0) / rows.length),
+    meanExcerptPrecision: precRows.length ? +(precRows.reduce((a, r) => a + r.excerptPrecision, 0) / precRows.length).toFixed(2) : null,
+    forbiddenFileHits: sum((r) => r.forbiddenFileHits),
+    topographyDemands: topoRows.length,
+    meanTopographyFiles: topoRows.length ? Math.round(topoRows.reduce((a, r) => a + r.topographyFiles, 0) / topoRows.length) : 0,
+    meanTopographyFnClassShare: topoRows.length ? +(topoRows.reduce((a, r) => a + r.topographyFnClassShare, 0) / topoRows.length).toFixed(2) : null,
     forbiddenHits: sum((r) => r.forbiddenHits),
     expectedCallerHits: sum((r) => r.expectedCallerHits),
     expectedCallerTotal: sum((r) => r.expectedCallerTotal),

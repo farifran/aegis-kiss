@@ -11,6 +11,7 @@ import {
   resolveDiscoveryScope,
 } from './source_evidence.mjs';
 import { buildTopographicalMap, shouldShowTopography } from './topography.mjs';
+import { createWorkspaceTsResolver, isTsResolvablePath } from './ts_resolver.mjs';
 import { extractAstIdentifierLines, extractAstImports, loadTsconfigPathAliases, scanStructuralIntentMatches } from './workspace_skeleton.mjs';
 
 const codeLangByExt = { '.ts': 'ts', '.tsx': 'ts', '.mts': 'ts', '.cts': 'ts', '.js': 'js', '.jsx': 'js', '.mjs': 'js', '.cjs': 'js', '.py': 'python', '.sh': 'bash', '.bash': 'bash', '.json': 'json' };
@@ -103,8 +104,17 @@ function collectOneHopImportSignatures({ repositoryRoot = null, sourceEvidence, 
   return collected;
 }
 
-// Localiza chamadores/referências reais de 1 nível via AST, priorizando produção sobre testes.
-function collectDirectCallers({ sourceEvidence, observedTextPaths, sourceBytesByPath, workspaceSkeleton, maxSymbols = 8, maxLocationsPerSymbol = 3 }) {
+// Localiza chamadores/referências reais de 1 nível via TypeChecker TS (fallback AST/léxico fora de TS), priorizando produção sobre testes.
+function collectDirectCallers({
+  repositoryRoot = null,
+  sourceEvidence,
+  observedTextPaths,
+  sourceBytesByPath,
+  workspaceSkeleton,
+  snapshotDigest = null,
+  maxSymbols = 8,
+  maxLocationsPerSymbol = 3,
+}) {
   if (!workspaceSkeleton?.symbols || !sourceBytesByPath) return [];
   const pathOrder = new Map();
   for (const { path: p } of sourceEvidence) if (!isEntrypointPath(p) && !pathOrder.has(p)) pathOrder.set(p, pathOrder.size);
@@ -136,6 +146,10 @@ function collectDirectCallers({ sourceEvidence, observedTextPaths, sourceBytesBy
     if (ids === undefined) { ids = extractAstIdentifierLines(p, getText(p)); astCache.set(p, ids); }
     return ids;
   };
+  const hasTsTargets = targetSymbols.some((s) => isTsResolvablePath(s.path));
+  const tsResolver = hasTsTargets
+    ? createWorkspaceTsResolver({ repositoryRoot, observedTextPaths, sourceBytesByPath, snapshotDigest })
+    : null;
 
   // Pré-índice lexical em 1 única passada O(bytes) para evitar O(símbolos * arquivos * bytes) e parsear AST sob demanda.
   const prodByName = new Map();
@@ -158,8 +172,9 @@ function collectDirectCallers({ sourceEvidence, observedTextPaths, sourceBytesBy
     const locs = [];
     for (const otherPath of bucket.get(sym.name) ?? []) {
       if (otherPath === sym.path) continue;
-      const lines = getAstIds(otherPath).get(sym.name);
-      if (!lines) continue;
+      const resolvedLines = tsResolver?.findReferenceLines(sym.name, sym.path, otherPath) ?? null;
+      const lines = resolvedLines !== null ? resolvedLines : getAstIds(otherPath).get(sym.name);
+      if (!lines || lines.length === 0) continue;
       let perFile = 0;
       for (const line of lines) {
         locs.push(`${otherPath}:L${line}`);
@@ -261,12 +276,18 @@ export function buildDemandBrief({ repositoryRoot, intent, workspaceObservation,
   const { targetDirs, targetPrefixes, explicitFilePaths } = resolveDiscoveryScope(textFiles, intent, null, sourceRoots);
 
   const rankedCandidatesOut = [];
-  const discoveryCtx = { targetDirs, targetPrefixes, explicitFilePaths, rankedCandidatesOut, hasStrongMatch: false };
+  const discoveryCtx = { targetDirs, targetPrefixes, explicitFilePaths, rankedCandidatesOut, hasStrongMatch: false, lexicalSilence: false };
   let sourceEvidence = buildSourceEvidence(
     repositoryRoot, { intent, discovery }, workspaceObservation, explicitTargetPaths, discoveryCtx,
   );
 
-  const topography = !discoveryCtx.hasStrongMatch && shouldShowTopography({ intent, discovery, sourceEvidence, explicitTargetPaths })
+  const topography = !discoveryCtx.hasStrongMatch && shouldShowTopography({
+    intent,
+    discovery,
+    sourceEvidence,
+    explicitTargetPaths,
+    lexicalSilence: discoveryCtx.lexicalSilence,
+  })
     ? buildTopographicalMap(discovery.workspaceSkeleton, 2, 150)
     : null;
   if (topography && !discoveryCtx.hasStrongMatch) {
@@ -284,7 +305,12 @@ export function buildDemandBrief({ repositoryRoot, intent, workspaceObservation,
     repositoryRoot, sourceEvidence, observedTextPaths, sourceBytesByPath, workspaceSkeleton: discovery.workspaceSkeleton, fullSourcePaths,
   });
   const directCallers = collectDirectCallers({
-    sourceEvidence, observedTextPaths, sourceBytesByPath, workspaceSkeleton: discovery.workspaceSkeleton,
+    repositoryRoot,
+    sourceEvidence,
+    observedTextPaths,
+    sourceBytesByPath,
+    workspaceSkeleton: discovery.workspaceSkeleton,
+    snapshotDigest: discovery.sourceSnapshotDigest,
   });
 
   // Seção 3 deduplicada contra integrais e directImports; inclui mapa de funções ocultas de mega-arquivos truncados.

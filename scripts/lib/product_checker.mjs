@@ -808,9 +808,13 @@ export function runProductCheck({
       results.push({
         name: 'scope',
         ok: scope.ok,
+        code: scope.ok ? 'PASS' : 'SCOPE_VIOLATION',
         summary: scope.ok
           ? `${scope.changedProductFiles.length} arquivo(s) de produto dentro da fronteira (${effectiveRoots.join(', ')}/)`
           : `${scope.violations.length} violação(ões) de escopo/fronteira`,
+        fixHint: scope.ok
+          ? null
+          : 'Reverta alterações fora da fronteira/contrato ou atualize ## Arquivos no contract.md e peça ao humano para re-selar.',
         details: scope.violations,
       });
       if (!scope.ok) {
@@ -840,7 +844,11 @@ export function runProductCheck({
       results.push({
         name: 'diff_guard',
         ok: diffGuard.ok,
+        code: diffGuard.ok ? 'PASS' : 'DIFF_GUARD_VIOLATION',
         summary: diffGuard.ok ? 'limpo (sem supressões cegas no diff)' : `${diffGuard.violations.length} violação(ões) no diff`,
+        fixHint: diffGuard.ok
+          ? null
+          : 'Remova supressões cegas (eslint-disable/@ts-ignore/@ts-nocheck) das linhas adicionadas e corrija a causa raiz.',
         details: diffGuard.violations,
       });
     }
@@ -865,7 +873,9 @@ export function runProductCheck({
       results.push({
         name: 'typecheck',
         ok: res.ok,
+        code: res.ok ? 'PASS' : 'TYPECHECK_FAILED',
         summary: res.ok ? '0 erros de tipo' : 'erros de tipo',
+        fixHint: res.ok ? null : 'Corrija os erros de tipo reportados e revalide com ./aegis check.',
         details: res.ok ? [] : compactErrorLines(res.output),
       });
     } else if (tsFiles.length > 0) {
@@ -875,7 +885,9 @@ export function runProductCheck({
         results.push({
           name: 'typecheck',
           ok: false,
+          code: 'TYPECHECK_CONFIG_MISSING',
           summary: 'tsconfig ausente',
+          fixHint: 'Adicione tsconfig.json/tsconfig.app.json ou configure typecheckCommand em .harness/config/project.json.',
           details: ['Arquivos TypeScript encontrados, mas nem tsconfig.json nem tsconfig.app.json existem no projeto.'],
         });
       } else {
@@ -887,7 +899,9 @@ export function runProductCheck({
         results.push({
           name: 'typecheck',
           ok: res.ok,
+          code: res.ok ? 'PASS' : 'TYPECHECK_FAILED',
           summary: res.ok ? '0 erros de tipo' : 'erros de tipo',
+          fixHint: res.ok ? null : 'Corrija os erros de tipo reportados e revalide com ./aegis check.',
           details: res.ok ? [] : compactErrorLines(res.output),
         });
       }
@@ -901,7 +915,9 @@ export function runProductCheck({
       results.push({
         name: 'eslint',
         ok: res.ok,
+        code: res.ok ? 'PASS' : 'LINT_FAILED',
         summary: res.ok ? 'limpo' : 'violações de lint',
+        fixHint: res.ok ? null : 'Corrija as violações de lint reportadas (sem eslint-disable cego) e revalide com ./aegis check.',
         details: res.ok ? [] : compactErrorLines(res.output),
       });
 
@@ -921,7 +937,9 @@ export function runProductCheck({
           results.push({
             name: 'eslint_diff',
             ok: diffEslint.ok,
+            code: diffEslint.ok ? 'PASS' : 'LINT_DIFF_FAILED',
             summary: diffEslint.ok ? 'limpo (regras universais no diff)' : `${diffEslint.violations.length} violação(ões) universal(is) no diff`,
+            fixHint: diffEslint.ok ? null : 'Corrija as regras universais do Aegis nas linhas adicionadas e revalide com ./aegis check.',
             details: diffEslint.violations,
           });
         }
@@ -934,7 +952,9 @@ export function runProductCheck({
       results.push({
         name: 'eslint',
         ok: res.ok,
+        code: res.ok ? 'PASS' : 'LINT_FAILED',
         summary: res.ok ? 'limpo' : 'violações de lint',
+        fixHint: res.ok ? null : 'Corrija as violações de lint reportadas (sem eslint-disable cego) e revalide com ./aegis check.',
         details: res.ok ? [] : compactErrorLines(res.output),
       });
     }
@@ -946,7 +966,9 @@ export function runProductCheck({
     results.push({
       name: extra.name,
       ok: res.ok,
+      code: res.ok ? 'PASS' : 'EXTRA_CHECK_FAILED',
       summary: res.ok ? 'limpo' : 'violação detectada',
+      fixHint: res.ok ? null : `Corrija as violações reportadas pelo guardrail ${extra.name} e revalide com ./aegis check.`,
       details: res.ok ? [] : compactErrorLines(res.output),
     });
   }
@@ -957,7 +979,9 @@ export function runProductCheck({
     results.push({
       name: 'static_checks',
       ok: staticRes.ok,
+      code: staticRes.ok ? 'PASS' : 'STATIC_CHECK_FAILED',
       summary: staticRes.ok ? 'limpo (imports AST + segredos)' : `${staticRes.violations.length} violação(ões) estática(s)`,
+      fixHint: staticRes.ok ? null : 'Remova segredos hardcoded ou corrija imports não declarados no package.json e revalide.',
       details: staticRes.violations,
     });
   }
@@ -977,7 +1001,9 @@ export function runProductCheck({
       results.push({
         name: 'product_tests',
         ok: false,
+        code: 'TESTS_MISSING',
         summary: 'nenhum teste encontrado para o contrato',
+        fixHint: 'Adicione um arquivo *.test.* cobrindo os cenários AC-* do contract.md e rode ./aegis check.',
         details: [
           `contract.md ativo com ${changedProductFiles.length} arquivo(s) alterado(s) em produto, mas nenhum arquivo *.test.* foi encontrado em ${effectiveRoots.join(', ')}/.`,
         ],
@@ -1044,9 +1070,15 @@ export function runProductCheck({
     results.push({
       name: 'product_tests',
       ok,
+      code: ok ? 'PASS' : (res.ok ? 'TEST_COVERAGE_OR_INTEGRITY_FAILED' : 'TESTS_FAILED'),
       summary: ok
         ? `${productTests.length} arquivo(s), ${passedSuiteTitles.length} caso(s) PASS`
         : (res.ok ? 'cobertura/integridade de testes incompleta' : 'falha nos testes de produto'),
+      fixHint: ok
+        ? null
+        : (res.ok
+          ? 'Remova .only/skip/testes ocos e garanta que todos os AC-* do contract.md passem nos testes modificados.'
+          : 'Corrija os testes ou código falhando até toda a suíte passar em ./aegis check.'),
       details: [
         ...(res.ok ? [] : compactErrorLines(res.output, 20, { fromTail: true })),
         ...coverageFailures,
@@ -1067,6 +1099,9 @@ export function formatCheckReport(report) {
       for (const detail of step.details) {
         lines.push(`  ${detail}`);
       }
+    }
+    if (!step.ok && step.fixHint) {
+      lines.push(`  Ação [${step.code ?? 'CHECK_FAILED'}]: ${step.fixHint}`);
     }
   }
   for (const warning of report.warnings ?? []) {
