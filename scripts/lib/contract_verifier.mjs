@@ -1,11 +1,14 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, lstatSync, readFileSync, realpathSync, rmSync } from 'node:fs';
-import { dirname, resolve, sep } from 'node:path';
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { findContractArchitectureViolations, loadArchitectureRules } from './architecture_rules.mjs';
 import { escapeRegex, sha256 } from './canonical_json.mjs';
 import {
   inspectWorkspaceFreshness,
   isEditableProductPath,
+  isPathCovered,
+  isProductTestPath,
+  isProtectedPath,
   loadProjectConfig,
   normalizeRepoRelativePath,
   resolveSourceRoots,
@@ -19,6 +22,11 @@ const readOnlyLinePattern = /\b(?:inalterad[oa]|read-only|somente leitura)\b/iu;
 const pendingMarkerCaseInsensitivePattern = /(?:\[\s*pendente\b|\bpending_q\d+\b|\btbd\b|\bfixme\b|\ba\s+definir\b|\btodo\s*:)/iu;
 const pendingTodoCaseSensitivePattern = /\bTODO\b/u;
 const newFileHintPattern = /(?:\[novo\]|\(novo\)|\[new\]|\(new\)|novo arquivo|new file)/iu;
+const adjacentNewTagAfterPattern = /^[\s`'")\],:-]*(?:\[novo\]|\(novo\)|\[new\]|\(new\))/iu;
+const adjacentNewTagBeforePattern = /(?:\[novo\]|\(novo\)|\[new\]|\(new\))[\s`'"([,:-]*$/iu;
+const executableCodeExtPattern = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/u;
+const separateTestDirPattern = /(?:^|\/)(?:tests?|__tests__)\//iu;
+const ignoredScanDirs = new Set(['node_modules', '.git', 'dist', 'build', 'coverage', '.next', '.vite', '.turbo']);
 const targetHeadingPattern = /(?:arquivos|caminhos|files|paths|superf[ií]cie)/iu;
 const casesHeadingPattern = /(?:casos|provas?|cen[aá]rios|aceita[cç][aã]o|tests?|acceptance)/iu;
 const gitShaPattern = /^[0-9a-f]{7,64}$/iu;
@@ -348,6 +356,69 @@ export function readSafeContractText(contractPath) {
   return { status: 'OK', text: readFileSync(contractPath, 'utf8').replace(/\r\n?/gu, '\n') };
 }
 
+function listProductTestPaths(repositoryRoot, sourceRoots, protectedPaths = []) {
+  const out = [];
+  const walk = (dir) => {
+    if (!existsSync(dir)) return;
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      if (e.isSymbolicLink()) continue;
+      const full = join(dir, e.name);
+      const rel = relative(repositoryRoot, full).replaceAll(sep, '/');
+      if (isProtectedPath(rel, protectedPaths)) continue;
+      if (e.isDirectory()) { if (!ignoredScanDirs.has(e.name)) walk(full); }
+      else if (e.isFile() && isProductTestPath(rel)) out.push(rel);
+    }
+  };
+  for (const root of sourceRoots) walk(resolve(repositoryRoot, root));
+  return out.sort();
+}
+
+function collectContractPreflightWarnings({ repositoryRoot, targetLines, authorizedPaths, sourceRoots, protectedPaths }) {
+  const out = [];
+  const rootAlt = buildRootPrefixAlternation(sourceRoots);
+  if (targetLines && rootAlt) {
+    const pathRe = new RegExp(`(?<![A-Za-z0-9_./-])((?:${rootAlt})\\/[A-Za-z0-9_./-]+)`, 'gu');
+    const warned = new Set();
+    for (const line of targetLines) {
+      if (outOfScopeLinePattern.test(line) || readOnlyLinePattern.test(line)) continue;
+      const matches = [...line.matchAll(pathRe)];
+      const lineHasNew = newFileHintPattern.test(line);
+      matches.forEach((m, i) => {
+        const refPath = m[1].replace(/[.,;:!?)]+$/u, '');
+        if (!refPath || refPath.endsWith('/')) return;
+        const after = line.slice(m.index + m[0].length, matches[i + 1]?.index ?? line.length);
+        const before = line.slice(i > 0 ? matches[i - 1].index + matches[i - 1][0].length : 0, m.index);
+        if (!((matches.length === 1 && lineHasNew) || adjacentNewTagAfterPattern.test(after) || adjacentNewTagBeforePattern.test(before))) return;
+        const norm = normalizeRepoRelativePath(repositoryRoot, refPath);
+        const abs = norm && !warned.has(norm) ? assertInsideRepo(repositoryRoot, norm) : null;
+        if (abs && existsSync(abs)) {
+          warned.add(norm);
+          out.push(`Arquivo marcado como [novo] em ## Arquivos já existe no disco: \`${norm}\` (remova [novo] se for edição ou verifique para não sobrescrever).`);
+        }
+      });
+    }
+  }
+
+  const execProd = authorizedPaths.filter((p) => executableCodeExtPattern.test(p) && !isProductTestPath(p));
+  if (execProd.length === 0 || authorizedPaths.some(isProductTestPath)) return out;
+  const existingTests = listProductTestPaths(repositoryRoot, sourceRoots, protectedPaths);
+  if (existingTests.length === 0) return out;
+
+  const stems = new Set(execProd.flatMap((p) => {
+    const stem = basename(p, extname(p)).toLowerCase();
+    const parent = basename(dirname(p)).toLowerCase();
+    return parent && parent !== '.' ? [stem, `${parent}.${stem}`] : [stem];
+  }));
+  const related = existingTests.filter((tp) => !isPathCovered(tp, authorizedPaths)
+    && stems.has(basename(tp).replace(/\.(?:test|spec)\.[^.]+$/iu, '').toLowerCase()));
+  if (related.length > 0) {
+    out.push(`Teste(s) relacionado(s) fora do diretório de produção não listado(s) em ## Arquivos: ${related.slice(0, 4).map((p) => `\`${p}\``).join(', ')} — inclua em ## Arquivos para evitar bloqueio no guard-path.`);
+  } else if (existingTests.every((tp) => separateTestDirPattern.test(tp))) {
+    out.push('Nenhum arquivo de teste listado em ## Arquivos; este repositório concentra testes em diretório separado (fora da cobertura automática de testes companheiros) — inclua o arquivo *.test.* alvo para evitar bloqueio no guard-path.');
+  }
+  return out;
+}
+
 /**
  * Verificação puramente mecânica do contract.md (0 tokens):
  * - seções mínimas obrigatórias + casos Dado/Quando/Então;
@@ -538,6 +609,14 @@ export function verifyContractMarkdown({
         }
       }
     }
+
+    warnings.push(...collectContractPreflightWarnings({
+      repositoryRoot,
+      targetLines,
+      authorizedPaths,
+      sourceRoots: effectiveRoots,
+      protectedPaths,
+    }));
   }
 
   // Regras hard de ARCHITECTURE.md (ex.: Date.now() implícito sob DETERMINISTIC-TIME)

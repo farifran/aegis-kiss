@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import process from 'node:process';
-import { buildWorkspaceSkeleton, extractFileSymbols } from '../../lib/workspace_skeleton.mjs';
+import {
+  buildWorkspaceSkeleton,
+  extractFileSymbols,
+  extractJsTsComments,
+  inspectTestFileAssertions,
+} from '../../lib/workspace_skeleton.mjs';
 import { canonicalDigest } from '../../lib/canonical_json.mjs';
 
 function log(msg) {
@@ -261,6 +266,69 @@ function deploy_ledger() {
   }));
 
   log('  PASS: Full Workspace Skeleton construction and deterministic sort verified');
+}
+
+// 9. Official TS Comment Extraction (ignores multiline templates & regex literals; catches real comments)
+{
+  const trickyTs = [
+    'const tpl = `',
+    '  // eslint-disable-next-line',
+    '  /* @ts-ignore */',
+    '`;',
+    'const re1 = /foo\\/\\/ @ts-ignore/;',
+    'const re2 = /\\/\\* eslint-disable \\*\\//;',
+    'export function f(x: number): number {',
+    '  const s = `${/* @ts-ignore */ x}`;',
+    '  if (!s) { /* eslint-disable */ }',
+    '  return x; // trailing-check',
+    '}',
+    '// eof-comment',
+  ].join('\n');
+
+  const comments = extractJsTsComments('src/tricky.ts', trickyTs);
+  assert.equal(comments.length, 4, `Expected exactly 4 real comments, got: ${JSON.stringify(comments)}`);
+  assert.equal(comments[0].kind, 'block');
+  assert.equal(comments[0].startLine, 8);
+  assert.ok(comments[0].text.includes('@ts-ignore'));
+  assert.equal(comments[1].kind, 'block');
+  assert.equal(comments[1].startLine, 9);
+  assert.ok(comments[1].text.includes('eslint-disable'));
+  assert.equal(comments[2].kind, 'line');
+  assert.equal(comments[2].startLine, 10);
+  assert.ok(comments[2].text.includes('trailing-check'));
+  assert.equal(comments[3].kind, 'line');
+  assert.equal(comments[3].startLine, 12);
+  assert.ok(comments[3].text.includes('eof-comment'));
+
+  // Non-JS/TS extension returns empty array
+  assert.deepEqual(extractJsTsComments('src/style.css', '/* eslint-disable */'), []);
+
+  log('  PASS: Official TS comment extraction verified against multiline templates & regex literals');
+}
+
+// 10. Same-Reference Pure Tautologies vs. Legitimate Determinism & Negated Assertions
+{
+  const tautologyTest = [
+    "test('same identifier expect', () => { expect(result).toBe(result); });",
+    "test('same property chain expect', () => { expect(res.ok).toStrictEqual(res.ok); });",
+    "test('same identifier assert', () => { assert.strictEqual(val, val); });",
+    "test('same property chain assert', () => { assert.deepStrictEqual(state.items, state.items); });",
+  ].join('\n');
+  const bad = inspectTestFileAssertions('src/bad.test.ts', tautologyTest);
+  assert.equal(bad.assertionViolations.length, 4, `Expected 4 same-ref tautologies, got: ${bad.assertionViolations.join('; ')}`);
+
+  const legitimateTest = [
+    "test('determinism call', () => { expect(compute(x)).toBe(compute(x)); });",
+    "test('negated expect', () => { expect(x).not.toBe(x); });",
+    "test('resolves expect', async () => { await expect(promise).resolves.toBe(promise); });",
+    "test('negated assert', () => { assert.notStrictEqual(x, x); });",
+    "test('distinct refs', () => { expect(actual).toEqual(expected); });",
+    "test('not toThrow smoke', () => { expect(() => init({})).not.toThrow(); });",
+  ].join('\n');
+  const good = inspectTestFileAssertions('src/good.test.ts', legitimateTest);
+  assert.deepEqual(good.assertionViolations, [], `Expected 0 violations for legitimate tests, got: ${good.assertionViolations.join('; ')}`);
+
+  log('  PASS: Same-reference pure tautologies vs legitimate determinism/negated assertions verified');
 }
 
 log('[CTDD TEST] All Workspace Skeleton AST Extractor tests passed successfully!');

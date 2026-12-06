@@ -2571,6 +2571,180 @@ try {
       rmSync(hintRepo, { recursive: true, force: true });
     }
   }
+
+  // 23. Melhorias determinísticas nas bordas (diff_guard TS AST, avisos pre-flight de verify-contract, testSetup no brief)
+  {
+    const edgeRepo = createFixtureRepo();
+    try {
+      mkdirSync(resolve(edgeRepo, 'src/services'), { recursive: true });
+      mkdirSync(resolve(edgeRepo, 'src/tests'), { recursive: true });
+      writeFileSync(resolve(edgeRepo, 'vitest.setup.ts'), 'export const setupLoaded = true;\n');
+      writeFileSync(resolve(edgeRepo, 'src/services/billing.ts'), 'export function total(v: number): number { return v; }\n');
+      writeFileSync(resolve(edgeRepo, 'src/tests/billing.test.ts'), [
+        "import test from 'node:test';",
+        "import assert from 'node:assert/strict';",
+        "import { total } from '../services/billing.js';",
+        "test('AC-1: total returns input', () => { assert.equal(total(5), 5); });",
+      ].join('\n') + '\n');
+
+      execFileSync('git', ['init', '-q'], { cwd: edgeRepo });
+      execFileSync('git', ['config', 'user.email', 'test@aegis.local'], { cwd: edgeRepo });
+      execFileSync('git', ['config', 'user.name', 'Aegis Test'], { cwd: edgeRepo });
+      execFileSync('git', ['add', '.'], { cwd: edgeRepo });
+      execFileSync('git', ['commit', '-qm', 'init'], { cwd: edgeRepo });
+
+      // (a) diff_guard via TS AST ignora diretivas dentro de template literal multi-linha e regex literal, mas bloqueia comentário real em bloco vazio
+      writeFileSync(resolve(edgeRepo, 'src/services/billing.ts'), [
+        'export const docSample = `',
+        '  // eslint-disable-next-line',
+        '  /* @ts-ignore */',
+        '`;',
+        'export const directiveRe = /foo\\/\\/ @ts-ignore/;',
+        'export function total(v: number): number { return v + (directiveRe.test(docSample) ? 0 : 0); }',
+      ].join('\n') + '\n');
+      const dgSafe = runProductCheck({
+        repositoryRoot: edgeRepo,
+        contractPath: resolve(edgeRepo, '.harness/runtime/contract.md'),
+        allowPaths: ['src/services/billing.ts'],
+      });
+      assert.equal(
+        dgSafe.results.find((r) => r.name === 'diff_guard')?.ok,
+        true,
+        `Expected multiline template & regex literal to pass diff_guard, got: ${JSON.stringify(dgSafe.results)}`,
+      );
+
+      writeFileSync(resolve(edgeRepo, 'src/services/billing.ts'), [
+        'export function total(v: number): number {',
+        '  if (v < 0) { /* eslint-disable */ }',
+        '  return v;',
+        '}',
+      ].join('\n') + '\n');
+      const dgReal = runProductCheck({
+        repositoryRoot: edgeRepo,
+        contractPath: resolve(edgeRepo, '.harness/runtime/contract.md'),
+        allowPaths: ['src/services/billing.ts'],
+      });
+      assert.equal(dgReal.results.find((r) => r.name === 'diff_guard')?.ok, false);
+
+      // (b) verifyContractMarkdown: [novo] em arquivo existente gera AVISO (não erro), sem falso positivo em linha com 2 caminhos
+      const mkContract = (name, filesBlock) => {
+        const p = resolve(edgeRepo, `.harness/runtime/${name}`);
+        mkdirSync(resolve(edgeRepo, '.harness/runtime'), { recursive: true });
+        writeFileSync(p, [
+          '## Escopo',
+          '- Ajustar billing.',
+          '## Arquivos',
+          ...filesBlock,
+          '## Casos de prova',
+          '### AC-1: Sucesso',
+          '- Dado: valor positivo',
+          '- Quando: total executa',
+          '- Então: retorna valor',
+          '### AC-2: Limite',
+          '- Dado: zero',
+          '- Quando: total executa',
+          '- Então: retorna zero',
+        ].join('\n') + '\n');
+        return p;
+      };
+
+      const existingAsNew = verifyContractMarkdown({
+        repositoryRoot: edgeRepo,
+        contractPath: mkContract('c-exist-new.md', [
+          '- `src/services/billing.ts` [novo]',
+          '- `src/tests/billing.test.ts`',
+        ]),
+      });
+      assert.equal(existingAsNew.ok, true);
+      assert.ok(
+        existingAsNew.warnings.some((w) => w.includes('src/services/billing.ts') && w.includes('[novo]')),
+        `Expected warning for [novo] on existing file, got: ${JSON.stringify(existingAsNew.warnings)}`,
+      );
+
+      const twoPathsOneNew = verifyContractMarkdown({
+        repositoryRoot: edgeRepo,
+        contractPath: mkContract('c-two-paths.md', [
+          '- `src/tests/billing_extra.test.ts` [novo] (cobre `src/services/billing.ts`)',
+        ]),
+      });
+      assert.equal(twoPathsOneNew.ok, true);
+      assert.ok(
+        !twoPathsOneNew.warnings.some((w) => w.includes('src/services/billing.ts') && w.includes('[novo]')),
+        `Must NOT warn about [novo] on existing secondary path, got: ${JSON.stringify(twoPathsOneNew.warnings)}`,
+      );
+
+      // (c) verifyContractMarkdown: teste não-colocado ausente de ## Arquivos gera aviso cirúrgico
+      const missingSeparateTest = verifyContractMarkdown({
+        repositoryRoot: edgeRepo,
+        contractPath: mkContract('c-missing-test.md', ['- `src/services/billing.ts`']),
+      });
+      assert.equal(missingSeparateTest.ok, true);
+      assert.ok(
+        missingSeparateTest.warnings.some((w) => w.includes('src/tests/billing.test.ts')),
+        `Expected warning naming non-colocated test, got: ${JSON.stringify(missingSeparateTest.warnings)}`,
+      );
+
+      const newModuleSeparateDir = verifyContractMarkdown({
+        repositoryRoot: edgeRepo,
+        contractPath: mkContract('c-new-separate.md', ['- `src/services/invoice.ts` [novo]']),
+      });
+      assert.equal(newModuleSeparateDir.ok, true);
+      assert.ok(
+        newModuleSeparateDir.warnings.some((w) => w.includes('diretório separado')),
+        `Expected separate-test-dir warning for new module, got: ${JSON.stringify(newModuleSeparateDir.warnings)}`,
+      );
+
+      const listedSeparateTest = verifyContractMarkdown({
+        repositoryRoot: edgeRepo,
+        contractPath: mkContract('c-listed-test.md', [
+          '- `src/services/billing.ts`',
+          '- `src/tests/billing.test.ts`',
+        ]),
+      });
+      assert.equal(listedSeparateTest.ok, true);
+      assert.ok(
+        !listedSeparateTest.warnings.some((w) => w.includes('guard-path')),
+        `Must NOT warn when test is listed, got: ${JSON.stringify(listedSeparateTest.warnings)}`,
+      );
+
+      // Colocated repo: companion test coberto por isPathCovered não deve gerar aviso
+      writeFileSync(resolve(edgeRepo, 'src/services/coloc.ts'), 'export const c = 1;\n');
+      writeFileSync(resolve(edgeRepo, 'src/services/coloc.test.ts'), 'export const t = 1;\n');
+      const colocRes = verifyContractMarkdown({
+        repositoryRoot: edgeRepo,
+        contractPath: mkContract('c-coloc.md', ['- `src/services/coloc.ts`']),
+      });
+      assert.equal(colocRes.ok, true);
+      assert.ok(
+        !colocRes.warnings.some((w) => w.includes('guard-path')),
+        `Must NOT warn for colocated companion test, got: ${JSON.stringify(colocRes.warnings)}`,
+      );
+
+      // (d) brief_renderer expõe Setup de testes quando vitest.setup.ts existe e omite quando ausente
+      const obsWithSetup = observeWorkspace(edgeRepo);
+      const briefWithSetup = renderBriefMarkdown(buildDemandBrief({
+        repositoryRoot: edgeRepo,
+        intent: 'ajustar billing',
+        workspaceObservation: obsWithSetup,
+      }));
+      assert.ok(
+        briefWithSetup.includes('- **Setup de testes:** `vitest.setup.ts`'),
+        `Expected testSetup in brief markdown, got:\n${briefWithSetup}`,
+      );
+
+      rmSync(resolve(edgeRepo, 'vitest.setup.ts'));
+      const briefWithoutSetup = renderBriefMarkdown(buildDemandBrief({
+        repositoryRoot: edgeRepo,
+        intent: 'ajustar billing',
+        workspaceObservation: obsWithSetup,
+      }));
+      assert.ok(!briefWithoutSetup.includes('Setup de testes'));
+
+      process.stdout.write('  PASS: Edge deterministic improvements (diff_guard TS AST, verify-contract pre-flight warnings, brief testSetup) verified\n');
+    } finally {
+      rmSync(edgeRepo, { recursive: true, force: true });
+    }
+  }
 } finally {
   rmSync(fixtureDir, { recursive: true, force: true });
 }

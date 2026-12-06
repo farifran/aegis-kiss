@@ -1,4 +1,5 @@
 import { Buffer } from 'node:buffer';
+import { existsSync } from 'node:fs';
 import { basename, dirname, extname, posix, resolve } from 'node:path';
 import { loadArchitectureRules } from './architecture_rules.mjs';
 import { describeLocalNodeRuntime, listDirtyPathsOutsideProduct } from './product_checker.mjs';
@@ -10,7 +11,7 @@ import {
   prioritizeWorkspaceSkeleton,
   resolveDiscoveryScope,
 } from './source_evidence.mjs';
-import { buildTopographicalMap, shouldShowTopography } from './topography.mjs';
+import { buildTopographicalMap, shouldShowTopography, symbolKindPriority } from './topography.mjs';
 import { createWorkspaceTsResolver, isTsResolvablePath } from './ts_resolver.mjs';
 import { extractAstIdentifierLines, extractAstImports, loadTsconfigPathAliases, scanStructuralIntentMatches } from './workspace_skeleton.mjs';
 
@@ -120,10 +121,9 @@ function collectDirectCallers({
   for (const { path: p } of sourceEvidence) if (!isEntrypointPath(p) && !pathOrder.has(p)) pathOrder.set(p, pathOrder.size);
   if (pathOrder.size === 0) return [];
 
-  const kindPrio = { FUNCTION: 0, CLASS: 1, CONST: 2, INTERFACE: 3, TYPE_ALIAS: 4, ENUM: 5, VARIABLE: 6 };
   const targetSymbols = workspaceSkeleton.symbols
     .filter((s) => s.exported && pathOrder.has(s.path) && s.name.length >= 4)
-    .sort((a, b) => (pathOrder.get(a.path) - pathOrder.get(b.path)) || ((kindPrio[a.kind] ?? 9) - (kindPrio[b.kind] ?? 9)));
+    .sort((a, b) => (pathOrder.get(a.path) - pathOrder.get(b.path)) || ((symbolKindPriority[a.kind] ?? 9) - (symbolKindPriority[b.kind] ?? 9)));
   if (targetSymbols.length === 0) return [];
 
   const prodPaths = [];
@@ -249,6 +249,11 @@ function collectRelatedTestPaths(excerptedPaths, observedTextPaths, directCaller
   return [...related].sort().slice(0, maxTests);
 }
 
+const testSetupCandidates = [
+  'vitest.setup.ts', 'vitest.setup.mts', 'vitest.setup.js', 'vitest.setup.mjs',
+  'jest.setup.ts', 'jest.setup.js', 'jest.setup.mjs',
+];
+
 function collectLocalCommands(repositoryRoot) {
   const cfg = loadProjectConfig(repositoryRoot);
   const fmt = (cmd) => (Array.isArray(cmd) && cmd.length > 0 ? cmd.join(' ') : null);
@@ -256,12 +261,16 @@ function collectLocalCommands(repositoryRoot) {
   const lint = fmt(cfg.lintCommand);
   const test = fmt(cfg.testCommand);
   const protectedPaths = Array.isArray(cfg.protectedPaths) ? cfg.protectedPaths : [];
-  if (!cfg.projectRoot && !typecheck && !lint && !test && protectedPaths.length === 0) return null;
+  const projectDir = repositoryRoot && cfg.projectRoot ? resolve(repositoryRoot, cfg.projectRoot) : repositoryRoot;
+  const setupHit = projectDir ? testSetupCandidates.find((f) => existsSync(resolve(projectDir, f))) ?? null : null;
+  const testSetup = setupHit ? (cfg.projectRoot ? `${cfg.projectRoot}/${setupHit}` : setupHit) : null;
+  if (!cfg.projectRoot && !typecheck && !lint && !test && !testSetup && protectedPaths.length === 0) return null;
   return {
     cwd: cfg.projectRoot,
     typecheck,
     lint,
     test,
+    testSetup,
     protectedPaths,
     runtimePrefix: describeLocalNodeRuntime().envPrefix,
   };
@@ -487,7 +496,7 @@ export function renderBriefMarkdown(brief) {
   }
 
   const cmds = brief.localCommands;
-  if (cmds && (cmds.typecheck || cmds.lint || cmds.test || cmds.runtimePrefix || (cmds.protectedPaths?.length ?? 0) > 0)) {
+  if (cmds && (cmds.typecheck || cmds.lint || cmds.test || cmds.testSetup || cmds.runtimePrefix || (cmds.protectedPaths?.length ?? 0) > 0)) {
     const parts = [
       cmds.cwd ? `cwd: \`${cmds.cwd}\`` : null,
       cmds.typecheck ? `typecheck: \`${cmds.typecheck}\`` : null,
@@ -496,6 +505,7 @@ export function renderBriefMarkdown(brief) {
     ].filter(Boolean);
     lines.push('## Comandos locais (`.harness/config/project.json`)');
     if (parts.length > 0) lines.push(`- ${parts.join(' · ')}`);
+    if (cmds.testSetup) lines.push(`- **Setup de testes:** \`${cmds.testSetup}\``);
     if (cmds.runtimePrefix) lines.push(`- **Prefixo Node detectado:** \`${cmds.runtimePrefix}\``);
     if ((cmds.protectedPaths?.length ?? 0) > 0) {
       lines.push(`- **Protegidos (\`protectedPaths\`):** ${cmds.protectedPaths.map((p) => `\`${p}\``).join(', ')}`);

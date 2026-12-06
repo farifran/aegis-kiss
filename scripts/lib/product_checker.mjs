@@ -28,6 +28,7 @@ import {
   extractAstIdentifierLines,
   extractAstImports,
   extractFileSymbols,
+  extractJsTsComments,
   inspectTestFileAssertions,
   loadTsconfigPathAliases,
 } from './workspace_skeleton.mjs';
@@ -313,45 +314,14 @@ function checkCommentDirectives(kind, raw, loc, violations) {
 function inspectFileForDiffGuard(repositoryRoot, relPath, violations, addedLineSet = null) {
   const absPath = resolve(repositoryRoot, relPath);
   if (!existsSync(absPath)) return;
-  const lines = readFileSync(absPath, 'utf8').split('\n');
-  let inBlock = false;
-  for (let idx = 0; idx < lines.length; idx += 1) {
-    const line = lines[idx];
-    const lineNum = idx + 1;
-    const loc = `${relPath}:L${lineNum}`;
-    const lineViolations = [];
-    let i = 0;
-    let quote = null;
-    if (inBlock) {
-      const end = line.indexOf('*/');
-      checkCommentDirectives('block', end === -1 ? line : line.slice(0, end + 2), loc, lineViolations);
-      if (end === -1) {
-        if (!addedLineSet || addedLineSet.has(lineNum)) violations.push(...lineViolations);
-        continue;
-      }
-      inBlock = false;
-      i = end + 2;
+  const content = readFileSync(absPath, 'utf8');
+  for (const comment of extractJsTsComments(relPath, content)) {
+    const commentLines = comment.text.split('\n');
+    for (let offset = 0; offset < commentLines.length; offset += 1) {
+      const lineNum = comment.startLine + offset;
+      if (addedLineSet && !addedLineSet.has(lineNum)) continue;
+      checkCommentDirectives(comment.kind, commentLines[offset], `${relPath}:L${lineNum}`, violations);
     }
-    while (i < line.length) {
-      const ch = line[i];
-      if (quote) {
-        if (ch === '\\') { i += 2; continue; }
-        if (ch === quote) quote = null;
-      } else if (ch === '\'' || ch === '"' || ch === '`') {
-        quote = ch;
-      } else if (ch === '/' && line[i + 1] === '/') {
-        checkCommentDirectives('line', line.slice(i), loc, lineViolations);
-        break;
-      } else if (ch === '/' && line[i + 1] === '*') {
-        const end = line.indexOf('*/', i + 2);
-        checkCommentDirectives('block', end === -1 ? line.slice(i) : line.slice(i, end + 2), loc, lineViolations);
-        if (end === -1) { inBlock = true; break; }
-        i = end + 2;
-        continue;
-      }
-      i += 1;
-    }
-    if (!addedLineSet || addedLineSet.has(lineNum)) violations.push(...lineViolations);
   }
 }
 

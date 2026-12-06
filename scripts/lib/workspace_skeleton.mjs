@@ -293,37 +293,49 @@ function readTsconfigWithExtends(tsconfigPath, visited = new Set(), depth = 0) {
 }
 
 /**
- * Lê compilerOptions.paths + baseUrl de tsconfig.json (incluindo `extends` relativos)
+ * Lê baseUrl e paths brutos de tsconfig.json (incluindo `extends` relativos)
  * usando o parser JSONC oficial do TypeScript.
  */
-export function loadTsconfigPathAliases(tsconfigDir) {
-  if (!tsconfigDir) return [];
+export function readTsconfigPathOptions(tsconfigDir) {
+  if (!tsconfigDir) return null;
   const tsconfigPath = resolve(tsconfigDir, 'tsconfig.json');
-  if (!existsSync(tsconfigPath)) return [];
+  if (!existsSync(tsconfigPath)) return null;
   try {
     const merged = readTsconfigWithExtends(tsconfigPath);
-    if (!merged?.compilerOptions?.paths) return [];
-    const baseUrl = String(merged.compilerOptions.baseUrl ?? '.').replace(/^\.\//u, '').replace(/\/+$/u, '');
-    const aliases = [];
-    for (const [pattern, targets] of Object.entries(merged.compilerOptions.paths)) {
-      if (!Array.isArray(targets) || targets.length === 0) continue;
-      const starIdx = pattern.indexOf('*');
-      const prefix = starIdx >= 0 ? pattern.slice(0, starIdx) : pattern;
-      const suffix = starIdx >= 0 ? pattern.slice(starIdx + 1) : '';
-      const mappedTargets = targets
-        .filter((t) => typeof t === 'string')
-        .map((t) => {
-          const clean = t.replace(/^\.\//u, '');
-          return baseUrl && baseUrl !== '.' ? posix.join(baseUrl, clean) : clean;
-        });
-      if (mappedTargets.length > 0) {
-        aliases.push({ prefix, suffix, hasWildcard: starIdx >= 0, targets: mappedTargets });
-      }
-    }
-    return aliases;
+    if (!merged?.compilerOptions?.paths) return null;
+    return {
+      baseUrl: merged.compilerOptions.baseUrl ?? null,
+      paths: merged.compilerOptions.paths,
+    };
   } catch {
-    return [];
+    return null;
   }
+}
+
+/**
+ * Lê compilerOptions.paths + baseUrl normalizados de tsconfig.json.
+ */
+export function loadTsconfigPathAliases(tsconfigDir) {
+  const cfg = readTsconfigPathOptions(tsconfigDir);
+  if (!cfg?.paths) return [];
+  const baseUrl = String(cfg.baseUrl ?? '.').replace(/^\.\//u, '').replace(/\/+$/u, '');
+  const aliases = [];
+  for (const [pattern, targets] of Object.entries(cfg.paths)) {
+    if (!Array.isArray(targets) || targets.length === 0) continue;
+    const starIdx = pattern.indexOf('*');
+    const prefix = starIdx >= 0 ? pattern.slice(0, starIdx) : pattern;
+    const suffix = starIdx >= 0 ? pattern.slice(starIdx + 1) : '';
+    const mappedTargets = targets
+      .filter((t) => typeof t === 'string')
+      .map((t) => {
+        const clean = t.replace(/^\.\//u, '');
+        return baseUrl && baseUrl !== '.' ? posix.join(baseUrl, clean) : clean;
+      });
+    if (mappedTargets.length > 0) {
+      aliases.push({ prefix, suffix, hasWildcard: starIdx >= 0, targets: mappedTargets });
+    }
+  }
+  return aliases;
 }
 
 /**
@@ -382,6 +394,8 @@ const twoArgAssertMethods = new Set([
   'equal', 'strictEqual', 'deepEqual', 'deepStrictEqual',
   'notEqual', 'notStrictEqual', 'notDeepEqual', 'notDeepStrictEqual', 'match', 'doesNotMatch',
 ]);
+const positiveExpectEqualMatchers = new Set(['toBe', 'toEqual', 'toStrictEqual']);
+const positiveAssertEqualMethods = new Set(['equal', 'strictEqual', 'deepEqual', 'deepStrictEqual']);
 
 const isEmptyCallback = (fn) => !fn || ((ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) && ts.isBlock(fn.body) && fn.body.statements.length === 0);
 const isFalsyInit = (n) => n.kind === ts.SyntaxKind.FalseKeyword || n.kind === ts.SyntaxKind.NullKeyword
@@ -418,6 +432,24 @@ function isPureLiteral(raw) {
   return false;
 }
 
+function pureRefKey(raw) {
+  let n = raw;
+  while (n && ts.isParenthesizedExpression(n)) n = n.expression;
+  if (!n) return null;
+  if (ts.isIdentifier(n)) return n.text;
+  if (n.kind === ts.SyntaxKind.ThisKeyword) return 'this';
+  if (ts.isPropertyAccessExpression(n) && !n.questionDotToken) {
+    const base = pureRefKey(n.expression);
+    return base ? `${base}.${n.name.text}` : null;
+  }
+  return null;
+}
+
+function isSamePureRef(left, right) {
+  const leftKey = pureRefKey(left);
+  return leftKey !== null && leftKey === pureRefKey(right);
+}
+
 function getTestCallMeta(node) {
   if (!ts.isCallExpression(node)) return null;
   const expr = node.expression;
@@ -449,13 +481,19 @@ function classifyAssertionCall(node) {
 
   // Cadeia expect(subj)...matcher(expected?) ou *.should.*(...)
   let cur = obj;
+  let hasChainModifier = false;
   while (ts.isPropertyAccessExpression(cur)) {
     if (cur.name.text === 'should') return 'ok';
+    hasChainModifier = true;
     cur = cur.expression;
   }
   if (ts.isCallExpression(cur) && ts.isIdentifier(cur.expression) && cur.expression.text === 'expect') {
     const subj = cur.arguments[0];
-    return subj && isPureLiteral(subj) && (args.length === 0 || isPureLiteral(args[0])) ? 'tautology' : 'ok';
+    if (subj && isPureLiteral(subj) && (args.length === 0 || isPureLiteral(args[0]))) return 'tautology';
+    if (!hasChainModifier && positiveExpectEqualMatchers.has(method) && subj && args.length >= 1 && isSamePureRef(subj, args[0])) {
+      return 'tautology';
+    }
+    return 'ok';
   }
   if (ts.isIdentifier(cur) && cur.text === 'should') return 'ok';
 
@@ -463,7 +501,11 @@ function classifyAssertionCall(node) {
   if ((ts.isIdentifier(obj) && obj.text === 'assert') || (ts.isPropertyAccessExpression(obj) && obj.name.text === 'assert')) {
     if (method === 'fail') return 'ok';
     if (method === 'ok') return args.length >= 1 && isPureLiteral(args[0]) ? 'tautology' : 'ok';
-    if (twoArgAssertMethods.has(method)) return args.length >= 2 && isPureLiteral(args[0]) && isPureLiteral(args[1]) ? 'tautology' : 'ok';
+    if (twoArgAssertMethods.has(method)) {
+      if (args.length >= 2 && isPureLiteral(args[0]) && isPureLiteral(args[1])) return 'tautology';
+      if (positiveAssertEqualMethods.has(method) && args.length >= 2 && isSamePureRef(args[0], args[1])) return 'tautology';
+      return 'ok';
+    }
     return 'ok';
   }
   if (method === 'assert' || method === 'throws' || method === 'rejects' || assertionHelperPattern.test(method)) return 'ok';
@@ -573,6 +615,46 @@ export function extractAstIdentifierLines(path, text) {
   }
   visit(sourceFile);
   return byName;
+}
+
+/**
+ * Extrai todos os comentários reais JS/TS via parser oficial TypeScript,
+ * ignorando strings, template literals multi-linha e regex literals.
+ */
+export function extractJsTsComments(path, text) {
+  if (!tsExtensions.has(extname(path).toLowerCase())) return [];
+  const sf = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
+  const seenLeading = new Set();
+  const seenTrailing = new Set();
+  const byPos = new Map();
+
+  const record = (ranges) => {
+    if (!ranges) return;
+    for (const r of ranges) {
+      if (byPos.has(r.pos)) continue;
+      byPos.set(r.pos, {
+        kind: r.kind === ts.SyntaxKind.MultiLineCommentTrivia ? 'block' : 'line',
+        text: text.slice(r.pos, r.end),
+        startLine: getLine(sf, r.pos),
+        endLine: getLine(sf, Math.max(r.pos, r.end - 1)),
+      });
+    }
+  };
+
+  const visit = (node) => {
+    if (!seenLeading.has(node.pos)) {
+      seenLeading.add(node.pos);
+      record(ts.getLeadingCommentRanges(text, node.pos));
+    }
+    if (!seenTrailing.has(node.end)) {
+      seenTrailing.add(node.end);
+      record(ts.getTrailingCommentRanges(text, node.end));
+    }
+    for (const child of node.getChildren(sf)) visit(child);
+  };
+  visit(sf);
+
+  return [...byPos.entries()].sort((a, b) => a[0] - b[0]).map(([, entry]) => entry);
 }
 
 export function buildWorkspaceSkeleton(sourceRecords) {

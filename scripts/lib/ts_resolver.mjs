@@ -1,8 +1,8 @@
 import { Buffer } from 'node:buffer';
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, extname, posix, resolve } from 'node:path';
+import { extname, posix, resolve } from 'node:path';
 import ts from 'typescript';
 import { loadProjectConfig } from './workspace_observer.mjs';
+import { readTsconfigPathOptions } from './workspace_skeleton.mjs';
 
 const tsResolverExtensions = new Set(['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs']);
 const resolverCache = new WeakMap();
@@ -15,45 +15,17 @@ function toVirtualPath(relPath) {
   return `/${relPath.replace(/^\/+/u, '')}`;
 }
 
-function readTsconfigPaths(tsconfigPath, visited = new Set(), depth = 0) {
-  if (depth > 5 || visited.has(tsconfigPath) || !existsSync(tsconfigPath)) return null;
-  visited.add(tsconfigPath);
-  const parsed = ts.readConfigFile(tsconfigPath, (p) => readFileSync(p, 'utf8'));
-  if (parsed.error || !parsed.config) return null;
-  let inherited = {};
-  if (typeof parsed.config.extends === 'string' && parsed.config.extends.startsWith('.')) {
-    const rawExt = resolve(dirname(tsconfigPath), parsed.config.extends);
-    const extPath = existsSync(rawExt) ? rawExt : `${rawExt}.json`;
-    const parent = readTsconfigPaths(extPath, visited, depth + 1);
-    if (parent) inherited = parent;
-  }
-  const opts = parsed.config.compilerOptions ?? {};
-  const mergedPaths = (inherited.paths || opts.paths)
-    ? { ...(inherited.paths ?? {}), ...(opts.paths ?? {}) }
-    : undefined;
-  return {
-    baseUrl: opts.baseUrl ?? inherited.baseUrl,
-    paths: mergedPaths,
-  };
-}
-
 function loadVirtualPathOptions(repositoryRoot) {
   if (!repositoryRoot) return {};
   const { projectRoot } = loadProjectConfig(repositoryRoot);
   const configDirRel = projectRoot ? projectRoot.replace(/^\/+|\/+$/gu, '') : '';
-  const tsconfigPath = resolve(repositoryRoot, configDirRel, 'tsconfig.json');
-  if (!existsSync(tsconfigPath)) return {};
-  try {
-    const cfg = readTsconfigPaths(tsconfigPath);
-    if (!cfg?.paths) return {};
-    const baseDirVirtual = configDirRel ? `/${configDirRel}` : '/';
-    const baseUrl = cfg.baseUrl
-      ? posix.normalize(posix.join(baseDirVirtual, cfg.baseUrl))
-      : baseDirVirtual;
-    return { baseUrl, paths: cfg.paths };
-  } catch {
-    return {};
-  }
+  const cfg = readTsconfigPathOptions(resolve(repositoryRoot, configDirRel));
+  if (!cfg?.paths) return {};
+  const baseDirVirtual = configDirRel ? `/${configDirRel}` : '/';
+  const baseUrl = cfg.baseUrl
+    ? posix.normalize(posix.join(baseDirVirtual, cfg.baseUrl))
+    : baseDirVirtual;
+  return { baseUrl, paths: cfg.paths };
 }
 
 function resolveCanonicalSymbol(checker, sym) {
