@@ -63,6 +63,7 @@ Como o custo de uma sessão cresce quadraticamente (`contexto × turnos`), o Aeg
 - **Alinhamento `AC-1..N` sem retrabalho no `--dry-run`:** [`AGENTS.md`](AGENTS.md) e [`contract_verifier.mjs`](scripts/lib/contract_verifier.mjs) alinham explicitamente o formato numérico `AC-1..N`, evitando falhas sintáticas no rascunho do contrato.
 - **Contrato selado como checkpoint de contexto (`/compact`):** após `./aegis verify-contract`, `contract.md`, `ARCHITECTURE.md` e `brief.md` estão persistidos em disco. Rodar `/compact` no chat (ou iniciar uma conversa limpa) antes da implementação evita recarregar o contexto exploratório da descoberta durante todos os turnos de edição e testes.
 - **Brief intacto em repositórios maiores:** ao gerar `./aegis brief` no terminal (ou com `--files`) e deixar a IA ler `.harness/runtime/brief.md` via leitura de arquivo (em vez de `&& cat` no shell quando o brief ultrapassa ~10 KB), evita-se truncamento de `stdout` no Turno 1 sem sacrificar o teto de evidência de 14 KB.
+- **Descoberta complementar isolada e agnóstica à IDE:** o `./aegis brief` continua sendo a 1ª camada determinística a **0 tokens**; para manter [`AGENTS.md`](AGENTS.md) enxuto e invariante (KV-Cache e portabilidade), quando o `brief.md` já aponta o candidato direto em `Se precisar, olhe também` o agente principal lê o arquivo diretamente (sem custo de *cold-start* de subagente), reservando a dica de delegação ao subagente somente-leitura da IDE em modelo leve (ex.: `research` no Antigravity, `explore` no OpenCode) apenas para o rodapé de casos em silêncio léxico com mapa topográfico (sem scan AST), pedindo `path:Ln-Lm`, símbolos e impactos antes de redigir `contract.md`.
 
 ### Modo rápido, hooks de IDE (`--json`), modelo de ameaça e outros comandos
 
@@ -158,13 +159,46 @@ Um contrato enxuto de ~1 página contendo:
 - [`scripts/lib/path_guard.mjs`](scripts/lib/path_guard.mjs): validador *fail-closed* e anti-symlink para hooks de pré-edição de IDEs (`./aegis guard-path [--json]`).
 - [`scripts/lib/project_onboarding.mjs`](scripts/lib/project_onboarding.mjs): onboarding determinístico (`./aegis init`) e diagnósticos pré-voo em `./aegis status` (cobertura mecânica de regras `[hard]`, `lintMode`, runner e dependências).
 - [`scripts/lib/product_checker.mjs`](scripts/lib/product_checker.mjs) + [`eslint.config.js`](eslint.config.js): verificação pós-implementação (escopo git ancorado em `baseCommitSha` via `parseGitNameStatusZ`, `diff_guard` via parser oficial TS, resolução portável de runtime Node `buildChildNodeEnv`/`describeLocalNodeRuntime`, `tsc` com fallback `tsconfig.app.json`, `eslint` unificado JS/TS + `eslint_diff`, checagem AST de imports/segredos e verdade do runner de testes + bloqueio de `.only`, ocos e tautologias).
-- [`benchmarks/discovery/adversarial.mjs`](benchmarks/discovery/adversarial.mjs) + [`benchmarks/discovery/run.mjs`](benchmarks/discovery/run.mjs): suítes de benchmark empírico do discovery (20 demandas adversariais sem nome de arquivo + 12 demandas congeladas de chamadores/homônimos/barrels).
+- [`benchmarks/discovery/adversarial.mjs`](benchmarks/discovery/adversarial.mjs) + [`benchmarks/discovery/run.mjs`](benchmarks/discovery/run.mjs) + [`benchmarks/discovery/holdout_aegis.mjs`](benchmarks/discovery/holdout_aegis.mjs) + [`benchmarks/discovery/complex.mjs`](benchmarks/discovery/complex.mjs): suítes de benchmark empírico do discovery (20 demandas adversariais, 12 demandas de chamadores/homônimos/barrels, 12 holdouts fora da amostra em `scripts/` e 5 demandas multi-camada de alta complexidade).
+
+## Benchmarks Empíricos, Subagente Colaborativo e Custos (`2026-12-06`)
+
+### 1. O que o `./aegis brief` entrega localmente a `$0,00` (0 tokens LLM)
+
+| Suíte / Escopo | Latência média | Cobertura Top-2 (`Hit@Top`) | Alcance (`next` / `callers` / `topography`) | Silêncio em vagas |
+| :--- | ---: | :--- | :--- | :--- |
+| **[`adversarial.mjs`](benchmarks/discovery/adversarial.mjs)** (`src/askesis/`, 128 arq.) | `177 ms` | **88% (14/16)** (`50%` `ExactAll`, `14 KB` médios) | **100% (16/16)** na topografia (`5,2 KB`) | **100% (3/3, `0 B`)** + `1/1` scan AST |
+| **[`run.mjs`](benchmarks/discovery/run.mjs)** (`src/askesis/`, 12 teorias T1–T10) | `177 ms` | Precisão `0.80` (`0` proibidos) | `14/17` chamadores TS (`0` homônimos falsos) | `100%` silêncio limpo (`T2`/`T10`) |
+| **[`holdout_aegis.mjs`](benchmarks/discovery/holdout_aegis.mjs)** (`scripts/`, 19 arq., não-calibrado) | `105 ms` | **25% (2/8)** (`2` exatos + `2` em `next`) | `4/8` `MISS` em topografia (`1,3 KB`) → **100%** com `research` | **100% (3/3, `0 B`)** + `1/1` scan AST |
+| **[`complex.mjs`](benchmarks/discovery/complex.mjs)** (`src/askesis/`, 5 cadeias 3–4 saltos) | `159–458 ms` | `X1–X4`: âncoras no Top-2 · `X6`: topografia | `X1` (`4/5`), `X2` (`3/5`), `X3` (`4/4`), `X4` (`4/4`) alcançáveis | Reduz busca cega em 4/5 cadeias |
+
+### 2. Comparativo controlado com e sem subagente (`A4`, 1 demanda real — `2026-12-06`)
+
+> **Por que usar subagente mesmo com o mesmo modelo:** todo subagente (`invoke_subagent`) abre uma **janela limpa e isolada**, sem herdar o histórico do pai (a janela pertence à sessão, não ao modelo). Isso impede que leituras exploratórias descartadas inflem o histórico do pai (`284k` tokens em nossa sessão) e preserva o KV-Cache principal (trocar de modelo *na mesma conversa* gerou *cache miss* de `284.207` tokens).
+
+Tarifas de referência da API (`2026-12-06`):
+- **`DeepSeek V4.1 Flash 1017` (`max`):** `$0,12 / 1M` entrada · `$0,0024 / 1M` *cache read* · `$0,48 / 1M` saída.
+- **`Gemini 4 Neon` (`low`):** `$3,00 / 1M` entrada · `$15,00 / 1M` saída (2x o `Hydrogen`, projetado para código/fluxos agênticos).
+
+| Arquitetura testada em `A4` (*silêncio léxico com topografia*) | Duração | Custo (`US$`) | Janela do pai | Conclusão prática |
+| :--- | ---: | ---: | :--- | :--- |
+| **`Neon Low` sozinho** (sem subagente) | **`~2 s`** *(1 turno)* | `$0.0288` *(+ cache `284k`)* | Acumula leituras | Ideal quando o brief já acerta o arquivo (`nextCandidates`); em silêncio léxico enganoso (`A4`) tende a exigir turnos extras sobre `284k` de histórico |
+| **`Neon Low` em ambos** (`research` via `inherit` + pai) | **`25 s`** | `$0.0981` *(+ cache `38,5k`)* + pai | **Limpa** | **Melhor equilíbrio interativo no Antigravity:** 4x mais rápido que `DeepSeek max`, descartou `rotary.ts` (idioma) e achou `render/calendar.ts` + `listeners/calendar.ts` |
+| **`DeepSeek 1017 (max)` sozinho** (sem subagente) | `~123 s` | **`~$0.0082`** | Acumula 7 arquivos | Custo mínimo extremo e diagnóstico excelente, mas lento e polui o histórico do pai com todos os arquivos lidos |
+| **`DeepSeek 1017 (max)` em ambos** (`research` + pai) | `123,5 s` | **`$0.00823`** (`$0.00695` + `$0.00128`) | **Limpa** (`1,3k` in) | **Menor custo com janela limpa:** diagnóstico nível frontier e contrato arquiteturalmente sólido (sempre protegido por `verify-contract` + `check`) |
+| **`DeepSeek 1017 (max)` no `research` + `Neon Low` no pai** | `~105 s` + `~2 s` | **`~$0.007`** (research) + pai (`~1,3k` in) | **Limpa** | **Melhor custo-benefício híbrido (OpenCode/SDK):** busca profunda por 0,7 centavo (~14x abaixo do `Neon Low`) + precisão agêntica do `Neon Low` no contrato/código |
+
+**Conclusões essenciais para operar o Aegis:**
+1. **`./aegis brief` (`$0,00`) vem sempre primeiro:** resolve a maioria dos casos diretos e evita *cold-start* de subagente quando `Se precisar, olhe também` ou scan AST já apontam o alvo.
+2. **Subagente apenas em silêncio léxico / topografia:** em [AGENTS.md](AGENTS.md) a cláusula de 1 linha elimina o atrito de subagentes com `brief`/`contract`; `Flash-Lite` (`~$0,01–$0,03`) só serve para topografia simples (colapsa em cadeias de 3–4 saltos), enquanto `Neon Low` (`25 s`) vence em velocidade interativa e `DeepSeek V4.1 Flash 1017 (max)` (`$0,007`) vence em custo + profundidade.
+3. **Rede de segurança obrigatória:** `./aegis verify-contract` + `./aegis check` garantem mecanicamente que nenhum caminho, faixa `path:Ln-Lm` ou símbolo alucinado passe para o código, independente do modelo escolhido.
 
 ## Scripts NPM
 
 ```bash
 npm test                        # Suíte de testes isolados do harness (skeleton, ts-resolver, intake, discovery, guard e CLI)
 npm run aegis:bench:discovery   # Benchmark empírico do discovery (20 demandas reais sem nome de arquivo sobre src/askesis)
+npm run aegis:bench:complex     # Benchmark de 5 cadeias multi-camada de alta complexidade sobre src/askesis
 npm run aegis:lint              # ESLint no harness e raízes configuradas
 npm run aegis:verify-structure  # lint + check --skip-diff (tsc + verificações estáticas AST sobre src/)
 npm run aegis:check             # Atalho para ./aegis check
@@ -172,7 +206,7 @@ npm run aegis:check             # Atalho para ./aegis check
 
 ## Notas de Manutenção e Simplificação Futura (Backlog)
 
-- **S1 — Distribuição instalável e `./aegis init` (portabilidade):** empacotar o Aegis como CLI instalável (`npm`/`npx`) que entra no repositório do produto, autodetectando `package.json` (`vitest`/`jest`/`node --test`, `typecheck`, `lint`, `protectedPaths` e `testReportFile`) para gerar `.harness/config/project.json` sem copiar `scripts/` nem rodar `npm install` por conta própria (emitindo aviso *pre-flight* de 1 linha se `node_modules` estiver ausente).
+- **S1 — Distribuição instalável e `./aegis init` (portabilidade + adaptadores por IDE):** empacotar o Aegis como CLI instalável (`npm`/`npx`) que entra no repositório do produto, autodetectando `package.json` (`vitest`/`jest`/`node --test`, `typecheck`, `lint`, `protectedPaths` e `testReportFile`) para gerar `.harness/config/project.json` sem copiar `scripts/` nem rodar `npm install` por conta própria (emitindo aviso *pre-flight* de 1 linha se `node_modules` estiver ausente). Como evolução futura complementar: `./aegis init` detectar a IDE ativa (via marcadores no workspace, ambiente ou flag explícita `--ide`, já que `process.env` costuma estar ausente quando o humano roda o CLI no terminal) para gerar apenas a camada adaptadora fina daquela IDE — hooks `PreToolUse`/`Stop` apontando para `--json` (como `.agents/` no Antigravity ou equivalentes no OpenCode, Claude Code e Cursor) e eventual ajuste do subagente somente-leitura nativo (`research`, `explore`, etc.) — mantendo [`AGENTS.md`](AGENTS.md) e o core do CLI 100% agnósticos à IDE.
 - **S2 — Calibração conservadora e evolução medida do discovery (`source_evidence.mjs`, medido via `npm run aegis:bench:discovery` + `benchmarks/discovery/run.mjs`):** calibração conservadora (pular *barrel facades*, restringir prefixo de 4 letras contra falsos cognatos como `move`/`moveis`, diferenciar símbolos exportados de internos e exigir definição específica/colaborador forte em Pick #1/#2) derrubou o ruído no benchmark de 20 demandas sem nome de arquivo em `src/askesis` (128 arquivos) de **61% (302 KB, era pesada `6f6258c` com `lexicon.json`) → 33% (46 KB, pré-calibração) → 16% (16 KB)**, elevou a precisão de **38% → 59% → 78%** mantendo **88% Hit@Top2 (14/16)**, reduziu o brief médio de **41.1 KB → 13.0 KB (-68%)** e atingiu **100% (3/3, 0 KB de lixo)** de silêncio léxico limpo em demandas vagas. Próximo passo só se necessário: replicar o benchmark em um segundo repositório maior (300+ arquivos) antes de decidir qualquer nova heurística ou poda adicional.
 - **S3 — Modularização da suíte de testes do harness (`scripts/substrates/test/test_discovery_and_cli.mjs`):** não afeta o runtime nem o contexto da IDE (usado apenas em `npm test`), mas acumulou ~2.160 LOC em um único script sequencial com boilerplate repetido (`mkdtempSync`/`rmSync`, `cpSync`, `git init`). Quando voltar a evoluir o harness, extrair um `_helpers.mjs` enxuto (`withTempRepo`, `initGitRepo`, `copyHarness`, `humanEnvFor`), dividir por domínio em 4 arquivos (~350–500 LOC cada: `test_discovery_brief`, `test_contract_and_guards`, `test_product_checker`, `test_cli_e2e`) preservando todas as asserções e executar via `node --test` nativo (0 deps, execução paralela e isolamento por caso).
 - **P2 (Opcional pós-benchmark) — API Surface Diff:** comparar assinaturas públicas exportadas antes/depois via `workspace_skeleton.mjs` para sinalizar quebras de contrato de API no `./aegis check` sem custo de tokens, condicionado à utilidade comprovada em uso real.

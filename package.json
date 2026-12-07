@@ -16,7 +16,8 @@
     "aegis:test:issue-intake": "node scripts/substrates/test/test_issue_intake.mjs",
     "aegis:test:discovery-and-cli": "node scripts/substrates/test/test_discovery_and_cli.mjs",
     "aegis:test": "npm run aegis:test:workspace-skeleton && npm run aegis:test:ts-resolver && npm run aegis:test:issue-intake && npm run aegis:test:discovery-and-cli",
-    "aegis:bench:discovery": "node benchmarks/discovery/adversarial.mjs"
+    "aegis:bench:discovery": "node benchmarks/discovery/adversarial.mjs",
+    "aegis:bench:complex": "node benchmarks/discovery/complex.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",

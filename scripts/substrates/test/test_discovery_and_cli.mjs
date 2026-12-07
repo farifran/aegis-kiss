@@ -2781,6 +2781,50 @@ try {
       rmSync(edgeRepo, { recursive: true, force: true });
     }
   }
+
+  // 27. Rodapé sob demanda para subagente de pesquisa/exploração (emitido só em silêncio léxico/topografia sem scan AST)
+  {
+    const resRepo = mkdtempSync(resolve(tmpdir(), 'aegis-research-hint-'));
+    try {
+      mkdirSync(resolve(resRepo, 'src/core'), { recursive: true });
+      const pad = `// ${'x'.repeat(200)}\n`.repeat(45);
+      writeFileSync(resolve(resRepo, 'src/core/alpha.ts'), `${pad}export function runAlpha(x: number): number { return x + 1; }\n`);
+      writeFileSync(resolve(resRepo, 'src/core/beta.ts'), `${pad}export function runBeta(y: number): number { try { return y * 2; } catch {} return 0; }\n`);
+      writeFileSync(resolve(resRepo, 'src/core/gamma.ts'), `${pad}export function runGamma(z: number): number { return z - 1; }\n`);
+      const obs = observeWorkspace(resRepo);
+
+      // (a) Match forte com arquivos fora do Top-2 (nextCandidates/pathsWithoutExcerpt): leitura direta no agente, sem subagente
+      const partialBriefMd = renderBriefMarkdown(buildDemandBrief({
+        repositoryRoot: resRepo,
+        intent: 'Ajustar runAlpha para negativos',
+        workspaceObservation: obs,
+      }));
+      assert.ok(partialBriefMd.includes('ask_question'), 'Must preserve ask_question reminder');
+      assert.ok(!partialBriefMd.includes('subagente de pesquisa/exploração'), 'Must NOT suggest subagent when brief already found strong target/candidates');
+
+      // (b) Silêncio léxico com mapa topográfico puro: emite dica agnóstica de subagente leve
+      const silenceBriefMd = renderBriefMarkdown(buildDemandBrief({
+        repositoryRoot: resRepo,
+        intent: 'A roleta giratória perde foco acessível no teclado',
+        workspaceObservation: obs,
+      }));
+      assert.ok(silenceBriefMd.includes('subagente de pesquisa/exploração'), 'Must suggest read-only research/explore subagent on lexical silence topography');
+      assert.ok(silenceBriefMd.includes('modelo leve'), 'Must recommend lightweight model tier');
+      assert.ok(silenceBriefMd.includes('`path:Ln-Lm`'), 'Must request exact path:Ln-Lm evidence for contract verification');
+
+      // (c) Silêncio léxico resolvido por varredura AST estrutural (empty_catch): dispensa subagente
+      const scanBriefMd = renderBriefMarkdown(buildDemandBrief({
+        repositoryRoot: resRepo,
+        intent: 'Revisar todos os catch vazios do projeto',
+        workspaceObservation: obs,
+      }));
+      assert.ok(!scanBriefMd.includes('subagente de pesquisa/exploração'), 'Must NOT suggest subagent when structural AST scan already located occurrences');
+
+      process.stdout.write('  PASS: On-demand IDE-agnostic research/explore footer hint verified (strong match, topography silence, and AST scan boundaries)\n');
+    } finally {
+      rmSync(resRepo, { recursive: true, force: true });
+    }
+  }
 } finally {
   rmSync(fixtureDir, { recursive: true, force: true });
 }

@@ -545,6 +545,11 @@ export function renderBriefMarkdown(brief) {
     lines.push('');
   }
 
-  lines.push('---', '**Próximo passo:** se houver lacuna material com alternativas distintas, use a ferramenta interativa de múltipla escolha da IDE (ex.: `ask_question`) em vez de listar opções em texto. Caso contrário, sobrescreva `.harness/runtime/contract.md` diretamente (sem ler versão antiga; marque arquivos inexistentes com `[novo]`), auto-valide com `./aegis verify-contract --dry-run` e aguarde o humano selar no terminal com `./aegis verify-contract`.');
+  const needsExtraResearch = Boolean(brief.topography && Object.keys(brief.topography).length > 0)
+    && (brief.structuralScans?.length ?? 0) === 0;
+  const researchHint = needsExtraResearch
+    ? ' Se faltar contexto após o mapa topográfico, delegue a varredura pontual ao subagente de pesquisa/exploração somente-leitura da IDE em modelo leve (ex.: `research`/`explore`, sem re-executar `brief`/`contract`), pedindo apenas `path:Ln-Lm`, símbolos e impactos antes de redigir o contrato.'
+    : '';
+  lines.push('---', `**Próximo passo:** se houver lacuna material com alternativas distintas, use a ferramenta interativa de múltipla escolha da IDE (ex.: \`ask_question\`) em vez de listar opções em texto.${researchHint} Caso contrário, sobrescreva \`.harness/runtime/contract.md\` diretamente (sem ler versão antiga; marque arquivos inexistentes com \`[novo]\`), auto-valide com \`./aegis verify-contract --dry-run\` e aguarde o humano selar no terminal com \`./aegis verify-contract\`.`);
   return `${lines.join('\n')}\n`;
 }
