@@ -2825,6 +2825,164 @@ try {
       rmSync(resRepo, { recursive: true, force: true });
     }
   }
+
+  // 28. Deduplicação fail-closed do ./aegis check no Stop hook via .harness/runtime/last-check.json
+  {
+    const dedupRepo = mkdtempSync(resolve(tmpdir(), 'aegis-stop-dedup-'));
+    try {
+      mkdirSync(resolve(dedupRepo, 'src'), { recursive: true });
+      mkdirSync(resolve(dedupRepo, '.agents'), { recursive: true });
+      mkdirSync(resolve(dedupRepo, '.harness/config'), { recursive: true });
+      mkdirSync(resolve(dedupRepo, '.harness/runtime'), { recursive: true });
+      cpSync(resolve(rootDir, 'scripts'), resolve(dedupRepo, 'scripts'), { recursive: true });
+      cpSync(resolve(rootDir, '.agents/aegis_hook.mjs'), resolve(dedupRepo, '.agents/aegis_hook.mjs'));
+
+      const runLogPath = resolve(dedupRepo, '.harness/runtime/test-runs.log');
+      const reportFileRel = '.harness/runtime/custom-report.json';
+      const runnerScript = [
+        "import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';",
+        `appendFileSync(${JSON.stringify(runLogPath)}, 'run\\n');`,
+        "const src = readFileSync('src/calc.js', 'utf8');",
+        "const ok = src.includes('return x + 1');",
+        `writeFileSync(${JSON.stringify(reportFileRel)}, JSON.stringify({`,
+        "  schema: 'aegis.test_report.v1',",
+        "  tests: [",
+        "    { file: 'src/calc.test.js', title: 'AC-1: soma 1', status: ok ? 'passed' : 'failed' },",
+        "    { file: 'src/calc.test.js', title: 'AC-2: limite zero', status: ok ? 'passed' : 'failed' },",
+        "  ],",
+        "}));",
+        "if (!ok) process.exit(1);",
+      ].join(' ');
+
+      writeFileSync(resolve(dedupRepo, '.harness/config/project.json'), `${JSON.stringify({
+        sourceRoots: ['src'],
+        typecheckCommand: null,
+        lintCommand: null,
+        testReportFile: reportFileRel,
+        testCommand: ['node', '--input-type=module', '-e', runnerScript],
+      }, null, 2)}\n`);
+      writeFileSync(resolve(dedupRepo, '.gitignore'), 'node_modules\n.harness/runtime/\n');
+      writeFileSync(resolve(dedupRepo, 'src/calc.js'), 'export function inc(x) { return x; }\n');
+      writeFileSync(resolve(dedupRepo, 'src/calc.test.js'), [
+        "import test from 'node:test';",
+        "import assert from 'node:assert/strict';",
+        "import { inc } from './calc.js';",
+        "test('AC-1: soma 1', () => { assert.equal(inc(1), 2); });",
+        "test('AC-2: limite zero', () => { assert.equal(inc(0), 1); });",
+      ].join('\n') + '\n');
+
+      execFileSync('git', ['init', '-q'], { cwd: dedupRepo });
+      execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: dedupRepo });
+      execFileSync('git', ['config', 'user.name', 'Test'], { cwd: dedupRepo });
+      execFileSync('git', ['add', '.'], { cwd: dedupRepo });
+      execFileSync('git', ['commit', '-q', '-m', 'init'], { cwd: dedupRepo });
+      symlinkSync(resolve(rootDir, 'node_modules'), resolve(dedupRepo, 'node_modules'));
+
+      const cliPath = resolve(dedupRepo, 'scripts/aegis_cli.mjs');
+      const hookPath = resolve(dedupRepo, '.agents/aegis_hook.mjs');
+      const contractPath = resolve(dedupRepo, '.harness/runtime/contract.md');
+      const lastCheckPath = resolve(dedupRepo, '.harness/runtime/last-check.json');
+
+      const evalHook = (inputObj) => JSON.parse(execFileSync(process.execPath, [hookPath], {
+        cwd: dedupRepo,
+        input: JSON.stringify(inputObj),
+        encoding: 'utf8',
+      }));
+      const countRuns = () => (existsSync(runLogPath) ? readFileSync(runLogPath, 'utf8').trim().split('\n').filter(Boolean).length : 0);
+
+      writeFileSync(contractPath, [
+        '## Escopo',
+        '- Ajustar inc em src/calc.js.',
+        '## Arquivos',
+        '- `src/calc.js`',
+        '- `src/calc.test.js`',
+        '## Casos de prova',
+        '### AC-1: Soma 1',
+        '- Dado: x = 1',
+        '- Quando: inc(1) executa',
+        '- Então: retorna 2',
+        '### AC-2: Limite zero',
+        '- Dado: x = 0',
+        '- Quando: inc(0) executa',
+        '- Então: retorna 1',
+      ].join('\n') + '\n');
+      execFileSync(process.execPath, [cliPath, 'verify-contract'], { cwd: dedupRepo, env: humanEnvFor(dedupRepo), encoding: 'utf8' });
+
+      // (a) PreToolUse bloqueia escrita direta em last-check.json via shell
+      const hookLastCheckWrite = evalHook({
+        hookEventName: 'PreToolUse',
+        toolCall: { name: 'run_command', args: { CommandLine: "echo '{}' > .harness/runtime/last-check.json" } },
+      });
+      assert.equal(hookLastCheckWrite.decision, 'deny');
+      assert.equal(hookLastCheckWrite.code, 'STAMP_WRITE_FORBIDDEN');
+
+      // (b) Alteração válida + ./aegis check estrito grava last-check.json; Stop hook pula reexecução duplicada
+      writeFileSync(resolve(dedupRepo, 'src/calc.js'), 'export function inc(x) { return x + 1; }\n');
+      writeFileSync(resolve(dedupRepo, 'src/calc.test.js'), [
+        "import test from 'node:test';",
+        "import assert from 'node:assert/strict';",
+        "import { inc } from './calc.js';",
+        "test('AC-1: soma 1', () => { assert.equal(inc(1), 2); });",
+        "test('AC-2: limite zero', () => { assert.equal(inc(0), 1); });",
+        '// updated',
+      ].join('\n') + '\n');
+
+      // check --skip-diff NÃO grava selo de check estrito
+      execFileSync(process.execPath, [cliPath, 'check', '--skip-diff'], { cwd: dedupRepo, env: humanEnvFor(dedupRepo), encoding: 'utf8' });
+      assert.equal(existsSync(lastCheckPath), false, '--skip-diff must NOT write last-check.json');
+      assert.equal(countRuns(), 1);
+
+      // check estrito PASS grava last-check.json
+      execFileSync(process.execPath, [cliPath, 'check'], { cwd: dedupRepo, env: humanEnvFor(dedupRepo), encoding: 'utf8' });
+      assert.equal(existsSync(lastCheckPath), true, 'Strict check PASS must write last-check.json');
+      assert.equal(countRuns(), 2);
+
+      // Stop hook imediatamente após PASS NÃO reexecuta o runner (continua em 2)
+      const stopSkipped = evalHook({
+        hookEventName: 'Stop',
+        terminationReason: 'NO_TOOL_CALL',
+        executionNum: 0,
+        continuationActive: false,
+      });
+      assert.deepEqual(stopSkipped, {});
+      assert.equal(countRuns(), 2, 'Stop hook must skip duplicate check when state matches last-check.json');
+
+      // (c) Qualquer edição posterior invalida o fingerprint: Stop hook reexecuta e detecta regressão
+      writeFileSync(resolve(dedupRepo, 'src/calc.js'), 'export function inc(x) { return x + 2; }\n');
+      const stopAfterEdit = evalHook({
+        hookEventName: 'Stop',
+        terminationReason: 'NO_TOOL_CALL',
+        executionNum: 0,
+        continuationActive: false,
+      });
+      assert.equal(stopAfterEdit.decision, 'continue');
+      assert.equal(stopAfterEdit.code, 'TESTS_FAILED');
+      assert.equal(countRuns(), 3, 'Stop hook must re-run check after code edit');
+      assert.equal(existsSync(lastCheckPath), false, 'Failed strict check must clear last-check.json');
+
+      // (d) Symlink em last-check.json é rejeitado fail-closed (Stop hook reexecuta e bloqueia escrita sobre symlink)
+      writeFileSync(resolve(dedupRepo, 'src/calc.js'), 'export function inc(x) { return x + 1; }\n');
+      execFileSync(process.execPath, [cliPath, 'check'], { cwd: dedupRepo, env: humanEnvFor(dedupRepo), encoding: 'utf8' });
+      assert.equal(countRuns(), 4);
+      const fakeTarget = resolve(dedupRepo, '.harness/runtime/real-last-check.json');
+      writeFileSync(fakeTarget, readFileSync(lastCheckPath, 'utf8'));
+      rmSync(lastCheckPath, { force: true });
+      symlinkSync(fakeTarget, lastCheckPath);
+      const stopSymlink = evalHook({
+        hookEventName: 'Stop',
+        terminationReason: 'NO_TOOL_CALL',
+        executionNum: 0,
+        continuationActive: false,
+      });
+      assert.equal(stopSymlink.decision, 'continue');
+      assert.ok(stopSymlink.reason.includes('unsafe_last_check_stamp_symlink'));
+      assert.equal(countRuns(), 5, 'Symlink last-check.json must fail-closed and re-run check');
+
+      process.stdout.write('  PASS: Stop hook check deduplication via last-check.json (skip on fresh PASS, re-run on edit/symlink, clear on FAIL, guard write) verified\n');
+    } finally {
+      rmSync(dedupRepo, { recursive: true, force: true });
+    }
+  }
 } finally {
   rmSync(fixtureDir, { recursive: true, force: true });
 }

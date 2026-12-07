@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 import process from 'node:process';
 import { evaluateGuardPath } from '../scripts/lib/path_guard.mjs';
+import { hasFreshCheckPassStamp } from '../scripts/lib/product_checker.mjs';
 import { isInsideProductRoots, normalizeRepoRelativePath, resolveRuntimePaths, resolveSourceRoots } from '../scripts/lib/workspace_observer.mjs';
 
 const repoRoot = resolve(import.meta.dirname, '..');
@@ -29,14 +30,14 @@ function handlePreToolUse(p) {
         reason: formatDenyReason(code, 'Aprovação humana obrigatória: a IA só pode rodar ./aegis verify-contract --dry-run; peça ao humano para selar no terminal.', fixHint),
       });
     }
-    if (/contract-verified\.json/u.test(cmd) && /(?:>|>>|\btee\b|\bcp\b|\bmv\b|\bwriteFile|\bopen\s*\()/iu.test(cmd)) {
+    if (/(?:contract-verified|last-check)\.json/u.test(cmd) && /(?:>|>>|\btee\b|\bcp\b|\bmv\b|\bwriteFile|\bopen\s*\()/iu.test(cmd)) {
       const code = 'STAMP_WRITE_FORBIDDEN';
-      const fixHint = 'Nunca grave contract-verified.json; peça ao humano para selar via ./aegis verify-contract.';
+      const fixHint = 'Nunca grave selos em .harness/runtime/*.json; use o fluxo ./aegis verify-contract (humano) e ./aegis check.';
       return emit({
         decision: 'deny',
         code,
         fixHint,
-        reason: formatDenyReason(code, 'Proibido gravar .harness/runtime/contract-verified.json via shell; apenas o humano grava o selo via ./aegis verify-contract.', fixHint),
+        reason: formatDenyReason(code, 'Proibido gravar selos de verificação em .harness/runtime/ via shell; apenas o harness grava contract-verified.json e last-check.json.', fixHint),
       });
     }
     return emit({ decision: 'allow' });
@@ -110,6 +111,14 @@ function handleStop(p) {
     return emit({});
   }
   if (!existsSync(paths.contractMdPath) || !existsSync(paths.contractVerifiedPath)) return emit({});
+  if (hasFreshCheckPassStamp({
+    repositoryRoot: repoRoot,
+    contractPath: paths.contractMdPath,
+    contractVerifiedPath: paths.contractVerifiedPath,
+    stampPath: paths.lastCheckPath,
+  })) {
+    return emit({});
+  }
   try {
     execFileSync(process.execPath, [resolve(repoRoot, 'scripts/aegis_cli.mjs'), 'check', '--json'], {
       cwd: repoRoot,

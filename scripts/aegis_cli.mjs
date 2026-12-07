@@ -14,7 +14,7 @@ import {
 } from './lib/contract_verifier.mjs';
 import { resolveIssueDemand } from './lib/issue_intake.mjs';
 import { evaluateGuardPath, normalizeRepoRelativePath } from './lib/path_guard.mjs';
-import { formatCheckReport, runProductCheck } from './lib/product_checker.mjs';
+import { clearCheckPassStamp, formatCheckReport, runProductCheck, writeCheckPassStamp } from './lib/product_checker.mjs';
 import { analyzeProjectForInit, inspectHarnessDiagnostics, writeInitArtifacts } from './lib/project_onboarding.mjs';
 import {
   captureDemand,
@@ -264,7 +264,7 @@ async function handleVerifyContract(paths, args) {
   process.exitCode = 1;
 }
 
-function handleCheck(paths, args) {
+async function handleCheck(paths, args) {
   let skipDiff = false;
   let emitJson = false;
   const allowPaths = [];
@@ -292,6 +292,19 @@ function handleCheck(paths, args) {
     allowPaths,
     allowOutsidePaths,
   });
+  const isStrictContractCheck = !skipDiff && allowPaths.length === 0 && allowOutsidePaths.length === 0;
+  if (isStrictContractCheck) {
+    if (report.ok) {
+      await writeCheckPassStamp({
+        repositoryRoot: paths.root,
+        contractPath: paths.contractMdPath,
+        contractVerifiedPath: paths.contractVerifiedPath,
+        stampPath: paths.lastCheckPath,
+      });
+    } else {
+      clearCheckPassStamp(paths.lastCheckPath);
+    }
+  }
   if (emitJson) {
     process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
     if (!report.ok) process.exitCode = 1;
@@ -477,7 +490,7 @@ async function main() {
       break;
     case 'check':
     case '--check':
-      handleCheck(paths, rest);
+      await handleCheck(paths, rest);
       break;
     case 'guard-path':
     case '--guard-path':

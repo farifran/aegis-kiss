@@ -1,10 +1,10 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { isBuiltin } from 'node:module';
 import { basename, delimiter, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { escapeRegex } from './canonical_json.mjs';
+import { canonicalDigest, escapeRegex, sha256 } from './canonical_json.mjs';
 import {
   countContractScenarios,
   extractAuthorizedPaths,
@@ -22,7 +22,7 @@ import {
   isProtectedPath,
   normalizeRepoRelativePath,
 } from './path_guard.mjs';
-import { loadProjectConfig, resolveSourceRoots } from './workspace_observer.mjs';
+import { loadProjectConfig, resolveSourceRoots, writeFileAtomic } from './workspace_observer.mjs';
 import {
   extractActiveTestCases,
   extractAstIdentifierLines,
@@ -1058,6 +1058,125 @@ export function runProductCheck({
 
   const allPassed = results.every((r) => r.ok);
   return { ok: allPassed, results, warnings };
+}
+
+const lastCheckStampSchema = 'aegis.check_pass.v1';
+
+function safeFileContentDigest(absPath) {
+  let stats;
+  try {
+    stats = lstatSync(absPath);
+  } catch {
+    return null;
+  }
+  if (stats.isSymbolicLink() || !stats.isFile()) return undefined;
+  return sha256(readFileSync(absPath));
+}
+
+/**
+ * Calcula um fingerprint determinístico e fail-closed do estado verificado por `./aegis check`
+ * (HEAD, working tree + conteúdo de arquivos alterados/untracked, contrato, selo e configs).
+ * Retorna `null` se qualquer pré-condição estiver ausente/inválida, forçando reexecução.
+ */
+export function computeCheckStateFingerprint({ repositoryRoot, contractPath, contractVerifiedPath }) {
+  const headSha = resolveGitHeadSha(repositoryRoot);
+  if (!headSha) return null;
+
+  const contractDigest = safeFileContentDigest(contractPath);
+  const stampDigest = safeFileContentDigest(contractVerifiedPath);
+  if (!contractDigest || !stampDigest) return null;
+
+  const projectConfigDigest = safeFileContentDigest(resolve(repositoryRoot, '.harness/config/project.json'));
+  const eslintConfigDigest = safeFileContentDigest(resolve(repositoryRoot, 'eslint.config.js'));
+  if (projectConfigDigest === undefined || eslintConfigDigest === undefined) return null;
+
+  let sourceRoots;
+  try {
+    sourceRoots = resolveSourceRoots(repositoryRoot);
+  } catch {
+    return null;
+  }
+
+  const statusRes = runStep('git', ['-c', 'core.quotepath=false', 'status', '--porcelain', '-z', '-uall'], repositoryRoot, { trimOutput: false });
+  if (!statusRes.ok) return null;
+
+  const { entries } = parseGitPorcelainZ(statusRes.output);
+  const dirtyEntries = [];
+  for (const { path: relPath, deleted } of entries) {
+    if (relPath === '.harness/runtime' || relPath.startsWith('.harness/runtime/')) continue;
+    const absPath = resolve(repositoryRoot, relPath);
+    let contentDigest = null;
+    if (!deleted) {
+      let stats;
+      try {
+        stats = lstatSync(absPath);
+      } catch {
+        return null;
+      }
+      if (stats.isSymbolicLink()) {
+        contentDigest = `SYMLINK:${readlinkSync(absPath)}`;
+      } else if (stats.isFile()) {
+        contentDigest = sha256(readFileSync(absPath));
+      } else {
+        return null;
+      }
+    }
+    dirtyEntries.push({ path: relPath, deleted, contentDigest });
+  }
+  dirtyEntries.sort((a, b) => (a.path < b.path ? -1 : (a.path > b.path ? 1 : 0)));
+
+  return canonicalDigest({
+    schema: lastCheckStampSchema,
+    headSha,
+    sourceRoots,
+    contractDigest,
+    stampDigest,
+    projectConfigDigest,
+    eslintConfigDigest,
+    dirtyEntries,
+  });
+}
+
+export async function writeCheckPassStamp({ repositoryRoot, contractPath, contractVerifiedPath, stampPath }) {
+  if (existsSync(stampPath) && lstatSync(stampPath).isSymbolicLink()) {
+    throw new Error('unsafe_last_check_stamp_symlink');
+  }
+  const stateDigest = computeCheckStateFingerprint({ repositoryRoot, contractPath, contractVerifiedPath });
+  if (!stateDigest) return false;
+  await writeFileAtomic(stampPath, `${JSON.stringify({ schema: lastCheckStampSchema, stateDigest }, null, 2)}\n`);
+  return true;
+}
+
+export function clearCheckPassStamp(stampPath) {
+  let stats;
+  try {
+    stats = lstatSync(stampPath);
+  } catch {
+    return;
+  }
+  if (stats.isSymbolicLink()) return;
+  rmSync(stampPath, { force: true });
+}
+
+export function hasFreshCheckPassStamp({ repositoryRoot, contractPath, contractVerifiedPath, stampPath }) {
+  let stats;
+  try {
+    stats = lstatSync(stampPath);
+  } catch {
+    return false;
+  }
+  if (stats.isSymbolicLink() || !stats.isFile()) return false;
+  let parsed;
+  try {
+    parsed = JSON.parse(readFileSync(stampPath, 'utf8'));
+  } catch {
+    return false;
+  }
+  if (parsed?.schema !== lastCheckStampSchema || typeof parsed.stateDigest !== 'string' || !parsed.stateDigest) {
+    return false;
+  }
+  const currentDigest = computeCheckStateFingerprint({ repositoryRoot, contractPath, contractVerifiedPath });
+  return currentDigest !== null && currentDigest === parsed.stateDigest;
 }
 
 export function formatCheckReport(report) {

@@ -159,6 +159,7 @@ export function resolveRuntimePaths(root) {
     briefMetaPath: resolve(runtimeDir, 'brief-meta.json'),
     contractMdPath: resolve(runtimeDir, 'contract.md'),
     contractVerifiedPath: resolve(runtimeDir, 'contract-verified.json'),
+    lastCheckPath: resolve(runtimeDir, 'last-check.json'),
     skeletonJsonPath: resolve(runtimeDir, 'workspace_skeleton.json'),
   };
 }
