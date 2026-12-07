@@ -172,26 +172,38 @@ Um contrato enxuto de ~1 página contendo:
 | **[`holdout_aegis.mjs`](benchmarks/discovery/holdout_aegis.mjs)** (`scripts/`, 19 arq., não-calibrado) | `105 ms` | **25% (2/8)** (`2` exatos + `2` em `next`) | `4/8` `MISS` em topografia (`1,3 KB`) → **100%** com `research` | **100% (3/3, `0 B`)** + `1/1` scan AST |
 | **[`complex.mjs`](benchmarks/discovery/complex.mjs)** (`src/askesis/`, 5 cadeias 3–4 saltos) | `159–458 ms` | `X1–X4`: âncoras no Top-2 · `X6`: topografia | `X1` (`4/5`), `X2` (`3/5`), `X3` (`4/4`), `X4` (`4/4`) alcançáveis | Reduz busca cega em 4/5 cadeias |
 
-### 2. Comparativo controlado com e sem subagente (`A4`, 1 demanda real — `2026-12-06`)
+### 2. Comparativo controlado com e sem subagente (`A4`, 3 fechados + 2 open-weight — `2026-12-06`)
 
 > **Por que usar subagente mesmo com o mesmo modelo:** todo subagente (`invoke_subagent`) abre uma **janela limpa e isolada**, sem herdar o histórico do pai (a janela pertence à sessão, não ao modelo). Isso impede que leituras exploratórias descartadas inflem o histórico do pai (`284k` tokens em nossa sessão) e preserva o KV-Cache principal (trocar de modelo *na mesma conversa* gerou *cache miss* de `284.207` tokens).
 
-Tarifas de referência da API (`2026-12-06`):
-- **`DeepSeek V4.1 Flash 1017` (`max`):** `$0,12 / 1M` entrada · `$0,0024 / 1M` *cache read* · `$0,48 / 1M` saída.
-- **`Gemini 4 Neon` (`low`):** `$3,00 / 1M` entrada · `$15,00 / 1M` saída (2x o `Hydrogen`, projetado para código/fluxos agênticos).
+Tarifas oficiais de referência (`2026-12-06`, por 1M tokens — entrada / *cache read* / saída):
+- **Fechados:** `Gemini 4 Neon` (`$3,00 / — / $15,00`) · `Muse Ember 1.0` (`$0,10 / $0,004 / $0,50`, até 200k) · `GPT-6 Luna` (`$0,10 / $0,01 / $0,50`, até 272k).
+- **Open-weight:** `DeepSeek V4.1 Flash 1017` (`$0,12 / $0,0024 / $0,48`) · `GLM-5.3-Flash` (`$0,15 / $0,03 / $0,50`).
 
-| Arquitetura testada em `A4` (*silêncio léxico com topografia*) | Duração | Custo (`US$`) | Janela do pai | Conclusão prática |
-| :--- | ---: | ---: | :--- | :--- |
-| **`Neon Low` sozinho** (sem subagente) | **`~2 s`** *(1 turno)* | `$0.0288` *(+ cache `284k`)* | Acumula leituras | Ideal quando o brief já acerta o arquivo (`nextCandidates`); em silêncio léxico enganoso (`A4`) tende a exigir turnos extras sobre `284k` de histórico |
-| **`Neon Low` em ambos** (`research` via `inherit` + pai) | **`25 s`** | `$0.0981` *(+ cache `38,5k`)* + pai | **Limpa** | **Melhor equilíbrio interativo no Antigravity:** 4x mais rápido que `DeepSeek max`, descartou `rotary.ts` (idioma) e achou `render/calendar.ts` + `listeners/calendar.ts` |
-| **`DeepSeek 1017 (max)` sozinho** (sem subagente) | `~123 s` | **`~$0.0082`** | Acumula 7 arquivos | Custo mínimo extremo e diagnóstico excelente, mas lento e polui o histórico do pai com todos os arquivos lidos |
-| **`DeepSeek 1017 (max)` em ambos** (`research` + pai) | `123,5 s` | **`$0.00823`** (`$0.00695` + `$0.00128`) | **Limpa** (`1,3k` in) | **Menor custo com janela limpa:** diagnóstico nível frontier e contrato arquiteturalmente sólido (sempre protegido por `verify-contract` + `check`) |
-| **`DeepSeek 1017 (max)` no `research` + `Neon Low` no pai** | `~105 s` + `~2 s` | **`~$0.007`** (research) + pai (`~1,3k` in) | **Limpa** | **Melhor custo-benefício híbrido (OpenCode/SDK):** busca profunda por 0,7 centavo (~14x abaixo do `Neon Low`) + precisão agêntica do `Neon Low` no contrato/código |
+| Arquitetura testada em `A4` (*silêncio léxico com topografia*) | Tipo | Duração | Custo (`US$`) | Janela do pai | Conclusão prática |
+| :--- | :--- | ---: | ---: | :--- | :--- |
+| **`Neon Low` sozinho** (sem subagente) | Fechado | **`~2 s`** | `$0.0288` *(+ cache `284k`)* | Acumula leituras | Imbatível quando o brief já acerta o arquivo (`nextCandidates`); em silêncio léxico enganoso (`A4`) tende a exigir turnos extras sobre `284k` |
+| **`Neon Low` em ambos** (`research` `inherit` + pai) | Fechado | **`25 s`** | `$0.0981` *(+ cache `38,5k`)* + pai | **Limpa** | **Melhor equilíbrio interativo no Antigravity:** descartou `rotary.ts` (idioma) e achou `render/calendar.ts` + `listeners/calendar.ts` em `8` calls |
+| **`Muse Ember 1.0 (max)` em ambos** (`research` + pai) | Fechado | **`18 s`** (`11,1 s` + `6,9 s`) | **`$0.00450`** (`$0.00291` + `$0.00159`) | **Limpa** (`644` in) | **Mais rápido + barato ponta-a-ponta:** `verify-contract` **PASS de primeira**; achou `renderCalendar` (`replaceChildren`), mas não checou chamadores de `rotary.ts` |
+| **`Muse Ember 1.0 (max)` no `research` + `Neon Low` no pai** | Híbrido | **`11,1 s`** + `~2 s` | **`$0.00291`** + pai | **Limpa** | **Melhor velocidade + custo no `research`:** 2,25x mais rápido e ~34x mais barato que `Neon Low` na busca, deixando o refino arquitetural para o `Neon Low` |
+| **`GPT-6 Luna (max)` em ambos** (`research` + pai) | Fechado | `124,1 s` (`105 s` + `19,1 s`) | **`$0.01013`** (`$0.00854` + `$0.00159`) | **Limpa** (`561` in) | **Contrato mais cirúrgico (PonyTail):** único `verify-contract` **PASS com `0` erros e `0` avisos**; descartou `rotary.ts`/`dom.ts` e isolou `calendarVisuals` sujo vs. limpo |
+| **`GPT-6 Luna (max)` no `research` + `Neon Low` no pai** | Híbrido | `105 s` + `~2 s` | **`$0.00854`** + pai (`~561` in) | **Limpa** | **Máxima precisão cirúrgica no `research` (~11,5x abaixo do `Neon Low`)** + execução agêntica do `Neon Low` no pai; trade-off de latência (`105 s`) |
+| **`DeepSeek 1017 (max)` em ambos** (`research` + pai) | Open | `123,5 s` | **`$0.00823`** (`$0.00695` + `$0.00128`) | **Limpa** (`1,3k` in) | **Máxima profundidade open-weight:** descartou `rotary.ts`, mapeou 8 gatilhos de `calendarVisuals` e gerou contrato sólido (porém ~10x mais lento que `Muse Ember`) |
+| **`DeepSeek 1017 (max)` no `research` + `Neon Low` no pai** | Híbrido | `105 s` + `~2 s` | **`$0.00695`** + pai | **Limpa** | **Melhor profundidade open-weight + custo (sem pressa):** qualidade nível frontier na busca por 0,7 centavo + execução agêntica do `Neon Low` no pai |
+| **`GLM-5.3-Flash (max)` no `research` / ambos** | Open | `33,7 s` + `15,2 s` | `$0.00702` + `$0.00155` | **Limpa** | Leu `8` arquivos reais (`12` calls), mas estourou o teto de turnos sem emitir resumo final; no pai **recusou alucinar** (contrato bloqueado pelo `verify-contract`) |
+
+#### Teste de alta complexidade (`X1`, 4–5 elos: worker → RPC → cloud → merge + modal morto) com `Neon Low` no pai
+
+| `research` em `X1` (+ `Neon Low` no pai) | Duração | Turnos / Calls | Tokens (`in` / `cache` / `out`) | Custo `research` | Qualidade verificada em disco |
+| :--- | ---: | ---: | ---: | ---: | :--- |
+| **`Muse Ember 1.0 (max)`** + `Neon Low` | **`73,8 s`** | `5` / **`12` calls** (`8` arq.) | `23.624` / `60.752` / `4.363` | **`$0.00479`** | **Vencedor em `X1`:** 1,8x mais rápido e 2,25x mais barato; refutou a premissa (gravação é pós-modal), achou `dedupModal.ts` morto (`cloud.ts:L19`) e ainda apontou risco real de edições *durante* o modal (`state.ts:L307-326`) |
+| **`GPT-6 Luna (max)`** + `Neon Low` | `132,8 s` | `6` / `33` calls | `36.871` / `95.513` / `12.255` | `$0.01077` | **Igualmente exato e mais exaustivo** (checou até `build.js:96-104` e `updateHashCache: false`), mas usou 2,75x mais calls e 1,8x mais tempo |
+| *(Referência)* `Flash-Lite` (`X1-Single`) | `16,0 s` | `25` / `12` calls (`1` arq.) | `55.339` / `109.587` / `1.061` | `$0.02250` | **Falhou:** parou em `cloud.ts` (1 de 4 elos) sem ler worker, merge nem modal |
 
 **Conclusões essenciais para operar o Aegis:**
 1. **`./aegis brief` (`$0,00`) vem sempre primeiro:** resolve a maioria dos casos diretos e evita *cold-start* de subagente quando `Se precisar, olhe também` ou scan AST já apontam o alvo.
-2. **Subagente apenas em silêncio léxico / topografia:** em [AGENTS.md](AGENTS.md) a cláusula de 1 linha elimina o atrito de subagentes com `brief`/`contract`; `Flash-Lite` (`~$0,01–$0,03`) só serve para topografia simples (colapsa em cadeias de 3–4 saltos), enquanto `Neon Low` (`25 s`) vence em velocidade interativa e `DeepSeek V4.1 Flash 1017 (max)` (`$0,007`) vence em custo + profundidade.
-3. **Rede de segurança obrigatória:** `./aegis verify-contract` + `./aegis check` garantem mecanicamente que nenhum caminho, faixa `path:Ln-Lm` ou símbolo alucinado passe para o código, independente do modelo escolhido.
+2. **Subagente apenas em silêncio léxico / topografia:** em [AGENTS.md](AGENTS.md) a cláusula de 1 linha elimina o atrito de subagentes com `brief`/`contract`. Os 5 modelos mostram trade-offs claros: `Muse Ember 1.0 (max)` lidera em **velocidade + custo** (`11 s`, `$0.0029`), `GPT-6 Luna (max)` lidera em **precisão cirúrgica de contrato** (`0` erros / `0` avisos, `$0.0101`, `105 s`), `DeepSeek 1017 (max)` lidera em **profundidade open-weight** (`$0.0070`, `105 s`), `Neon Low` lidera em **equilíbrio interativo nativo no Antigravity** (`25 s`), e `GLM-5.3-Flash (max)` destacou disciplina anti-alucinação no pai.
+3. **Rede de segurança obrigatória:** `./aegis verify-contract` + `./aegis check` garantem mecanicamente que nenhum caminho, faixa `path:Ln-Lm`, contrato incompleto ou símbolo alucinado passe para o código, independente do modelo (aberto ou fechado).
 
 ## Scripts NPM
 
