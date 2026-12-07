@@ -24,7 +24,7 @@ import { setTextContent, updateReelRotaryARIA, setTrustedSvgContent } from './re
 import { renderCalendar } from './render/calendar';
 import { renderFullCalendar } from './render/calendarGrid';
 import { renderHabits } from './render/habits';
-import { renderChart } from './render/chart';
+import { renderChart, resolveAppNameText } from './render/chart';
 import { setupManageModal, refreshEditModalUI, renderLanguageFilter, renderIconPicker, renderFrequencyOptions, openModal, showConfirmationModal } from './render/modals';
 
 // Re-exporta tudo para manter compatibilidade
@@ -139,9 +139,7 @@ function _renderHeaderIcons() {
 }
 
 export function updateUIText() {
-    const appNameHtml = t('appName');
-    const appNameText = appNameHtml.replace(/<[^>]*>/g, '').trim();
-    document.title = appNameText || 'Askesis';
+    document.title = resolveAppNameText(t('appName'));
 
     ui.fabAddHabit.setAttribute('aria-label', t('fabAddHabit_ariaLabel'));
     ui.manageHabitsBtn.setAttribute('aria-label', t('manageHabits_ariaLabel'));

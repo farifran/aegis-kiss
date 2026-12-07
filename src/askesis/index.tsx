@@ -275,7 +275,8 @@ async function init(loader: HTMLElement | null) {
 
     await initAuth();
     
-    await Promise.all([initI18n(), updateUIText()]);
+    await initI18n();
+    updateUIText();
 
     await loadInitialState();
     const isFirstTimeUser = !state.hasOnboarded;

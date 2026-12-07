@@ -28,7 +28,7 @@ import { calculateDaySummary } from '../services/selectors';
 import { ui } from './ui';
 import { t, formatDate, formatDecimal, formatEvolution } from '../i18n';
 import { getTodayUTCIso, parseUTCIsoDate, toUTCIsoDateString, MS_PER_DAY, logger } from '../utils';
-import { setTextContent, setTrustedHtmlFragment } from './dom';
+import { setTextContent, setTrustedHtmlFragment, sanitizeHtmlToFragment } from './dom';
 import {
     CHART_DAYS,
     CHART_INITIAL_SCORE,
@@ -47,6 +47,26 @@ import {
 // Re-exports for listeners/chart.ts
 export const SVG_HEIGHT = CHART_SVG_HEIGHT;
 export { CHART_PADDING };
+export const DEFAULT_APP_NAME_HTML = '<strong>A</strong>skes<strong>I</strong>s';
+export const DEFAULT_APP_NAME_TEXT = 'AskesIs';
+
+export function resolveAppNameHtml(rawTitle: unknown): string {
+    if (typeof rawTitle !== 'string') return DEFAULT_APP_NAME_HTML;
+    const trimmed = rawTitle.trim();
+    if (!trimmed || trimmed === 'appName') return DEFAULT_APP_NAME_HTML;
+    const fragment = sanitizeHtmlToFragment(rawTitle);
+    const text = (fragment.textContent || '').trim();
+    const hasStrong = fragment.querySelector('strong') !== null;
+    if (!text || text === 'appName' || !hasStrong) return DEFAULT_APP_NAME_HTML;
+    return rawTitle;
+}
+
+export function resolveAppNameText(rawTitle: unknown): string {
+    const safeHtml = resolveAppNameHtml(rawTitle);
+    const fragment = sanitizeHtmlToFragment(safeHtml);
+    const text = (fragment.textContent || '').trim();
+    return text || DEFAULT_APP_NAME_TEXT;
+}
 
 // PERFORMANCE [2025-04-13]: Hoisted Intl Options.
 const OPTS_AXIS_LABEL_SHORT: Intl.DateTimeFormatOptions = { 
@@ -327,7 +347,7 @@ export function renderChart() {
         ui.chartContainer.classList.toggle('is-empty', isEmpty);
 
         if (ui.chart.title) {
-            const newTitle = t('appName');
+            const newTitle = resolveAppNameHtml(t('appName'));
             setTrustedHtmlFragment(ui.chart.title, newTitle);
         }
         if (ui.chart.subtitle) {

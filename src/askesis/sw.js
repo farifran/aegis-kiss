@@ -76,7 +76,6 @@ if (self.workbox) {
     );
 } else {
     // --- FALLBACK: Cache manual mínimo (sem Workbox) ---
-    const CACHE_NAME = 'askesis-fallback-v1';
     const CACHE_FILES = [
         '/',
         '/index.html',
@@ -92,13 +91,24 @@ if (self.workbox) {
         '/icons/badge.svg'
     ];
 
+    const BUNDLE_ENTRIES = CACHE_FILES.filter(u => /^\/bundle(?:-[A-Za-z0-9]+)?\.(?:js|css)$/.test(u));
+    const BUNDLE_SIGNATURE = BUNDLE_ENTRIES.map(u => u.slice(1)).join('_') || 'v1';
+    const CACHE_NAME = `askesis-fallback-${BUNDLE_SIGNATURE}`;
+
     const RELOAD_OPTS = { cache: 'reload' };
     const MATCH_OPTS = { ignoreSearch: true };
+
+    const matchesActiveBundles = (html) => BUNDLE_ENTRIES.every((entry) => html.includes(entry.slice(1)));
 
     const updateShellCache = (res) => {
         if (res && res.ok) {
             const copy = res.clone();
-            caches.open(CACHE_NAME).then(c => c.put(HTML_FALLBACK, copy));
+            res.clone().text().then((html) => {
+                if (!matchesActiveBundles(html)) return;
+                return caches.open(CACHE_NAME).then(c => c.put(HTML_FALLBACK, copy));
+            }).catch((e) => {
+                console.warn('[SW] Failed to update shell cache:', e);
+            });
         }
         return res;
     };
@@ -140,19 +150,21 @@ if (self.workbox) {
                 (async () => {
                     try {
                         const preloadResp = await event.preloadResponse;
-                        if (preloadResp) return updateShellCache(preloadResp);
+                        if (preloadResp && preloadResp.ok) return updateShellCache(preloadResp);
                         const networkResp = await Promise.race([fetch(req), timeout(NETWORK_TIMEOUT_MS)]);
-                        return updateShellCache(networkResp);
+                        if (networkResp && networkResp.ok) return updateShellCache(networkResp);
                     } catch (error) {
-                        return caches.match(HTML_FALLBACK, MATCH_OPTS);
+                        console.warn('[SW] Navigation network fallback:', error);
                     }
+                    const cachedShell = await caches.match(HTML_FALLBACK, MATCH_OPTS);
+                    return cachedShell || new Response(null, { status: 503 });
                 })()
             );
             return;
         }
 
         event.respondWith(
-            caches.match(req).then(cached => {
+            caches.match(req, MATCH_OPTS).then(cached => {
                 if (cached) return cached;
                 return fetch(req).then(networkResponse => {
                     if (!networkResponse || networkResponse.status !== 200 || networkResponse.type !== 'basic') return networkResponse;
