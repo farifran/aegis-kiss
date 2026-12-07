@@ -3,22 +3,22 @@ import { tmpdir } from 'node:os';
 import { performance } from 'node:perf_hooks';
 import { resolve } from 'node:path';
 import process from 'node:process';
-import { buildDemandBrief, renderBriefMarkdown } from '../../scripts/lib/brief_renderer.mjs';
-import { buildTopographicalMap } from '../../scripts/lib/topography.mjs';
-import { observeWorkspace } from '../../scripts/lib/workspace_observer.mjs';
+import { buildDemandBrief, renderBriefMarkdown } from '../../lib/lib/brief_renderer.mjs';
+import { buildTopographicalMap } from '../../lib/lib/topography.mjs';
+import { observeWorkspace } from '../../lib/lib/workspace_observer.mjs';
 
 const rootDir = resolve(import.meta.dirname, '../..');
-const scriptsDir = resolve(rootDir, 'scripts');
+const libDir = resolve(rootDir, 'lib');
 
 const cases = [
-  { id: 'H1', cat: 'Holdout-PT', intent: 'O bloqueio automático de edição fora dos arquivos autorizados deixa passar caminhos com letra maiúscula diferente no macOS', expected: ['src/lib/workspace_observer.mjs', 'src/lib/path_guard.mjs'] },
-  { id: 'H2', cat: 'Holdout-PT', intent: 'O verificador do contrato está reclamando falsamente de pendência quando o texto usa a palavra todo em português', expected: ['src/lib/contract_verifier.mjs'] },
-  { id: 'H3', cat: 'Holdout-PT', intent: 'Adicionar suporte para detectar comandos de teste e setup do projeto automaticamente durante o onboarding', expected: ['src/lib/project_onboarding.mjs'] },
-  { id: 'H4', cat: 'Holdout-PT', intent: 'Ao importar uma demanda longa de um bug report do GitHub o limite de tamanho falha', expected: ['src/lib/issue_intake.mjs'] },
-  { id: 'H5', cat: 'Holdout-PT', intent: 'Comentário dentro de template string multilinhas quebra a detecção de supressão no diff', expected: ['src/lib/workspace_skeleton.mjs', 'src/lib/product_checker.mjs'] },
-  { id: 'H6', cat: 'Holdout-PT', intent: 'Chamadores reais entre arquivos via alias de caminho do tsconfig não aparecem no contexto quando há homônimo local', expected: ['src/lib/ts_resolver.mjs'] },
-  { id: 'H7', cat: 'Holdout-PT', intent: 'O mapa compacto de símbolos está cortando funções importantes antes das constantes grandes do projeto', expected: ['src/lib/topography.mjs'] },
-  { id: 'H8', cat: 'Holdout-EN', intent: 'Test runner output parser merges nested subtest counts instead of counting only leaf test cases', expected: ['src/lib/node_test_reporter.mjs', 'src/lib/product_checker.mjs'] },
+  { id: 'H1', cat: 'Holdout-PT', intent: 'O bloqueio automático de edição fora dos arquivos autorizados deixa passar caminhos com letra maiúscula diferente no macOS', expected: ['lib/lib/workspace_observer.mjs', 'lib/lib/path_guard.mjs'] },
+  { id: 'H2', cat: 'Holdout-PT', intent: 'O verificador do contrato está reclamando falsamente de pendência quando o texto usa a palavra todo em português', expected: ['lib/lib/contract_verifier.mjs'] },
+  { id: 'H3', cat: 'Holdout-PT', intent: 'Adicionar suporte para detectar comandos de teste e setup do projeto automaticamente durante o onboarding', expected: ['lib/lib/project_onboarding.mjs'] },
+  { id: 'H4', cat: 'Holdout-PT', intent: 'Ao importar uma demanda longa de um bug report do GitHub o limite de tamanho falha', expected: ['lib/lib/issue_intake.mjs'] },
+  { id: 'H5', cat: 'Holdout-PT', intent: 'Comentário dentro de template string multilinhas quebra a detecção de supressão no diff', expected: ['lib/lib/workspace_skeleton.mjs', 'lib/lib/product_checker.mjs'] },
+  { id: 'H6', cat: 'Holdout-PT', intent: 'Chamadores reais entre arquivos via alias de caminho do tsconfig não aparecem no contexto quando há homônimo local', expected: ['lib/lib/ts_resolver.mjs'] },
+  { id: 'H7', cat: 'Holdout-PT', intent: 'O mapa compacto de símbolos está cortando funções importantes antes das constantes grandes do projeto', expected: ['lib/lib/topography.mjs'] },
+  { id: 'H8', cat: 'Holdout-EN', intent: 'Test runner output parser merges nested subtest counts instead of counting only leaf test cases', expected: ['lib/lib/node_test_reporter.mjs', 'lib/lib/product_checker.mjs'] },
   { id: 'H9', cat: 'Holdout-Vago', intent: 'Auditoria geral de desempenho e consumo de memória na inicialização', expectSilence: true },
   { id: 'H10', cat: 'Holdout-Vago', intent: 'Melhorar a legibilidade geral e organização das mensagens de erro do projeto', expectSilence: true },
   { id: 'H11', cat: 'Holdout-Vago', intent: 'Investigar lentidão geral ao rodar em notebooks com pouca memória', expectSilence: true },
@@ -29,13 +29,13 @@ const tmpRepo = mkdtempSync(resolve(tmpdir(), 'aegis-holdout-'));
 const isJson = process.argv.includes('--json');
 
 try {
-  cpSync(scriptsDir, resolve(tmpRepo, 'src'), { recursive: true });
+  cpSync(libDir, resolve(tmpRepo, 'lib'), { recursive: true });
   const tObs0 = performance.now();
   const obs = observeWorkspace(tmpRepo);
   const obsMs = performance.now() - tObs0;
   const fullTopo = buildTopographicalMap(obs.workspaceSkeleton, 2, 150);
   const topoBytes = Object.entries(fullTopo).map(([p, names]) => `- \`${p}\`: ${names.join(', ')}`).join('\n').length;
-  const shortPath = (p) => p.replace(/^src\//u, 'scripts/');
+  const shortPath = (p) => p;
   const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
   const pct = (n) => `${(n * 100).toFixed(0)}%`;
 

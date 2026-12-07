@@ -2,9 +2,11 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 import process from 'node:process';
-import { evaluateGuardPath } from '../scripts/lib/path_guard.mjs';
-import { hasFreshCheckPassStamp } from '../scripts/lib/product_checker.mjs';
-import { isInsideProductRoots, normalizeRepoRelativePath, resolveRuntimePaths, resolveSourceRoots } from '../scripts/lib/workspace_observer.mjs';
+import { isContractReviewedForCycle } from '../lib/lib/contract_reviewer.mjs';
+import { readSafeContractText } from '../lib/lib/contract_verifier.mjs';
+import { evaluateGuardPath } from '../lib/lib/path_guard.mjs';
+import { hasFreshCheckPassStamp } from '../lib/lib/product_checker.mjs';
+import { isInsideProductRoots, loadProjectConfig, normalizeRepoRelativePath, resolveRuntimePaths, resolveSourceRoots } from '../lib/lib/workspace_observer.mjs';
 
 const repoRoot = resolve(import.meta.dirname, '..');
 const paths = resolveRuntimePaths(repoRoot);
@@ -110,7 +112,40 @@ function handleStop(p) {
     }
     return emit({});
   }
-  if (!existsSync(paths.contractMdPath) || !existsSync(paths.contractVerifiedPath)) return emit({});
+  if (!existsSync(paths.contractMdPath)) return emit({});
+  if (!existsSync(paths.contractVerifiedPath)) {
+    const reviewCfg = loadProjectConfig(repoRoot).contractReview;
+    const contractRead = readSafeContractText(paths.contractMdPath);
+    const hasKey = Boolean(reviewCfg?.enabled && process.env?.[reviewCfg.apiKeyEnv]?.trim());
+    if (hasKey && contractRead.status === 'OK' && !isContractReviewedForCycle(paths.contractReviewedPath, paths.briefMetaPath)) {
+      try {
+        const raw = execFileSync(process.execPath, [resolve(repoRoot, 'lib/aegis_cli.mjs'), 'review-contract', '--json'], {
+          cwd: repoRoot,
+          env: { ...process.env, AEGIS_ROOT: repoRoot },
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'pipe'],
+        });
+        const parsed = JSON.parse(raw || '{}');
+        if (parsed?.ok && !parsed.cached && Number(parsed.findingsCount ?? 0) > 0) {
+          const highlights = (parsed.roles ?? [])
+            .filter((r) => r.ok && (r.findings ?? []).length > 0)
+            .map((r) => `${r.title}: ${r.findings.slice(0, 2).join(' | ')}`)
+            .join('; ');
+          const code = 'CONTRACT_REVIEW_FINDINGS';
+          const fixHint = 'Reconcilie os achados no .harness/runtime/contract.md e revalide com ./aegis verify-contract --dry-run antes de pedir o selo humano.';
+          return emit({
+            decision: 'continue',
+            code,
+            fixHint,
+            reason: `[AEGIS][REVIEW] [${code}] (${parsed.model}, ${parsed.findingsCount} achado(s)) — ${highlights} | Ação: ${fixHint}`,
+          });
+        }
+      } catch {
+        // Fail-open na revisão consultiva para nunca travar o encerramento pré-selo
+      }
+    }
+    return emit({});
+  }
   if (hasFreshCheckPassStamp({
     repositoryRoot: repoRoot,
     contractPath: paths.contractMdPath,
@@ -120,7 +155,7 @@ function handleStop(p) {
     return emit({});
   }
   try {
-    execFileSync(process.execPath, [resolve(repoRoot, 'scripts/aegis_cli.mjs'), 'check', '--json'], {
+    execFileSync(process.execPath, [resolve(repoRoot, 'lib/aegis_cli.mjs'), 'check', '--json'], {
       cwd: repoRoot,
       env: { ...process.env, AEGIS_ROOT: repoRoot },
       encoding: 'utf8',

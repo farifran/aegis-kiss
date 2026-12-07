@@ -7,28 +7,27 @@ Como aplicar este arquivo em outros projetos (preservando a mesma estrutura):
 3. Mantenha enxuto: 1 linha telegráfica por regra (teto ~10 regras / ~300 tokens).
 4. Não duplique aqui:
    - disciplina cognitiva do agente (já está em `AGENTS.md`);
-   - lista de `protectedPaths` ou comandos de lint/typecheck/teste (já estão em `.harness/config/project.json` — em repos *brownfield* com ESLint legado, defina `lintCommand` para rodar o linter do projeto e manter o [`eslint.config.js`](eslint.config.js) do Aegis em modo *diff-aware*; em repos novos/alinhados, omita `lintCommand` para aplicar [`eslint.config.js`](eslint.config.js) no todo);
+   - lista de `protectedPaths` ou comandos de lint/typecheck/teste (já estão em `.harness/config/project.json`);
    - tokens já listados em `[forbid: ...]`.
 
-Sintaxe obrigatória do parser (`scripts/lib/architecture_rules.mjs`):
+Sintaxe obrigatória do parser (`lib/lib/architecture_rules.mjs`):
 - `- `ID-UPPER-KEBAB` [hard|default] [forbid: tok1, tok2]: regra objetiva`
   - `ID`: ASCII maiúsculo sem espaços (`[A-Z0-9_-]+`; IDs com espaço são ignorados pelo parser).
   - `[hard]`: obrigatório — conflito deve ser exposto e corrigido, nunca oferecido como alternativa.
   - `[default]`: padrão — exceção exige deliberação humana explícita.
-  - `[forbid: ...]`: opcional — lista separada por vírgulas, cobrada mecanicamente em `contract.md` apenas em regras `[hard]`.
-- Checklist rápido de categorias para novos projetos: fronteira, stack/deps, dados/privacidade, segurança/sinks, determinismo, tipagem/erros, guardrails e reuso de módulos-chave.
+  - `[forbid: ...]`: opcional — omitido propositalmente abaixo em APIs (`Date.now()`, `eval`, `execSync`) que aparecem como alvos de fixtures/testes do próprio analisador estático (cobertas por `eslint.config.js` em código de produção).
 -->
 
-# Arquitetura do Produto — Askesis (`src/askesis/`)
+# Arquitetura do Produto — Aegis KISS (`lib/`)
 
 ## Regras
 
-- `PRODUCT-BOUNDARY` [hard]: Alterar apenas produto/testes em `src/askesis/`; nunca editar arquivos protegidos ou o harness sem exceção humana.
-- `VANILLA-TS` [default]: Vanilla TypeScript e Web APIs nativas (DOM, IndexedDB, Web Worker, Web Crypto); sem frameworks UI nem novas deps sem aprovação.
-- `LOCAL-FIRST-E2E` [hard]: Dados residem em IndexedDB; sync em nuvem é opt-in com AES-GCM no Web Worker e zero envio de texto plano, PII ou telemetria.
-- `NO-UNSAFE-HTML` [hard] [forbid: innerHTML, insertAdjacentHTML, createContextualFragment]: Proibido em sinks sensíveis (`ui.aiResponse`, `ui.confirmModalText`, `ui.syncWarningText`); usar DOMPurify + `replaceChildren` ou `textContent`.
-- `BITMASK-SPLIT-STATE` [default]: Estado centralizado bitmask-first em `state.ts` com persistência split (core + logs); evitar re-render global e manter crypto/merge no Web Worker.
-- `DETERMINISTIC-TIME` [hard] [forbid: Date.now(), new Date()]: Lógica pura de domínio/merge/streaks recebe timestamp/data por parâmetro explícito.
-- `STRICT-TYPES` [hard]: Tipagem estrita, sem `any` nem `catch` vazio; falhas e conflitos sempre explícitos.
-- `GUARDRAILS-AND-LOCALES` [hard]: Paridade estrita em `locales/{pt,en,es}.json` (chaves, plurais, placeholders), preservar `__WB_MANIFEST`/`precacheAndRoute` em `sw.js` e não desabilitar guardrails.
-- `PARSIMONY` [default]: Reusar módulos existentes (`services/habitActions/*`, `services/dataMerge/*`, `services/selectors.ts`) antes de criar novos.
+- `HARNESS-BOUNDARY` [hard]: Alterar apenas código/testes do núcleo em `lib/`; nunca acoplar regras de produto de demonstração nem editar arquivos protegidos ou o guarda ativo sem exceção humana.
+- `ZERO-RUNTIME-DEPS` [hard]: ESM puro em Node.js (`node:*`) com zero `dependencies` de runtime, sem daemon, banco local ou RAG/embeddings; novas `devDependencies` exigem aprovação explícita.
+- `LOCAL-ZERO-TOKEN-CORE` [hard]: Discovery, validação de contrato e check rodam 100% locais e offline (0 tokens LLM, sub-segundo com tetos de bytes/linhas); única chamada externa é `gh` em `issue_intake.mjs`.
+- `SAFE-SUBPROCESS-AND-FS` [hard]: Subprocessos usam apenas `execFileSync`/`spawnSync` com `argv` explícito (sem shell interpolation nem avaliação dinâmica); escritas em `.harness/runtime/` são atômicas (`writeFileAtomic`) e caminhos passam por validação anti-symlink/anti-travessia.
+- `FAIL-CLOSED-GATES` [hard]: Portões de autoridade (`guard-path`, `verify-contract`, `check`, hooks) falham fechado em erro, symlink ou ausência de git e bloqueiam auto-selo pela IA; apenas o discovery pode degradar com fallback explícito.
+- `OFFICIAL-JS-TS-PARSER` [hard]: Análise de código JS/TS (símbolos, imports, comentários, asserções e chamadores) usa apenas TypeScript Compiler API e ESLint; proibido parsing artesanal por regex sobre JS/TS (salvo pré-filtros literais antes da AST).
+- `DETERMINISTIC-OUTPUTS` [hard]: Digests, ordenação (`compareCodeUnits`, `canonicalDigest`) e saídas (`brief.md`, `--json`, selos) devem ser determinísticos para o mesmo snapshot, sem relógio implícito nem aleatoriedade.
+- `IDE-AGNOSTIC-CORE` [default]: `AGENTS.md`, `aegis_cli.mjs` e `lib/*` mantêm contrato agnóstico à IDE (CLI + `--json` com `code`/`fixHint`, exit `0`/`1`, schemas versionados); integrações específicas ficam nos adaptadores finos (`.agents/`).
+- `SINGLE-SOURCE-PARSIMONY` [default]: Reusar fontes únicas existentes (`workspace_observer.mjs`, `workspace_skeleton.mjs`, `canonical_json.mjs`, `contract_verifier.mjs`) sem espelhos JSON paralelos nem lógica duplicada de fronteira.

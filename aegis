@@ -3,4 +3,4 @@ set -Eeuo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export AEGIS_ROOT="${AEGIS_ROOT:-${ROOT_DIR}}"
-exec node "${ROOT_DIR}/scripts/aegis_cli.mjs" "$@"
+exec node "${ROOT_DIR}/lib/aegis_cli.mjs" "$@"
