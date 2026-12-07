@@ -285,7 +285,16 @@ export function buildDemandBrief({ repositoryRoot, intent, workspaceObservation,
   const { targetDirs, targetPrefixes, explicitFilePaths } = resolveDiscoveryScope(textFiles, intent, null, sourceRoots);
 
   const rankedCandidatesOut = [];
-  const discoveryCtx = { targetDirs, targetPrefixes, explicitFilePaths, rankedCandidatesOut, hasStrongMatch: false, lexicalSilence: false };
+  const discoveryCtx = {
+    targetDirs,
+    targetPrefixes,
+    explicitFilePaths,
+    rankedCandidatesOut,
+    hasStrongMatch: false,
+    lexicalSilence: false,
+    partialCoverage: false,
+    uncoveredTerms: [],
+  };
   let sourceEvidence = buildSourceEvidence(
     repositoryRoot, { intent, discovery }, workspaceObservation, explicitTargetPaths, discoveryCtx,
   );
@@ -400,6 +409,8 @@ export function buildDemandBrief({ repositoryRoot, intent, workspaceObservation,
       nextCandidates: rankedCandidatesOut,
       ignoredCount: (discovery.ignoredEntries ?? []).length,
       lineCounts,
+      partialCoverage: Boolean(discoveryCtx.partialCoverage && !topography),
+      uncoveredTerms: discoveryCtx.partialCoverage && !topography ? discoveryCtx.uncoveredTerms : [],
     },
     skeletonSymbols,
     directImports,
@@ -470,6 +481,9 @@ export function renderBriefMarkdown(brief) {
   }
   if ((brief.relatedTests ?? []).length > 0) {
     lines.push(`- **Testes relacionados (${brief.relatedTests.length}):** ${brief.relatedTests.map(fmtPath).join(', ')}`);
+  }
+  if (brief.coverage.partialCoverage && !brief.topography && (brief.structuralScans?.length ?? 0) === 0 && (brief.coverage.uncoveredTerms?.length ?? 0) > 0) {
+    lines.push(`- **Cobertura parcial:** termos da demanda fora dos trechos abaixo (${brief.coverage.uncoveredTerms.slice(0, 6).map((t) => `\`${t}\``).join(', ')})`);
   }
   lines.push('');
 
@@ -545,11 +559,14 @@ export function renderBriefMarkdown(brief) {
     lines.push('');
   }
 
-  const needsExtraResearch = Boolean(brief.topography && Object.keys(brief.topography).length > 0)
-    && (brief.structuralScans?.length ?? 0) === 0;
-  const researchHint = needsExtraResearch
+  const hasTopography = Boolean(brief.topography && Object.keys(brief.topography).length > 0);
+  const hasPartialCoverage = Boolean(brief.coverage.partialCoverage) && !hasTopography;
+  const noStructuralScan = (brief.structuralScans?.length ?? 0) === 0;
+  const researchHint = noStructuralScan && hasTopography
     ? ' Se faltar contexto após o mapa topográfico, delegue a varredura pontual ao subagente de pesquisa/exploração somente-leitura da IDE em modelo leve (ex.: `research`/`explore`, sem re-executar `brief`/`contract`), pedindo apenas `path:Ln-Lm`, símbolos e impactos antes de redigir o contrato.'
-    : '';
+    : noStructuralScan && hasPartialCoverage
+      ? ' Para caminhos já listados acima (`Se precisar, olhe também`, `Chamadores`, `Dependências diretas` ou `Testes relacionados`), leia direto; se o alvo não estiver listado aqui, delegue imediatamente ao subagente de pesquisa/exploração somente-leitura da IDE em modelo leve (ex.: `research`/`explore`, sem re-executar `brief`/`contract`), pedindo apenas `path:Ln-Lm`, símbolos e causa raiz antes de redigir o contrato.'
+      : '';
   lines.push('---', `**Próximo passo:** se houver lacuna material com alternativas distintas, use a ferramenta interativa de múltipla escolha da IDE (ex.: \`ask_question\`) em vez de listar opções em texto.${researchHint} Caso contrário, sobrescreva \`.harness/runtime/contract.md\` diretamente (sem ler versão antiga; marque arquivos inexistentes com \`[novo]\`), auto-valide com \`./aegis verify-contract --dry-run\` e aguarde o humano selar no terminal com \`./aegis verify-contract\`.`);
   return `${lines.join('\n')}\n`;
 }

@@ -441,6 +441,38 @@ function allocateFileBudgets(chosenPaths, bytesByPath, explicitSet) {
   return budget;
 }
 
+function computePartialCoverage({ intent, chosenPaths, fileHits, dfByTerm }) {
+  const coveredKeys = new Set();
+  for (const p of chosenPaths) {
+    for (const k of fileHits.get(p)?.keys() ?? []) coveredKeys.add(k);
+  }
+  const seenLabels = new Set();
+  let coveredCount = 0;
+  const uncovered = [];
+  for (const m of (intent ?? '').matchAll(/[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9_]{2,}/gu)) {
+    const low = stripDiacritics(m[0]);
+    if (discoveryStopwords.has(low)) continue;
+    const aliases = getAliases(low);
+    if (low.length < 4 && aliases.length === 0 && !shortCodeTerms.has(low)) continue;
+    if (seenLabels.has(low)) continue;
+    seenLabels.add(low);
+    const keys = aliases.length > 0 ? aliases.map(normalizeMorph) : [low, normalizeMorph(low)];
+    if (keys.some((k) => coveredKeys.has(k))) {
+      coveredCount += 1;
+    } else {
+      const df = keys.reduce((max, k) => Math.max(max, dfByTerm.get(k) ?? 0), 0);
+      uncovered.push({ label: low, df });
+    }
+  }
+  const total = coveredCount + uncovered.length;
+  const partialCoverage = total >= 4 && uncovered.length >= 3 && (coveredCount / total) < 0.35;
+  const uncoveredTerms = uncovered
+    .sort((a, b) => Number(b.df > 0) - Number(a.df > 0) || b.label.length - a.label.length || compareCodeUnits(a.label, b.label))
+    .slice(0, 8)
+    .map((u) => u.label);
+  return { partialCoverage, uncoveredTerms };
+}
+
 export function buildSourceEvidence(repositoryRoot, { intent = '', discovery }, workspaceObservation = null, explicitTargetPaths = [], contextData = null) {
   const textFiles = discovery.files.filter(({ kind }) => kind === 'UTF8_TEXT');
   const filesByPath = new Map(textFiles.map((file) => [file.path, file]));
@@ -600,6 +632,14 @@ export function buildSourceEvidence(repositoryRoot, { intent = '', discovery }, 
   if (contextData && typeof contextData === 'object') {
     contextData.hasStrongMatch = hasStrongMatch;
     contextData.lexicalSilence = chosenPaths.length === 0;
+    if (!strictFlagMode && explicitSet.size === 0 && chosenPaths.length > 0) {
+      const { partialCoverage, uncoveredTerms } = computePartialCoverage({ intent, chosenPaths, fileHits, dfByTerm });
+      contextData.partialCoverage = partialCoverage;
+      contextData.uncoveredTerms = uncoveredTerms;
+    } else {
+      contextData.partialCoverage = false;
+      contextData.uncoveredTerms = [];
+    }
   }
   if (chosenPaths.length === 0) return [];
 

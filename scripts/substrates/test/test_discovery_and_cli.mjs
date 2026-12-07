@@ -2820,7 +2820,21 @@ try {
       }));
       assert.ok(!scanBriefMd.includes('subagente de pesquisa/exploração'), 'Must NOT suggest subagent when structural AST scan already located occurrences');
 
-      process.stdout.write('  PASS: On-demand IDE-agnostic research/explore footer hint verified (strong match, topography silence, and AST scan boundaries)\n');
+      // (d) Acerto parcial: encontra alpha.ts mas a maior parte dos termos de domínio da demanda fica fora dos trechos
+      const partialHitBrief = buildDemandBrief({
+        repositoryRoot: resRepo,
+        intent: 'Quando runAlpha roda offline o titulo inferior com cor e fonte especifica perde referencia visual',
+        workspaceObservation: obs,
+      });
+      const partialHitMd = renderBriefMarkdown(partialHitBrief);
+      assert.equal(partialHitBrief.coverage.partialCoverage, true, 'Must flag partialCoverage when most domain terms fall outside excerpted files');
+      assert.ok(partialHitBrief.sourceEvidence.some((e) => e.path === 'src/core/alpha.ts'), 'Must preserve matched sourceEvidence on partial coverage');
+      assert.ok(partialHitMd.includes('Cobertura parcial:'), 'Must surface uncovered intent terms in Coverage section');
+      assert.ok(partialHitMd.includes('caminhos já listados acima'), 'Must apply binary listed-vs-unlisted rule on partial coverage');
+      assert.ok(partialHitMd.includes('subagente de pesquisa/exploração'), 'Must suggest read-only subagent for targets outside brief on partial coverage');
+      assert.ok(partialHitMd.includes('`path:Ln-Lm`'), 'Must request exact path:Ln-Lm evidence on partial coverage');
+
+      process.stdout.write('  PASS: On-demand IDE-agnostic research/explore footer hint verified (strong match, topography silence, AST scan, and partial coverage)\n');
     } finally {
       rmSync(resRepo, { recursive: true, force: true });
     }
