@@ -294,4 +294,258 @@ describe('Askesis offline brand title resilience (post-audit)', () => {
         expect(indexTsxRaw).not.toMatch(/Promise\.all\(\s*\[\s*initI18n\(\)\s*,\s*updateUIText\(\)\s*\]\s*\)/);
         expect(indexTsxRaw).toMatch(/await\s+initI18n\(\)\s*;\s*\r?\n\s*updateUIText\(\)\s*;/);
     });
+
+    interface MockBasicResponse {
+        status: number;
+        ok: boolean;
+        type: string;
+        headers: Headers;
+        text: () => Promise<string>;
+        clone: () => MockBasicResponse;
+    }
+
+    const makeBasicResponse = (body: string, contentType: string, status = 200): MockBasicResponse => ({
+        status,
+        ok: status >= 200 && status < 300,
+        type: 'basic',
+        headers: new Headers(contentType ? { 'Content-Type': contentType } : {}),
+        text: async () => body,
+        clone: () => makeBasicResponse(body, contentType, status),
+    });
+
+    const createFallbackSwEnv = (
+        fetchImpl: (input: string | { url: string }) => Promise<MockBasicResponse>,
+        options: { legacyEntries?: Map<string, MockBasicResponse>; failCacheOpen?: () => boolean } = {},
+    ) => {
+        const prodSwCode = swJsRaw
+            .replace("'/bundle.js'", "'/bundle-v2.js'")
+            .replace("'/bundle.css'", "'/bundle-v2.css'");
+
+        const cacheStore = new Map<string, Map<string, MockBasicResponse>>();
+        if (options.legacyEntries) {
+            cacheStore.set('askesis-fallback-v1', options.legacyEntries);
+        }
+
+        const normalizeKey = (reqOrUrl: string | { url: string }, opts?: { ignoreSearch?: boolean }): string => {
+            const raw = typeof reqOrUrl === 'string' ? reqOrUrl : reqOrUrl.url;
+            const parsed = new URL(raw, 'https://askesis.app');
+            return opts?.ignoreSearch ? parsed.pathname : `${parsed.pathname}${parsed.search}`;
+        };
+
+        const mockCaches = {
+            open: async (name: string) => {
+                if (options.failCacheOpen?.()) throw new Error('CacheStorage unavailable');
+                if (!cacheStore.has(name)) cacheStore.set(name, new Map());
+                const map = cacheStore.get(name)!;
+                return {
+                    put: async (reqOrUrl: string | { url: string }, response: MockBasicResponse) => {
+                        map.set(normalizeKey(reqOrUrl), response);
+                    },
+                    match: async (reqOrUrl: string | { url: string }, opts?: { ignoreSearch?: boolean }) => {
+                        return map.get(normalizeKey(reqOrUrl, opts));
+                    },
+                };
+            },
+            keys: async () => Array.from(cacheStore.keys()),
+            delete: async (name: string) => cacheStore.delete(name),
+            match: async (reqOrUrl: string | { url: string }, opts?: { ignoreSearch?: boolean }) => {
+                const key = normalizeKey(reqOrUrl, opts);
+                for (const map of cacheStore.values()) {
+                    const hit = map.get(key);
+                    if (hit) return hit;
+                }
+                return undefined;
+            },
+        };
+
+        const listeners = new Map<string, (ev: Record<string, unknown>) => void>();
+        const swGlobal: Record<string, unknown> = {
+            location: { search: '', origin: 'https://askesis.app' },
+            importScripts: () => { throw new Error('workbox-sw.js unavailable in production'); },
+            addEventListener: (type: string, fn: (ev: Record<string, unknown>) => void) => { listeners.set(type, fn); },
+            skipWaiting: () => { /* noop */ },
+            clients: { claim: async () => { /* noop */ }, matchAll: async () => [] },
+            registration: { navigationPreload: { enable: async () => { /* noop */ } } },
+            caches: mockCaches,
+            fetch: fetchImpl,
+            URL,
+            Response,
+            Promise,
+            setTimeout,
+            console: { warn: () => { /* noop */ }, log: () => { /* noop */ } },
+        };
+        swGlobal.self = swGlobal;
+
+        vm.runInNewContext(prodSwCode, swGlobal);
+
+        const runInstall = async () => {
+            let installPromise: Promise<unknown> = Promise.resolve();
+            listeners.get('install')?.({ waitUntil: (p: Promise<unknown>) => { installPromise = p; } });
+            await installPromise;
+        };
+
+        const dispatchFetch = async (request: { url: string; mode?: string; destination?: string }): Promise<MockBasicResponse | Response> => {
+            let responsePromise: Promise<MockBasicResponse | Response> | null = null;
+            listeners.get('fetch')?.({
+                request,
+                preloadResponse: Promise.resolve(undefined),
+                respondWith: (p: Promise<MockBasicResponse | Response>) => { responsePromise = p; },
+            });
+            expect(responsePromise).not.toBeNull();
+            return await responsePromise!;
+        };
+
+        return {
+            cacheStore,
+            activeCacheName: 'askesis-fallback-bundle-v2.js_bundle-v2.css',
+            runInstall,
+            dispatchFetch,
+        };
+    };
+
+    it('AC-6: Bloqueio de envenenamento por SPA fallback (200 text/html) no cache runtime e no install', async () => {
+        let offline = false;
+        const env = createFallbackSwEnv(async (input) => {
+            if (offline) throw new TypeError('NetworkError: offline');
+            const pathname = new URL(typeof input === 'string' ? input : input.url, 'https://askesis.app').pathname;
+            if (pathname === '/' || pathname === '/index.html') {
+                return makeBasicResponse('<html>bundle-v2.js bundle-v2.css</html>', 'text/html; charset=utf-8');
+            }
+            if (pathname === '/bundle-extra.css' || pathname === '/locales/fr.json') {
+                return makeBasicResponse('<!doctype html><html>SPA fallback</html>', 'text/html; charset=utf-8');
+            }
+            if (pathname === '/wrong-mime.css') {
+                return makeBasicResponse('not css', 'text/plain');
+            }
+            if (pathname === '/missing-ct.js') {
+                return makeBasicResponse('console.log(1)', '');
+            }
+            if (pathname.endsWith('.css')) return makeBasicResponse('.ok{}', 'text/css');
+            if (pathname.endsWith('.js')) return makeBasicResponse('void 0;', 'application/javascript');
+            if (pathname.endsWith('.json')) return makeBasicResponse('{}', 'application/json');
+            if (pathname.endsWith('.svg')) return makeBasicResponse('<svg/>', 'image/svg+xml');
+            return makeBasicResponse('ok', 'application/octet-stream');
+        });
+
+        await env.runInstall();
+
+        // Requisições runtime com SPA fallback HTML ou MIME incompatível/ausente não podem ser cacheadas
+        await env.dispatchFetch({ url: 'https://askesis.app/bundle-extra.css', destination: 'style' });
+        await env.dispatchFetch({ url: 'https://askesis.app/locales/fr.json' });
+        await env.dispatchFetch({ url: 'https://askesis.app/wrong-mime.css', destination: 'style' });
+        await env.dispatchFetch({ url: 'https://askesis.app/missing-ct.js', destination: 'script' });
+        await new Promise((r) => setTimeout(r, 10));
+
+        const activeMap = env.cacheStore.get(env.activeCacheName);
+        expect(activeMap?.has('/bundle-extra.css')).toBe(false);
+        expect(activeMap?.has('/locales/fr.json')).toBe(false);
+        expect(activeMap?.has('/wrong-mime.css')).toBe(false);
+        expect(activeMap?.has('/missing-ct.js')).toBe(false);
+
+        offline = true;
+        expect((await env.dispatchFetch({ url: 'https://askesis.app/bundle-extra.css', destination: 'style' })).status).toBe(408);
+        expect((await env.dispatchFetch({ url: 'https://askesis.app/locales/fr.json' })).status).toBe(408);
+        expect((await env.dispatchFetch({ url: 'https://askesis.app/wrong-mime.css', destination: 'style' })).status).toBe(408);
+        expect((await env.dispatchFetch({ url: 'https://askesis.app/missing-ct.js', destination: 'script' })).status).toBe(408);
+
+        // No install, receber 200 text/html para /bundle-v2.css deve rejeitar a instalação
+        const poisonedInstallEnv = createFallbackSwEnv(async (input) => {
+            const pathname = new URL(typeof input === 'string' ? input : input.url, 'https://askesis.app').pathname;
+            if (pathname === '/bundle-v2.css') {
+                return makeBasicResponse('<!doctype html><html>SPA fallback</html>', 'text/html; charset=utf-8');
+            }
+            return makeBasicResponse('ok', pathname === '/' || pathname === '/index.html' ? 'text/html' : 'application/octet-stream');
+        });
+        await expect(poisonedInstallEnv.runInstall()).rejects.toThrow(/Unexpected HTML response/i);
+    });
+
+    it('AC-7: Cache runtime preserva e serve offline assets válidos com Content-Type compatível', async () => {
+        let offline = false;
+        const env = createFallbackSwEnv(async (input) => {
+            if (offline) throw new TypeError('NetworkError: offline');
+            const pathname = new URL(typeof input === 'string' ? input : input.url, 'https://askesis.app').pathname;
+            if (pathname === '/extra.css') return makeBasicResponse('.extra{color:#27ae60}', 'text/css; charset=utf-8');
+            if (pathname === '/extra.js') return makeBasicResponse('export const ok = 1;', 'application/javascript');
+            if (pathname === '/locales/de.json') return makeBasicResponse('{"appName":"<strong>A</strong>skes<strong>I</strong>s"}', 'application/json');
+            if (pathname === '/icons/extra.svg') return makeBasicResponse('<svg id="extra"/>', 'image/svg+xml');
+            if (pathname === '/' || pathname === '/index.html') return makeBasicResponse('<html>bundle-v2.js bundle-v2.css</html>', 'text/html');
+            return makeBasicResponse('ok', 'application/octet-stream');
+        });
+
+        await env.runInstall();
+
+        await env.dispatchFetch({ url: 'https://askesis.app/extra.css', destination: 'style' });
+        await env.dispatchFetch({ url: 'https://askesis.app/extra.js', destination: 'script' });
+        await env.dispatchFetch({ url: 'https://askesis.app/locales/de.json' });
+        await env.dispatchFetch({ url: 'https://askesis.app/icons/extra.svg', destination: 'image' });
+        await new Promise((r) => setTimeout(r, 10));
+
+        offline = true;
+        const cssResp = await env.dispatchFetch({ url: 'https://askesis.app/extra.css?v=2', destination: 'style' });
+        expect(cssResp.status).toBe(200);
+        expect(await cssResp.clone().text()).toContain('#27ae60');
+
+        const jsResp = await env.dispatchFetch({ url: 'https://askesis.app/extra.js?v=2', destination: 'script' });
+        expect(jsResp.status).toBe(200);
+        expect(await jsResp.clone().text()).toContain('export const ok = 1;');
+
+        const jsonResp = await env.dispatchFetch({ url: 'https://askesis.app/locales/de.json?v=2' });
+        expect(jsonResp.status).toBe(200);
+        expect(await jsonResp.clone().text()).toContain('<strong>A</strong>skes<strong>I</strong>s');
+
+        const svgResp = await env.dispatchFetch({ url: 'https://askesis.app/icons/extra.svg?v=2', destination: 'image' });
+        expect(svgResp.status).toBe(200);
+        expect(await svgResp.clone().text()).toContain('<svg id="extra"/>');
+    });
+
+    it('AC-8: Isolamento estrito em CACHE_NAME antes do purge em activate e degradação segura se o cache falhar', async () => {
+        let offline = false;
+        let cacheBroken = false;
+        const legacyEntries = new Map<string, MockBasicResponse>([
+            ['/index.html', makeBasicResponse('<html>legacy-v1-shell</html>', 'text/html')],
+            ['/bundle-v2.css', makeBasicResponse('.legacy-v1-css{}', 'text/css')],
+            ['/locales/pt.json', makeBasicResponse('{"appName":"legacy"}', 'application/json')],
+        ]);
+
+        const env = createFallbackSwEnv(
+            async (input) => {
+                if (offline) throw new TypeError('NetworkError: offline');
+                const pathname = new URL(typeof input === 'string' ? input : input.url, 'https://askesis.app').pathname;
+                if (pathname === '/' || pathname === '/index.html') {
+                    return makeBasicResponse('<html>fresh-bundle-v2.js fresh-bundle-v2.css</html>', 'text/html');
+                }
+                if (pathname === '/bundle-v2.css') {
+                    return makeBasicResponse('.fresh-v2{color:#27ae60}', 'text/css');
+                }
+                if (pathname === '/locales/pt.json') {
+                    return makeBasicResponse('{"appName":"<strong>A</strong>skes<strong>I</strong>s"}', 'application/json');
+                }
+                return makeBasicResponse('ok', 'application/octet-stream');
+            },
+            { legacyEntries, failCacheOpen: () => cacheBroken },
+        );
+
+        await env.runInstall();
+        // Intencionalmente NÃO dispara activate: o cache legado permanece primeiro em cacheStore
+        expect(env.cacheStore.has('askesis-fallback-v1')).toBe(true);
+
+        offline = true;
+        const shellResp = await env.dispatchFetch({ url: 'https://askesis.app/', mode: 'navigate' });
+        expect(shellResp.status).toBe(200);
+        expect(await shellResp.clone().text()).toContain('fresh-bundle-v2.css');
+        expect(await shellResp.clone().text()).not.toContain('legacy-v1');
+
+        const cssResp = await env.dispatchFetch({ url: 'https://askesis.app/bundle-v2.css', destination: 'style' });
+        expect(cssResp.status).toBe(200);
+        expect(await cssResp.clone().text()).toContain('.fresh-v2');
+
+        const localeResp = await env.dispatchFetch({ url: 'https://askesis.app/locales/pt.json' });
+        expect(localeResp.status).toBe(200);
+        expect(await localeResp.clone().text()).toContain('<strong>A</strong>skes<strong>I</strong>s');
+
+        // Falha em caches.open degrada de forma segura para 503 sem exceção não tratada
+        cacheBroken = true;
+        const brokenShellResp = await env.dispatchFetch({ url: 'https://askesis.app/', mode: 'navigate' });
+        expect(brokenShellResp.status).toBe(503);
+    });
 });

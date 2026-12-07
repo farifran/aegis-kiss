@@ -100,6 +100,32 @@ if (self.workbox) {
 
     const matchesActiveBundles = (html) => BUNDLE_ENTRIES.every((entry) => html.includes(entry.slice(1)));
 
+    const getContentType = (res) => (res && res.headers && typeof res.headers.get === 'function'
+        ? (res.headers.get('content-type') || '').toLowerCase()
+        : '');
+
+    const isHtmlContentType = (ct) => ct.includes('text/html') || ct.includes('application/xhtml+xml');
+
+    const isCacheableAssetResponse = (req, url, res) => {
+        if (!res || res.status !== 200 || res.type !== 'basic') return false;
+        const ct = getContentType(res);
+        if (!ct || isHtmlContentType(ct)) return false;
+        const pathname = url.pathname.toLowerCase();
+        const dest = req && typeof req.destination === 'string' ? req.destination : '';
+        if (pathname.endsWith('.css') || dest === 'style') return ct.includes('text/css');
+        if (pathname.endsWith('.js') || pathname.endsWith('.mjs') || dest === 'script') return ct.includes('javascript');
+        if (pathname.endsWith('.json')) return ct.includes('json');
+        if (pathname.endsWith('.svg')) return ct.includes('svg');
+        return true;
+    };
+
+    const matchActiveCache = (reqOrUrl) => caches.open(CACHE_NAME)
+        .then(cache => cache.match(reqOrUrl, MATCH_OPTS))
+        .catch((e) => {
+            console.warn('[SW] Active cache lookup failed:', e);
+            return undefined;
+        });
+
     const updateShellCache = (res) => {
         if (res && res.ok) {
             const copy = res.clone();
@@ -120,6 +146,10 @@ if (self.workbox) {
                 return Promise.all(CACHE_FILES.map(url => 
                     fetch(url, RELOAD_OPTS).then(res => {
                         if (!res.ok) throw new Error(`[SW] Failed to cache: ${url}`);
+                        const isHtmlEntry = url === '/' || url === '/index.html';
+                        if (!isHtmlEntry && isHtmlContentType(getContentType(res))) {
+                            throw new Error(`[SW] Unexpected HTML response for asset: ${url}`);
+                        }
                         return cache.put(url, res);
                     })
                 ));
@@ -156,7 +186,7 @@ if (self.workbox) {
                     } catch (error) {
                         console.warn('[SW] Navigation network fallback:', error);
                     }
-                    const cachedShell = await caches.match(HTML_FALLBACK, MATCH_OPTS);
+                    const cachedShell = await matchActiveCache(HTML_FALLBACK);
                     return cachedShell || new Response(null, { status: 503 });
                 })()
             );
@@ -164,12 +194,16 @@ if (self.workbox) {
         }
 
         event.respondWith(
-            caches.match(req, MATCH_OPTS).then(cached => {
+            matchActiveCache(req).then(cached => {
                 if (cached) return cached;
                 return fetch(req).then(networkResponse => {
-                    if (!networkResponse || networkResponse.status !== 200 || networkResponse.type !== 'basic') return networkResponse;
+                    if (!isCacheableAssetResponse(req, url, networkResponse)) return networkResponse;
                     const responseToCache = networkResponse.clone();
-                    caches.open(CACHE_NAME).then(cache => cache.put(req, responseToCache));
+                    caches.open(CACHE_NAME)
+                        .then(cache => cache.put(req, responseToCache))
+                        .catch((e) => {
+                            console.warn('[SW] Failed to cache runtime asset:', e);
+                        });
                     return networkResponse;
                 }).catch(() => new Response(null, { status: 408 }));
             })
