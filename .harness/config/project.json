@@ -10,13 +10,5 @@
     ".harness/"
   ],
   "typecheckCommand": ["./node_modules/.bin/tsc", "--noEmit"],
-  "testCommand": ["npm", "test"],
-  "contractReview": {
-    "enabled": false,
-    "endpoint": "https://opencode.ai/zen/v1/chat/completions",
-    "model": "muse-ember-1.0",
-    "effort": "max",
-    "apiKeyEnv": "OPENCODE_API_KEY",
-    "autoOnDryRun": true
-  }
+  "testCommand": ["npm", "test"]
 }

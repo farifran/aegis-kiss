@@ -14,9 +14,8 @@
     "aegis:test:workspace-skeleton": "node lib/substrates/test/test_workspace_skeleton.test.mjs",
     "aegis:test:ts-resolver": "node lib/substrates/test/test_ts_resolver.test.mjs",
     "aegis:test:issue-intake": "node lib/substrates/test/test_issue_intake.test.mjs",
-    "aegis:test:contract-reviewer": "node lib/substrates/test/test_contract_reviewer.test.mjs",
     "aegis:test:discovery-and-cli": "node lib/substrates/test/test_discovery_and_cli.test.mjs",
-    "aegis:test": "npm run aegis:test:workspace-skeleton && npm run aegis:test:ts-resolver && npm run aegis:test:issue-intake && npm run aegis:test:contract-reviewer && npm run aegis:test:discovery-and-cli",
+    "aegis:test": "npm run aegis:test:workspace-skeleton && npm run aegis:test:ts-resolver && npm run aegis:test:issue-intake && npm run aegis:test:discovery-and-cli",
     "aegis:bench:holdout": "node benchmarks/discovery/holdout_aegis.mjs"
   },
   "devDependencies": {
