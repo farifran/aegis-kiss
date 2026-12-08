@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { resolve, sep } from 'node:path';
 import process from 'node:process';
 import { isContractReviewedForCycle } from '../lib/lib/contract_reviewer.mjs';
@@ -91,6 +92,74 @@ function hasPlainTextMultipleChoice(transcriptPath) {
   }
 }
 
+const editToolNames = new Set([
+  'edit_file',
+  'write_file',
+  'write_to_file',
+  'replace_file_content',
+  'multi_replace_file_content',
+]);
+const opencodeReviewerCmdPattern = /\bopencode\b[\s\S]*--agent(?:=|\s+)['"]?reviewer\b/u;
+const skipReviewPromptPattern = /(?:--skip-review|\b(?:pular|sem)\s+revis|\bskip[\s_-]?review\b|\bsem\s+reviewer\b)/iu;
+
+function inspectTurnReviewState(transcriptPath, sourceRoots) {
+  if (typeof transcriptPath !== 'string' || !transcriptPath.trim() || !existsSync(transcriptPath)) return null;
+  try {
+    const rawLines = readFileSync(transcriptPath, 'utf8').trim().split('\n');
+    let ranReviewer = false;
+    let editedContract = false;
+    let editedProduct = false;
+    let skipReview = false;
+    for (let i = rawLines.length - 1; i >= 0; i -= 1) {
+      let entry;
+      try { entry = JSON.parse(rawLines[i]); } catch { continue; }
+      if (entry?.source === 'USER') {
+        skipReview = skipReviewPromptPattern.test(String(entry?.content ?? ''));
+        break;
+      }
+      const calls = Array.isArray(entry?.tool_calls) ? entry.tool_calls : [];
+      for (const c of calls) {
+        if (c?.name === 'run_command') {
+          const cmd = String(c?.args?.CommandLine ?? c?.args?.command ?? '');
+          if (opencodeReviewerCmdPattern.test(cmd)) ranReviewer = true;
+        } else if (editToolNames.has(c?.name)) {
+          const target = c?.args?.Path ?? c?.args?.TargetFile ?? c?.args?.path ?? c?.args?.targetFile;
+          if (typeof target !== 'string' || !target.trim()) continue;
+          const rel = normalizeRepoRelativePath(repoRoot, target);
+          if (rel === '.harness/runtime/contract.md') editedContract = true;
+          else if (rel && isInsideProductRoots(rel, sourceRoots)) editedProduct = true;
+        }
+      }
+    }
+    return { ranReviewer, editedContract, editedProduct, skipReview };
+  } catch {
+    return null;
+  }
+}
+
+function maybeRequireOpencodeReview(p, stage) {
+  if (!existsSync(resolve(homedir(), '.opencode/bin/opencode'))) return null;
+  const state = inspectTurnReviewState(p?.transcriptPath, resolveSourceRoots(repoRoot));
+  if (!state || state.skipReview || state.ranReviewer) return null;
+  if (stage === 'S4.1' && state.editedContract) {
+    const code = 'OPENCODE_REVIEW_REQUIRED';
+    const fixHint = 'Siga a skill opencode-reviewer e execute a auditoria S4.1 (~/.opencode/bin/opencode run --agent reviewer --archived --auto ...) antes de pedir o selo humano.';
+    return {
+      decision: 'continue',
+      reason: `[AEGIS][REVIEW] [${code}] Contrato criado/editado pré-selo sem auditoria S4.1 do agente reviewer do OpenCode neste turno. | Ação: ${fixHint}`,
+    };
+  }
+  if (stage === 'S4.2' && state.editedProduct) {
+    const code = 'OPENCODE_DIFF_REVIEW_REQUIRED';
+    const fixHint = 'Siga a skill opencode-reviewer e execute a auditoria S4.2 (~/.opencode/bin/opencode run --agent reviewer --archived --auto ...) sobre o git diff e testes (reexecute ./aegis check se ajustar algo).';
+    return {
+      decision: 'continue',
+      reason: `[AEGIS][REVIEW] [${code}] Código alterado sob contrato selado sem auditoria S4.2 do agente reviewer do OpenCode neste turno. | Ação: ${fixHint}`,
+    };
+  }
+  return null;
+}
+
 function handleStop(p) {
   if (p?.continuationActive || p?.stopHookActive || Number(p?.executionNum ?? 0) > 0 || p?.terminationReason !== 'NO_TOOL_CALL') return emit({});
   if (existsSync(paths.briefMdPath) && !existsSync(paths.contractMdPath)) {
@@ -133,6 +202,9 @@ function handleStop(p) {
       } catch {
         // Fail-open na revisão consultiva para nunca travar o encerramento pré-selo
       }
+    } else if (!reviewCfg?.enabled && contractRead.status === 'OK') {
+      const reviewReminder = maybeRequireOpencodeReview(p, 'S4.1');
+      if (reviewReminder) return emit(reviewReminder);
     }
     return emit({});
   }
@@ -142,7 +214,8 @@ function handleStop(p) {
     contractVerifiedPath: paths.contractVerifiedPath,
     stampPath: paths.lastCheckPath,
   })) {
-    return emit({});
+    const diffReviewReminder = maybeRequireOpencodeReview(p, 'S4.2');
+    return emit(diffReviewReminder ?? {});
   }
   try {
     execFileSync(process.execPath, [resolve(repoRoot, 'lib/aegis_cli.mjs'), 'check', '--json'], {
@@ -151,7 +224,8 @@ function handleStop(p) {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     });
-    return emit({});
+    const diffReviewReminder = maybeRequireOpencodeReview(p, 'S4.2');
+    return emit(diffReviewReminder ?? {});
   } catch (err) {
     const rawReason = String(err?.stderr || err?.message || 'Falha em ./aegis check').trim();
     let code = 'CHECK_FAILED';
