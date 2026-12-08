@@ -27,8 +27,6 @@ function handlePreToolUse(p) {
       const fixHint = 'Rode ./aegis verify-contract --dry-run e peça ao humano para selar no terminal com ./aegis verify-contract.';
       return emit({
         decision: 'deny',
-        code,
-        fixHint,
         reason: formatDenyReason(code, 'Aprovação humana obrigatória: a IA só pode rodar ./aegis verify-contract --dry-run; peça ao humano para selar no terminal.', fixHint),
       });
     }
@@ -37,8 +35,6 @@ function handlePreToolUse(p) {
       const fixHint = 'Nunca grave selos em .harness/runtime/*.json; use o fluxo ./aegis verify-contract (humano) e ./aegis check.';
       return emit({
         decision: 'deny',
-        code,
-        fixHint,
         reason: formatDenyReason(code, 'Proibido gravar selos de verificação em .harness/runtime/ via shell; apenas o harness grava contract-verified.json e last-check.json.', fixHint),
       });
     }
@@ -50,8 +46,6 @@ function handlePreToolUse(p) {
     const fixHint = 'Informe o caminho alvo (Path/TargetFile) ao invocar a ferramenta de edição.';
     return emit({
       decision: 'deny',
-      code,
-      fixHint,
       reason: formatDenyReason(code, 'Aegis guard-path (fail-closed): caminho alvo ausente.', fixHint),
     });
   }
@@ -64,7 +58,7 @@ function handlePreToolUse(p) {
   if (d.allowed) return emit({ decision: 'allow' });
   const code = d.code ?? 'GUARD_PATH_DENIED';
   const fixHint = d.fixHint ?? null;
-  return emit({ decision: 'deny', code, fixHint, reason: formatDenyReason(code, d.reason, fixHint) });
+  return emit({ decision: 'deny', reason: formatDenyReason(code, d.reason, fixHint) });
 }
 
 function hasPlainTextMultipleChoice(transcriptPath) {
@@ -105,8 +99,6 @@ function handleStop(p) {
       const fixHint = 'Acione a ferramenta ask_question com as opções em vez de listá-las em texto plano.';
       return emit({
         decision: 'continue',
-        code,
-        fixHint,
         reason: `[AEGIS][UX] [${code}] Você listou opções de múltipla escolha em texto plano antes do contrato. Acione a ferramenta ask_question agora. | Ação: ${fixHint}`,
       });
     }
@@ -135,8 +127,6 @@ function handleStop(p) {
           const fixHint = 'Reconcilie os achados no .harness/runtime/contract.md e revalide com ./aegis verify-contract --dry-run antes de pedir o selo humano.';
           return emit({
             decision: 'continue',
-            code,
-            fixHint,
             reason: `[AEGIS][REVIEW] [${code}] (${parsed.model}, ${parsed.findingsCount} achado(s)) — ${highlights} | Ação: ${fixHint}`,
           });
         }
@@ -163,14 +153,14 @@ function handleStop(p) {
     });
     return emit({});
   } catch (err) {
-    let reason = String(err?.stderr || err?.message || 'Falha em ./aegis check').trim();
+    const rawReason = String(err?.stderr || err?.message || 'Falha em ./aegis check').trim();
     let code = 'CHECK_FAILED';
-    let codes = [];
     let fixHint = 'Rode ./aegis check, corrija as falhas reportadas e tente concluir novamente.';
+    let reason = `[AEGIS][CHECK] FAIL [${code}] — ${rawReason} | Ação: ${fixHint}`;
     try {
       const failedSteps = (JSON.parse(String(err?.stdout || '')).results ?? []).filter((r) => !r.ok);
       if (failedSteps.length > 0) {
-        codes = [...new Set(failedSteps.map((r) => r.code).filter(Boolean))];
+        const codes = [...new Set(failedSteps.map((r) => r.code).filter(Boolean))];
         code = codes[0] ?? 'CHECK_FAILED';
         fixHint = failedSteps.map((r) => r.fixHint).find(Boolean) ?? fixHint;
         const summaryText = failedSteps
@@ -179,7 +169,7 @@ function handleStop(p) {
         reason = `[AEGIS][CHECK] FAIL [${code}] — ${summaryText} | Ação: ${fixHint}`;
       }
     } catch { /* fallback */ }
-    return emit({ decision: 'continue', code, ...(codes.length > 0 ? { codes } : {}), fixHint, reason });
+    return emit({ decision: 'continue', reason });
   }
 }
 
@@ -187,7 +177,7 @@ let payload;
 try { payload = JSON.parse(readFileSync(0, 'utf8') || '{}'); } catch {
   const code = 'INVALID_HOOK_JSON';
   const fixHint = 'Envie um objeto JSON válido no stdin do hook.';
-  emit({ decision: 'deny', code, fixHint, reason: `Aegis hook (fail-closed) [${code}]: JSON inválido no stdin. | Ação: ${fixHint}` });
+  emit({ decision: 'deny', reason: `Aegis hook (fail-closed) [${code}]: JSON inválido no stdin. | Ação: ${fixHint}` });
   process.exit(0);
 }
 if (payload?.hookEventName === 'PreToolUse') handlePreToolUse(payload);
