@@ -9,7 +9,7 @@
     ".agents/",
     ".harness/"
   ],
-  "typecheckCommand": null,
+  "typecheckCommand": ["./node_modules/.bin/tsc", "--noEmit"],
   "testCommand": ["npm", "test"],
   "contractReview": {
     "enabled": true,

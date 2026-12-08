@@ -4,7 +4,9 @@
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "strict": true,
-    "noImplicitAny": true,
+    "allowJs": true,
+    "checkJs": true,
+    "noImplicitAny": false,
     "strictNullChecks": true,
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
@@ -22,11 +24,12 @@
     "rootDir": "."
   },
   "include": [
-    "src"
+    "lib"
   ],
   "exclude": [
     "node_modules",
     "dist",
-    "coverage"
+    "coverage",
+    "lib/substrates/test"
   ]
 }

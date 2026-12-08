@@ -114,6 +114,21 @@ export default [
       'no-eval': 'error',
       'no-new-func': 'error',
       'no-duplicate-imports': 'error',
+      'no-array-constructor': 'error',
+      'no-unused-vars': [
+        'error',
+        {
+          argsIgnorePattern: '^_',
+          varsIgnorePattern: '^_',
+          caughtErrorsIgnorePattern: '^_',
+        },
+      ],
+      'max-depth': ['warn', 4],
+      'complexity': ['warn', { max: 12 }],
+      'max-lines-per-function': ['warn', { max: 80, skipBlankLines: true, skipComments: true }],
+      'max-params': ['warn', { max: 4 }],
+      'no-nested-ternary': 'warn',
+      'max-classes-per-file': ['warn', 1],
       'no-restricted-properties': ['error', ...sharedRestrictedProperties],
       'no-restricted-syntax': ['error', ...sharedRestrictedSyntax],
     },
@@ -154,14 +169,6 @@ export default [
           '@typescript-eslint/no-unsafe-type-assertion': 'warn',
         }
         : {}),
-
-      // Bounded complexity (warnings)
-      'max-depth': ['warn', 4],
-      'complexity': ['warn', { max: 12 }],
-      'max-lines-per-function': ['warn', { max: 80, skipBlankLines: true, skipComments: true }],
-      'max-params': ['warn', { max: 4 }],
-      'no-nested-ternary': 'warn',
-      'max-classes-per-file': ['warn', 1],
 
       // Type discipline
       '@typescript-eslint/no-explicit-any': 'error',
