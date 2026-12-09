@@ -3,7 +3,7 @@
 ## 1. Fluxo & Turnos
 - Subagente somente-leitura: ignore este fluxo e responda direto ao agente pai.
 - Se o usuário enviar `./aegis "..."`, rode `./aegis "..." && cat .harness/runtime/brief.md` em um comando; caso contrário, leia `.harness/runtime/brief.md` antes de buscar no código (ou `ARCHITECTURE.md` se não houver brief).
-- Sobrescreva `.harness/runtime/contract.md` (`Escopo`, `Arquivos` com `[novo]`, `Decisões`, `Casos de prova` `AC-1..N` com `Dado:`/`Quando:`/`Então:` em linhas separadas), valide com `./aegis verify-contract --dry-run` e aguarde o selo humano.
+- Sobrescreva `.harness/runtime/contract.md` (`Escopo`, `Arquivos` com `[novo]`, `Decisões`, `Casos de prova` `AC-1..N` com `Dado:`/`Quando:`/`Então:` em linhas separadas), valide com `./aegis verify-contract --dry-run`, rode a auditoria S4.1 (subagente reviewer somente-leitura) e registre com `./aegis record-review PASS` antes de pedir o selo humano (o selo real exige carimbo fresco do digest atual).
 - Economize turnos: leia arquivos cabíveis inteiros de uma vez (sem micro-fatiar), filtre `node_modules`/`dist` em buscas globais, agrupe chamadas independentes em paralelo (sem turno exclusivo de status/checklist) e rode testes focais (`1–2` arquivos) antes do `./aegis check` final.
 
 ## 2. Pensar Antes de Codar
