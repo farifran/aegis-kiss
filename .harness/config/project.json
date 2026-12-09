@@ -10,5 +10,6 @@
     ".harness/"
   ],
   "typecheckCommand": ["./node_modules/.bin/tsc", "--noEmit"],
-  "testCommand": ["npm", "test"]
+  "testCommand": ["npm", "test"],
+  "testReportFile": ".harness/runtime/test-report.json"
 }

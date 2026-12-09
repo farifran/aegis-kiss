@@ -15,7 +15,7 @@
     "aegis:test:ts-resolver": "node lib/substrates/test/test_ts_resolver.test.mjs",
     "aegis:test:issue-intake": "node lib/substrates/test/test_issue_intake.test.mjs",
     "aegis:test:discovery-and-cli": "node lib/substrates/test/test_discovery_and_cli.test.mjs",
-    "aegis:test": "npm run aegis:test:workspace-skeleton && npm run aegis:test:ts-resolver && npm run aegis:test:issue-intake && npm run aegis:test:discovery-and-cli",
+    "aegis:test": "node --input-type=module -e \"import { mkdirSync } from 'node:fs'; mkdirSync('.harness/runtime', { recursive: true });\" && node --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./lib/lib/node_test_reporter.mjs --test-reporter-destination=.harness/runtime/test-report.json lib/substrates/test/test_workspace_skeleton.test.mjs lib/substrates/test/test_ts_resolver.test.mjs lib/substrates/test/test_issue_intake.test.mjs lib/substrates/test/test_discovery_and_cli.test.mjs",
     "aegis:bench:holdout": "node benchmarks/discovery/holdout_aegis.mjs"
   },
   "devDependencies": {
