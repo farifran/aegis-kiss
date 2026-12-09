@@ -6,6 +6,7 @@ import process from 'node:process';
 import { readSafeContractText } from '../lib/lib/contract_verifier.mjs';
 import { evaluateGuardPath } from '../lib/lib/path_guard.mjs';
 import { hasFreshCheckPassStamp } from '../lib/lib/product_checker.mjs';
+import { buildSanitizedEnv } from '../lib/lib/subprocess_env.mjs';
 import { isInsideProductRoots, normalizeRepoRelativePath, resolveRuntimePaths, resolveSourceRoots } from '../lib/lib/workspace_observer.mjs';
 
 const repoRoot = resolve(import.meta.dirname, '..');
@@ -193,7 +194,7 @@ function handleStop(p) {
   try {
     execFileSync(process.execPath, [resolve(repoRoot, 'lib/aegis_cli.mjs'), 'check', '--json'], {
       cwd: repoRoot,
-      env: { ...process.env, AEGIS_ROOT: repoRoot },
+      env: buildSanitizedEnv({ AEGIS_ROOT: repoRoot, AEGIS_SRC_DIRS: resolveSourceRoots(repoRoot).join(',') }),
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     });
