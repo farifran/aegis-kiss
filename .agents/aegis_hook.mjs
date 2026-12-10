@@ -1,10 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { resolve, sep } from 'node:path';
 import process from 'node:process';
-import { readSafeContractText, resolveGitHeadSha } from '../lib/lib/contract_verifier.mjs';
+import { extractContractRisk, readSafeContractText, resolveGitHeadSha } from '../lib/lib/contract_verifier.mjs';
 import { evaluateGuardPath } from '../lib/lib/path_guard.mjs';
 import { hasFreshCheckPassStamp } from '../lib/lib/product_checker.mjs';
 import { hasDeclaredExclusion } from '../lib/lib/source_evidence.mjs';
@@ -140,15 +139,21 @@ function inspectTurnReviewState(transcriptPath, sourceRoots) {
 }
 
 function maybeRequireOpencodeReview(p, stage) {
-  if (!existsSync(resolve(homedir(), '.opencode/bin/opencode'))) return null;
+  // Proporcional ao risco: normal = auto-revisão; alto/ambíguo = reviewer
+  // independente fail-closed (sem bypass por --skip-review nem por ausência
+  // do OpenCode — outro reviewer independente satisfaz).
+  const contractRead = readSafeContractText(paths.contractMdPath);
+  if (contractRead.status !== 'OK') return null;
+  const { risk, error } = extractContractRisk(contractRead.text);
+  if (risk !== 'high' && !error) return null;
   const state = inspectTurnReviewState(p?.transcriptPath, resolveSourceRoots(repoRoot));
-  if (!state || state.skipReview || state.ranReviewer) return null;
+  if (!state || state.ranReviewer) return null;
   if (stage === 'S4.1' && state.editedContract) {
     const code = 'OPENCODE_REVIEW_REQUIRED';
     const fixHint = 'Siga a skill opencode-reviewer e execute a auditoria S4.1 (~/.opencode/bin/opencode run --agent reviewer --archived --auto ...) antes de pedir o selo humano.';
     return {
       decision: 'continue',
-      reason: `[AEGIS][REVIEW] [${code}] Contrato criado/editado pré-selo sem auditoria S4.1 do agente reviewer do OpenCode neste turno. | Ação: ${fixHint}`,
+      reason: `[AEGIS][REVIEW] [${code}] Contrato de risco alto criado/editado pré-selo sem auditoria S4.1 de reviewer independente neste turno. | Ação: ${fixHint}`,
     };
   }
   if (stage === 'S4.2' && state.editedProduct) {
@@ -156,7 +161,7 @@ function maybeRequireOpencodeReview(p, stage) {
     const fixHint = 'Siga a skill opencode-reviewer e execute a auditoria S4.2 (~/.opencode/bin/opencode run --agent reviewer --archived --auto ...) sobre o git diff e testes (reexecute ./aegis check se ajustar algo).';
     return {
       decision: 'continue',
-      reason: `[AEGIS][REVIEW] [${code}] Código alterado sob contrato selado sem auditoria S4.2 do agente reviewer do OpenCode neste turno. | Ação: ${fixHint}`,
+      reason: `[AEGIS][REVIEW] [${code}] Código alterado sob contrato selado de risco alto sem auditoria S4.2 de reviewer independente neste turno. | Ação: ${fixHint}`,
     };
   }
   return null;
