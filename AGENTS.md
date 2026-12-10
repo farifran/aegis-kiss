@@ -2,7 +2,7 @@
 
 ## Fluxo
 - Subagente somente-leitura: ignore o fluxo; responda ao pai.
-- Não trivial: brief injetado pelo hook já conta; sem ele, `./aegis "..." && cat .harness/runtime/brief.md` antes de buscar código; contrato em `.harness/runtime/contract.md`, revisão proporcional (normal: auto-revisão; alto/ambíguo: reviewer somente-leitura), `./aegis verify-contract --dry-run && ./aegis record-review PASS` e selo humano; após o selo, `/compact` quando aplicável antes de implementar (contrato selado é o checkpoint).
+- Não trivial: brief injetado pelo hook/plugin já conta; sem ele, `./aegis "..." && cat .harness/runtime/brief.md` antes de buscar código; contrato em `.harness/runtime/contract.md`, revisão proporcional (normal: auto-revisão; alto/ambíguo: reviewer somente-leitura), `./aegis verify-contract --dry-run && ./aegis record-review PASS` e selo humano; após o selo, `/compact` quando aplicável antes de implementar (contrato selado é o checkpoint).
 - Trivial, bem especificada, 1–2 arquivos, sem risco/conflito: dispense brief/contrato/selo; teste focal e `./aegis check --allow <arquivos>` (se o hook exigir contrato ou o escopo crescer, fluxo completo).
 - Economize turnos: agrupe chamadas independentes e feche num shell: `git add -- <autorizados> && ./aegis check && ./aegis verify-staged`.
 

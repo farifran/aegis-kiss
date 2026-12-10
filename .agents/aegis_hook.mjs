@@ -1,12 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 import process from 'node:process';
-import { extractContractRisk, readSafeContractText, resolveGitHeadSha } from '../lib/lib/contract_verifier.mjs';
+import { extractContractRisk, readSafeContractText } from '../lib/lib/contract_verifier.mjs';
+import { injectBrief } from '../lib/lib/brief_injection.mjs';
 import { evaluateGuardPath } from '../lib/lib/path_guard.mjs';
 import { hasFreshCheckPassStamp } from '../lib/lib/product_checker.mjs';
-import { hasDeclaredExclusion } from '../lib/lib/source_evidence.mjs';
 import { buildSanitizedEnv } from '../lib/lib/subprocess_env.mjs';
 import { isInsideProductRoots, normalizeRepoRelativePath, resolveRuntimePaths, resolveSourceRoots } from '../lib/lib/workspace_observer.mjs';
 
@@ -228,51 +227,14 @@ function handleStop(p) {
   }
 }
 
-// Roteamento conservador: demanda que nomeia caminho de arquivo existente a
-// IDE resolve num grep — brief redundante. Exclusão declarada injeta mesmo
-// assim, para a curadoria (excluídos marcados) valer.
-function namesExistingFile(prompt) {
-  for (const m of prompt.matchAll(/(?:^|[\s`'"(])(\.?[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)+)(?=$|[\s`'"):,;!?])/gu)) {
-    const token = m[1].replace(/[.,;:!?]+$/u, '').replace(/:L?\d+(?::\d+|-L?\d+)?$/u, '');
-    if (!/\.[A-Za-z0-9]+$/u.test(token)) continue;
-    const rel = normalizeRepoRelativePath(repoRoot, token);
-    if (rel && existsSync(resolve(repoRoot, rel))) return true;
-  }
-  return false;
-}
-
-// Discovery sem turno do modelo: gera o brief antes do 1º turno e injeta como
-// contexto adicional. Fail-open total — qualquer erro só significa não injetar.
 function handleUserPromptSubmit(p) {
-  try {
-    const raw = [p?.prompt, p?.text, p?.message, p?.content].find((v) => typeof v === 'string');
-    const prompt = (raw ?? '').trim();
-    if (prompt.length < 12 || prompt.startsWith('/') || prompt.includes('--skip-brief')) return emit({});
-    if (existsSync(paths.contractMdPath)) return emit({});
-    if (!hasDeclaredExclusion(prompt) && namesExistingFile(prompt)) return emit({});
-    const hash = createHash('sha256').update(`${prompt}\0${resolveGitHeadSha(repoRoot) ?? ''}`).digest('hex');
-    const dedupePath = resolve(paths.runtimeDir, 'brief-injected.json');
-    try {
-      if (JSON.parse(readFileSync(dedupePath, 'utf8'))?.hash === hash) return emit({});
-    } catch { /* sem registro anterior */ }
-    execFileSync(process.execPath, [resolve(repoRoot, 'lib/aegis_cli.mjs'), 'brief', prompt], {
-      cwd: repoRoot,
-      env: buildSanitizedEnv({ AEGIS_ROOT: repoRoot, AEGIS_SRC_DIRS: resolveSourceRoots(repoRoot).join(',') }),
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      timeout: 25_000,
-    });
-    const brief = readFileSync(paths.briefMdPath, 'utf8');
-    if (!brief.trim()) return emit({});
-    mkdirSync(paths.runtimeDir, { recursive: true });
-    writeFileSync(dedupePath, `${JSON.stringify({ hash })}\n`);
-    return emit({
-      additionalContext: brief,
-      hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: brief },
-    });
-  } catch {
-    return emit({});
-  }
+  const raw = [p?.prompt, p?.text, p?.message, p?.content].find((v) => typeof v === 'string');
+  const brief = injectBrief(repoRoot, raw);
+  if (!brief) return emit({});
+  return emit({
+    additionalContext: brief,
+    hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: brief },
+  });
 }
 
 let payload;
