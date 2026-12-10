@@ -174,7 +174,6 @@ Um contrato enxuto de ~1 página contendo:
 ## Benchmarks
 
 - [`benchmarks/discovery/holdout_aegis.mjs`](benchmarks/discovery/holdout_aegis.mjs): holdout do Discovery sobre `lib/`; rode `npm run aegis:bench:holdout` para medir seleção, bytes, desperdício, silêncio e estados localmente.
-- [`benchmarks/reviewer/ab_compare.mjs`](benchmarks/reviewer/ab_compare.mjs): A/B manual do reviewer (requer OpenCode local configurado; caminhos/modelos são da máquina do autor).
 - Não congelamos métricas neste texto: snapshots apodrecem. O comando é a fonte de medição; o brief continua local, determinístico e a 0 tokens de LLM.
 
 ## Scripts NPM
