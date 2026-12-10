@@ -1,9 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { resolve, sep } from 'node:path';
 import process from 'node:process';
-import { readSafeContractText } from '../lib/lib/contract_verifier.mjs';
+import { readSafeContractText, resolveGitHeadSha } from '../lib/lib/contract_verifier.mjs';
 import { evaluateGuardPath } from '../lib/lib/path_guard.mjs';
 import { hasFreshCheckPassStamp } from '../lib/lib/product_checker.mjs';
 import { buildSanitizedEnv } from '../lib/lib/subprocess_env.mjs';
@@ -221,6 +222,39 @@ function handleStop(p) {
   }
 }
 
+// Discovery sem turno do modelo: gera o brief antes do 1º turno e injeta como
+// contexto adicional. Fail-open total — qualquer erro só significa não injetar.
+function handleUserPromptSubmit(p) {
+  try {
+    const raw = [p?.prompt, p?.text, p?.message, p?.content].find((v) => typeof v === 'string');
+    const prompt = (raw ?? '').trim();
+    if (prompt.length < 12 || prompt.startsWith('/') || prompt.includes('--skip-brief')) return emit({});
+    if (existsSync(paths.contractMdPath)) return emit({});
+    const hash = createHash('sha256').update(`${prompt}\0${resolveGitHeadSha(repoRoot) ?? ''}`).digest('hex');
+    const dedupePath = resolve(paths.runtimeDir, 'brief-injected.json');
+    try {
+      if (JSON.parse(readFileSync(dedupePath, 'utf8'))?.hash === hash) return emit({});
+    } catch { /* sem registro anterior */ }
+    execFileSync(process.execPath, [resolve(repoRoot, 'lib/aegis_cli.mjs'), 'brief', prompt], {
+      cwd: repoRoot,
+      env: buildSanitizedEnv({ AEGIS_ROOT: repoRoot, AEGIS_SRC_DIRS: resolveSourceRoots(repoRoot).join(',') }),
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      timeout: 25_000,
+    });
+    const brief = readFileSync(paths.briefMdPath, 'utf8');
+    if (!brief.trim()) return emit({});
+    mkdirSync(paths.runtimeDir, { recursive: true });
+    writeFileSync(dedupePath, `${JSON.stringify({ hash })}\n`);
+    return emit({
+      additionalContext: brief,
+      hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: brief },
+    });
+  } catch {
+    return emit({});
+  }
+}
+
 let payload;
 try { payload = JSON.parse(readFileSync(0, 'utf8') || '{}'); } catch {
   const code = 'INVALID_HOOK_JSON';
@@ -230,4 +264,5 @@ try { payload = JSON.parse(readFileSync(0, 'utf8') || '{}'); } catch {
 }
 if (payload?.hookEventName === 'PreToolUse') handlePreToolUse(payload);
 else if (payload?.hookEventName === 'Stop') handleStop(payload);
+else if (payload?.hookEventName === 'UserPromptSubmit') handleUserPromptSubmit(payload);
 else emit({});

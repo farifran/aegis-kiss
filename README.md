@@ -96,7 +96,8 @@ Como o custo de uma sessão cresce quadraticamente (`contexto × turnos`), o Aeg
 ./aegis help            # Lista comandos e opções
 ```
 
-**Integração com hooks de IDE (`PreToolUse` + `Stop`, contrato agnóstico `--json`):**
+**Integração com hooks de IDE (`UserPromptSubmit` + `PreToolUse` + `Stop`, contrato agnóstico `--json`):**
+- **`UserPromptSubmit` (injeção do brief, Discovery sem turno do modelo):** ao receber a demanda, gera o brief deterministicamente e o devolve como `additionalContext` do primeiro turno — o modelo não gasta turno pedindo a busca. Só injeta sem contrato ativo, com prompt não trivial e sem `--skip-brief`; mesma demanda+`HEAD` não repete (dedupe em `.harness/runtime/brief-injected.json`). Fail-open: qualquer erro apenas não injeta, nunca bloqueia a conversa.
 - **`PreToolUse` (edição de arquivo e `run_command`):** para edição de arquivos, aplica regra híbrida em torno de `./aegis guard-path <alvo> --json` (~40ms) — *fail-closed* dentro das raízes de produto (`resolveSourceRoots`), bloqueando fora delas apenas enquanto `contract.md` estiver ativo e liberando `artifactDirectoryPath`. Para `run_command`, bloqueia mecanicamente `./aegis verify-contract` sem `--dry-run` e escritas diretas em `contract-verified.json` ou `last-check.json` (complementado por guarda universal em `aegis_cli.mjs` que detecta variáveis de sessão de agente em Antigravity, Claude Code, Cursor, Codex CLI, Gemini CLI, OpenCode, Cline, Windsurf e Aider).
 - **`Stop` (fim de turno, em vez de `PostToolUse` a cada edição):** dispara `./aegis check --json` automaticamente uma única vez quando `.harness/runtime/contract.md` **e** `.harness/runtime/contract-verified.json` existem — e **pula a reexecução** se `.harness/runtime/last-check.json` já comprovar PASS de um `./aegis check` estrito para o mesmo fingerprint *fail-closed* de `HEAD`, index staged, working tree/conteúdo, contrato, selo e configs (evitando rodar testes a cada edição parcial, evitando execução dupla manual + hook e evitando deadlock na pausa de aprovação humana), com proteção anti-loop (`terminationReason === 'NO_TOOL_CALL'`, `!continuationActive`, `!stopHookActive`, `executionNum === 0`). A resolução portável de runtime Node (troca Node embutido `< 22` por Node `>= 22` do `PATH` e aplica `--no-experimental-webstorage` no Node `>= 25`) roda centralizada em `product_checker.mjs` para CLI, scripts NPM e hooks.
 
@@ -109,6 +110,9 @@ Exemplo concreto no **Antigravity** (já incluído em [`.agents/hooks.json`](.ag
         "matcher": "edit_file|write_file|write_to_file|replace_file_content|multi_replace_file_content|run_command",
         "hooks": [{ "type": "command", "command": "node ./aegis_hook.mjs", "timeout": 15 }]
       }
+    ],
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "node ./aegis_hook.mjs", "timeout": 30 }] }
     ],
     "Stop": [
       { "type": "command", "command": "node ./aegis_hook.mjs", "timeout": 120 }
