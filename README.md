@@ -139,7 +139,7 @@ Exemplo concreto no **Antigravity** (já incluído em [`.agents/hooks.json`](.ag
 Um contrato enxuto de ~1 página contendo:
 - `## Escopo` (o que entra, o que fica de fora e o que foi podado por KISS)
 - `## Arquivos` (caminhos em `src/` autorizados; marque arquivos novos com `[novo]`)
-- `## Decisões` (escolhas humanas tomadas; `- Risco: alto` opcional — ausência é `normal`. Alto proíbe `record-review SKIP` e exige PASS da auditoria S4.1)
+- `## Decisões` (escolhas humanas tomadas; `- Risco: alto` opcional — ausência é `normal`. Alto proíbe `record-review SKIP` e exige PASS de reviewer independente: configure `independentReviewerId` em `.harness/config/project.json` e registre `record-review PASS --reviewer <id> --review-digest <sha256>` — só identidade e digest, sem saída bruta)
 - `## Casos de prova` (ao menos 2 cenários `Dado:` / `Quando:` / `Então:` não vazios **com dois pontos em linhas separadas** cobrindo sucesso e falha/limite, **cada um com seu ID único numérico `AC-1..N`** cobrado 1:1 nos títulos folha aprovados dos testes modificados pelo `./aegis check`):
 
 ```markdown
