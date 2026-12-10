@@ -6,8 +6,6 @@
   "description": "Local-first IDE discovery, lean contract verification, and mechanical code gate.",
   "scripts": {
     "test": "npm run aegis:test",
-    "aegis:cleanup": "bash aegis clean",
-    "aegis:typecheck": "node --input-type=module -e \"import { execFileSync } from 'node:child_process'; import { existsSync } from 'node:fs'; import { resolve } from 'node:path'; import { loadProjectConfig } from './lib/lib/workspace_observer.mjs'; const root = process.cwd(); const cfg = loadProjectConfig(root); const dir = cfg.projectRoot ? resolve(root, cfg.projectRoot) : root; if (Array.isArray(cfg.typecheckCommand)) { execFileSync(cfg.typecheckCommand[0], cfg.typecheckCommand.slice(1), { cwd: dir, stdio: 'inherit' }); } else if (cfg.typecheckCommand !== null && existsSync(resolve(dir, 'tsconfig.json'))) { execFileSync('npx', ['tsc', '--noEmit'], { cwd: dir, stdio: 'inherit' }); }\"",
     "aegis:lint": "eslint .",
     "aegis:verify-structure": "npm run aegis:lint && node lib/aegis_cli.mjs check --skip-diff",
     "aegis:check": "bash aegis check",

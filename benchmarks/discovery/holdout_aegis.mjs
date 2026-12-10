@@ -35,7 +35,6 @@ try {
   const obsMs = performance.now() - tObs0;
   const fullTopo = buildTopographicalMap(obs.workspaceSkeleton, 2, 150);
   const topoBytes = Object.entries(fullTopo).map(([p, names]) => `- \`${p}\`: ${names.join(', ')}`).join('\n').length;
-  const shortPath = (p) => p;
   const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
   const pct = (n) => `${(n * 100).toFixed(0)}%`;
 
@@ -56,7 +55,7 @@ try {
     if (c.expectSilence || c.expectScan) {
       const triggeredSilence = picks.length === 0 && Boolean(brief.topography);
       const triggeredScan = c.expectScan ? (brief.structuralScans ?? []).some((s) => s.id === c.expectScan) : false;
-      vague.push({ ...c, ms, mdBytes: md.length, codeBytes, picks: picks.map(shortPath), discoveryStatus: brief.discovery.status, discoveryReasons: brief.discovery.reasons, ok: c.expectScan ? triggeredScan : triggeredSilence, triggeredSilence, triggeredScan });
+      vague.push({ ...c, ms, mdBytes: md.length, codeBytes, picks, discoveryStatus: brief.discovery.status, discoveryReasons: brief.discovery.reasons, ok: c.expectScan ? triggeredScan : triggeredSilence, triggeredSilence, triggeredScan });
       continue;
     }
 
@@ -71,9 +70,9 @@ try {
       mdBytes: md.length,
       codeBytes,
       wastedBytes,
-      picks: picks.map(shortPath),
-      next: next.slice(0, 3).map(shortPath),
-      expectedShort: c.expected.map(shortPath),
+      picks,
+      next: next.slice(0, 3),
+      expectedShort: c.expected,
       hitAnyTop: hitsTop.length > 0,
       hitAllTop: hitsTop.length === c.expected.length,
       hitAnyCand: hitsAll.length > 0,
@@ -118,7 +117,7 @@ try {
       avgMs: +avgMs.toFixed(1),
     })}\n`);
   } else {
-    process.stdout.write(`=== AEGIS HOLDOUT (Aegis KISS scripts/: ${obs.discovery.files.length} arquivos, observe=${obsMs.toFixed(0)}ms, topo=${topoBytes}B) ===\n\n`);
+    process.stdout.write(`=== AEGIS HOLDOUT (Aegis KISS lib/: ${obs.discovery.files.length} arquivos, observe=${obsMs.toFixed(0)}ms, topo=${topoBytes}B) ===\n\n`);
     for (const r of targeted) {
       const tag = r.hitAllTop ? 'EXACT' : (r.hitAnyTop ? 'PARTIAL' : (r.hitAnyCand ? 'CAND-ONLY' : 'MISS'));
       process.stdout.write(`[${r.id}][${tag.padEnd(9)}] (${r.ms.toFixed(0).padStart(3)}ms, ${String(r.mdBytes).padStart(5)}B, lixo=${String(r.wastedBytes).padStart(5)}B) picks=[${r.picks.join(', ')}] | expected=[${r.expectedShort.join(', ')}]${r.hitAnyTop ? '' : ` | next=[${r.next.join(', ')}]`}\n`);
