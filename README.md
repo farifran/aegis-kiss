@@ -48,9 +48,10 @@ Em vez de misturar postura do agente, regras de arquitetura do software e comand
 ./aegis --issue caminho/para/issue.md
 
 # 2. Na IDE: o agente lê .harness/runtime/brief.md, pergunta apenas lacunas
-#    materiais ou conflitos arquiteturais (se houver), escreve .harness/runtime/contract.md (~1 página)
-#    e auto-valida o rascunho sem gravar o selo:
-./aegis verify-contract --dry-run
+#    materiais ou conflitos arquiteturais (se houver), escreve .harness/runtime/contract.md (~1 página),
+#    faz revisão proporcional (normal: auto-revisão; alto/ambíguo: reviewer independente)
+#    e valida + registra num comando, sem gravar o selo:
+./aegis verify-contract --dry-run && ./aegis record-review PASS
 
 # 3. Aprovação humana explícita (rodada pelo humano no terminal, nunca auto-carimbada pela IA):
 #    grava .harness/runtime/contract-verified.json e destrava guard-path
@@ -58,8 +59,8 @@ Em vez de misturar postura do agente, regras de arquitetura do software e comand
 # Dica (controle de tokens): se o alinhamento gerou muitos turnos, rode /compact no chat
 # (ou abra nova conversa apontando para .harness/runtime/contract.md) antes de implementar.
 
-# 4. Após implementação dos testes + código sob autorização:
-./aegis check
+# 4. Após implementação dos testes + código sob autorização, feche num comando:
+git add -- <autorizados> && ./aegis check && ./aegis verify-staged
 ```
 
 ### Eficiência de Tokens e Controle de Turnos na IDE
@@ -68,6 +69,7 @@ Como o custo de uma sessão cresce quadraticamente (`contexto × turnos`), o Aeg
 
 - **Comandos locais + setup de testes + prefixo Node no `brief.md`:** `brief_renderer.mjs` reutiliza `project.json` e `describeLocalNodeRuntime()` (`product_checker.mjs`) para entregar `cwd`, `typecheck`, `lint`, `testes`, **setup de testes** (`vitest.setup.*`/`jest.setup.*` quando presente), `protectedPaths` e eventuais flags de runtime (`PATH` para Node `>= 22`, `NODE_OPTIONS="--no-experimental-webstorage"` em Node `>= 25`) já no Turno 1 — evitando leituras de configs e ciclos de depuração de ambiente nos testes focais.
 - **Testes relacionados no `brief.md`:** os arquivos de teste correspondentes aos módulos incluídos e aos chamadores AST entram em 1 linha na cobertura (`Testes relacionados`), dispensando `find`/`grep` de testes antes de redigir o contrato.
+- **Proporcionalidade e gates agrupados:** demanda trivial/bem especificada (1–2 arquivos, sem risco/conflito) usa `./aegis check --allow <arquivos>` sem brief/contrato/reviewer/selo, salvo hook que exija contrato; no fluxo completo, revisão normal é auto-revisão (reviewer independente só alto/ambíguo) e gates determinísticos são agrupados com `&&` para não reenviar contexto a cada turno.
 - **Alinhamento `AC-1..N` sem retrabalho no `--dry-run`:** [`AGENTS.md`](AGENTS.md) e [`contract_verifier.mjs`](lib/lib/contract_verifier.mjs) alinham explicitamente o formato numérico `AC-1..N`, evitando falhas sintáticas no rascunho do contrato.
 - **Contrato selado como checkpoint de contexto (`/compact`):** após `./aegis verify-contract`, `contract.md`, `ARCHITECTURE.md` e `brief.md` estão persistidos em disco. Rodar `/compact` no chat (ou iniciar uma conversa limpa) antes da implementação evita recarregar o contexto exploratório da descoberta durante todos os turnos de edição e testes.
 - **Brief intacto em repositórios maiores:** ao gerar `./aegis brief` no terminal (ou com `--files`) e deixar a IA ler `.harness/runtime/brief.md` via leitura de arquivo (em vez de `&& cat` no shell quando o brief ultrapassa ~10 KB), evita-se truncamento de `stdout` no Turno 1 sem sacrificar o teto de evidência de 8 KB.
