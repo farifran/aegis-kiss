@@ -56,7 +56,7 @@ try {
     if (c.expectSilence || c.expectScan) {
       const triggeredSilence = picks.length === 0 && Boolean(brief.topography);
       const triggeredScan = c.expectScan ? (brief.structuralScans ?? []).some((s) => s.id === c.expectScan) : false;
-      vague.push({ ...c, ms, mdBytes: md.length, codeBytes, picks: picks.map(shortPath), ok: c.expectScan ? triggeredScan : triggeredSilence, triggeredSilence, triggeredScan });
+      vague.push({ ...c, ms, mdBytes: md.length, codeBytes, picks: picks.map(shortPath), discoveryStatus: brief.discovery.status, discoveryReasons: brief.discovery.reasons, ok: c.expectScan ? triggeredScan : triggeredSilence, triggeredSilence, triggeredScan });
       continue;
     }
 
@@ -80,6 +80,8 @@ try {
       hitAllTopo: hitsTopo.length === c.expected.length,
       precisionTop: picks.length > 0 ? hitsTop.length / picks.length : 0,
       recallTop: hitsTop.length / c.expected.length,
+      discoveryStatus: brief.discovery.status,
+      discoveryReasons: brief.discovery.reasons,
     });
   }
 
@@ -105,6 +107,9 @@ try {
       wastedRate: +(totalWastedBytes / Math.max(totalCodeBytes, 1)).toFixed(4),
       silenceOk: silenceCases.filter((r) => r.ok).length,
       silenceTotal: silenceCases.length,
+      silenceUnknown: silenceCases.filter((r) => r.discoveryStatus === 'UNKNOWN').length,
+      targetedCandidates: targeted.filter((r) => r.discoveryStatus === 'CANDIDATES').length,
+      targetedIncomplete: targeted.filter((r) => r.discoveryStatus === 'INCOMPLETE').length,
       silenceNoiseBytes: silenceCases.reduce((s, r) => s + r.codeBytes, 0),
       scanOk: scanCases.filter((r) => r.ok).length,
       scanTotal: scanCases.length,
