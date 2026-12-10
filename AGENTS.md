@@ -3,7 +3,7 @@
 ## 1. Fluxo & Turnos
 - Subagente somente-leitura: ignore o fluxo; responda ao pai.
 - `./aegis "..."`: rode `./aegis "..." && cat .harness/runtime/brief.md` num comando; senão leia o brief antes de buscar código (sem brief: `ARCHITECTURE.md`).
-- Demanda trivial, bem especificada, 1–2 arquivos e sem risco/conflito arquitetural: dispense brief/contrato/reviewer/selo; edite, teste focal e feche com `./aegis check --allow <arquivos>` (se o hook exigir contrato ou o escopo crescer, use o fluxo completo).
+- Demanda trivial, bem especificada, 1–2 arquivos e sem risco/conflito arquitetural: dispense brief/contrato/reviewer/selo; edite, teste focal e feche com `./aegis check --allow <arquivo1> <arquivo2>` (se o hook exigir contrato ou o escopo crescer, use o fluxo completo).
 - Fluxo completo: sobrescreva `.harness/runtime/contract.md` (`Escopo`, `Arquivos` com `[novo]`, `Decisões`, `Casos de prova` `AC-1..N` com `Dado:`/`Quando:`/`Então:` em linhas separadas), faça revisão proporcional (normal: auto-revisão; alto/ambíguo: subagente reviewer somente-leitura) e rode `./aegis verify-contract --dry-run && ./aegis record-review PASS` num comando antes de pedir o selo humano (remover `AC-*` selado na mesma base exige `- Aposenta AC-N: <motivo>`; `- Risco: alto` proíbe SKIP e exige reviewer/digest).
 - Economize turnos: leia arquivos cabíveis inteiros de uma vez, filtre `node_modules`/`dist`, agrupe chamadas independentes e feche num shell: `git add -- <autorizados> && ./aegis check && ./aegis verify-staged` (testes focais antes, se úteis).
 
