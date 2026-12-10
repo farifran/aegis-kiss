@@ -53,6 +53,16 @@ const sharedRestrictedSyntax = [
   },
 ];
 
+const coreSafetyRules = {
+  'no-debugger': 'error',
+  'no-eval': 'error',
+  'no-new-func': 'error',
+  'no-implied-eval': 'error',
+  'no-duplicate-imports': 'error',
+  eqeqeq: 'error',
+  'no-throw-literal': 'error',
+};
+
 const doubleAssertionRule = {
   selector: 'TSAsExpression > TSAsExpression',
   message: 'Double type assertion (as ... as ...) bypasses TypeScript safety; use an explicit type guard.',
@@ -109,11 +119,8 @@ export default [
     },
 
     rules: {
+      ...coreSafetyRules,
       'no-console': ['error', { allow: ['warn', 'error'] }],
-      'no-debugger': 'error',
-      'no-eval': 'error',
-      'no-new-func': 'error',
-      'no-duplicate-imports': 'error',
       'no-array-constructor': 'error',
       'no-unused-vars': [
         'error',
@@ -131,6 +138,16 @@ export default [
       'max-classes-per-file': ['warn', 1],
       'no-restricted-properties': ['error', ...sharedRestrictedProperties],
       'no-restricted-syntax': ['error', ...sharedRestrictedSyntax],
+    },
+  },
+
+  {
+    // Hooks/benchmarks do harness: só segurança/correção (complexidade e relógio de benchmark são legítimos aqui).
+    files: ['.agents/**/*.mjs', 'benchmarks/**/*.mjs'],
+    languageOptions: { globals: runtimeGlobals },
+    rules: {
+      ...coreSafetyRules,
+      'no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }],
     },
   },
 
