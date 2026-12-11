@@ -15,7 +15,8 @@
     ".agents",
     ".opencode",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "tools"
   ],
   "engines": {
     "node": ">=22"
