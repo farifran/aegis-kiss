@@ -1,0 +1,47 @@
+# Aegis KISS
+
+Local-first harness for IDEs with AI agents: deterministic, compact repository
+discovery (evidence ceiling, explicit uncertainty), a lean sealed contract
+with falsifiable `AC-*` scenarios, and a mechanical gate (`check`) binding
+scope, typecheck, lint, static checks and real tests to the exact staged diff.
+Focus: TypeScript/JavaScript and Python, with declared degradation elsewhere.
+
+## Install (pre-1.0, tarball)
+
+Requires Node >= 22 and git.
+
+```bash
+# Node/TypeScript project
+npm i -D ./farifran-aegis-0.1.0.tgz && npx aegis init --yes
+# Python project (does not create package.json in the repo)
+npm exec --yes --package=./farifran-aegis-0.1.0.tgz -- aegis init --yes
+```
+
+`init` is idempotent and never overwrites existing files without `--force`.
+`--git-hook` installs a `verify-staged` pre-commit hook if none exists.
+
+## Flow
+
+```bash
+aegis brief "<demand>"          # compact brief in .harness/runtime/brief.md
+# write .harness/runtime/contract.md, review proportionally to risk:
+aegis verify-contract --dry-run && aegis record-review PASS
+aegis verify-contract           # human seal, in the terminal
+aegis check                     # full mechanical gate; writes the pass stamp
+aegis verify-staged             # staged index == last approved check
+aegis report                    # post-commit audit summary (HEAD + stamps)
+```
+
+`aegis check --targeted` runs only tests affected by the diff and declares
+what was skipped; it never writes the pass stamp — run the full check before
+committing. Trivial, well-specified changes can skip the contract with
+`aegis check --allow <files>`.
+
+High-risk contracts require an independent reviewer identity plus a review
+digest. Without an IDE subagent, `tools/external-reviewer.mjs` (optional,
+outside the core) queries any OpenAI-compatible endpoint, including local
+Ollama, and prints only `{reviewerId, verdict, reviewDigest}`.
+See [docs/contrato-risco-alto.md](docs/contrato-risco-alto.md) for adversarial
+and mutation-style guidance when writing high-risk scenarios.
+
+Full documentation (Portuguese): [README.md](README.md). License: Apache-2.0.

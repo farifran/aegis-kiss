@@ -26,6 +26,13 @@ npm exec --yes --package=./farifran-aegis-0.1.0.tgz -- aegis init --yes
 `ARCHITECTURE.md`, bloco marcado em `AGENTS.md` e `.harness/runtime/` no
 `.gitignore`, sem sobrescrever arquivos existentes (`--force` explícito).
 `--git-hook` instala um pre-commit de `verify-staged` se ainda não existir.
+Resumo em inglês: [README.en.md](README.en.md). Contrato de risco alto:
+orientação adversarial/mutation em
+[docs/contrato-risco-alto.md](docs/contrato-risco-alto.md); reviewer externo
+opcional (OpenAI-compatível/Ollama, fora do core) em
+`tools/external-reviewer.mjs`. `aegis report` resume HEAD + carimbos após o
+commit; `aegis check --targeted` roda só testes afetados pelo diff, declara
+os pulados e não grava carimbo. Licença: Apache-2.0 ([LICENSE](LICENSE)).
 
 ## Por que o Aegis faz sentido
 

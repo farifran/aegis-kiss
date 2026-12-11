@@ -16,7 +16,9 @@
     ".opencode",
     "README.md",
     "LICENSE",
-    "tools"
+    "tools",
+    "README.en.md",
+    "docs"
   ],
   "engines": {
     "node": ">=22"
