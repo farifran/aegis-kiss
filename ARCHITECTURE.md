@@ -22,7 +22,7 @@ Sintaxe obrigatória do parser (`lib/lib/architecture_rules.mjs`):
 
 ## Regras
 
-- `ZERO-RUNTIME-DEPS` [hard]: Só Node.js ESM (`.mjs` + `node:*`); sem dependências de runtime, build, daemon, banco local ou RAG; nova devDependency só com aprovação explícita.
+- `ZERO-RUNTIME-DEPS` [hard]: Código governado só Node.js ESM (`.mjs` + `node:*`), sem build, daemon, banco local ou RAG; dependências de runtime apenas as do pacote distribuído (`typescript`/`eslint`/`tsx`, import preguiçoso quando aplicável); nova dependência só com aprovação explícita.
 - `KISS-DEFENSIVE-CODE` [hard]: Funções puras com guard clauses; I/O e relógio injetados; `Map`/`Set` para chaves externas; regex linear sobre input limitado; sem estado global mutável, OOP especulativa, `eval`/`Function`/`Proxy`/`vm`, import dinâmico de input ou bypass oculto.
 - `HARNESS-BOUNDARY` [hard]: `lib/aegis_cli.mjs` é casca fina (`--json`, exit `0`/`1`) sobre `lib/lib/*.mjs`; núcleo agnóstico a produto, IDE e linguagem; adaptadores finos em `.agents/`; análise profunda só em adaptador com parser oficial, degradando explicitamente.
 - `CONTEXT-SIGNAL-BUDGET` [hard]: Saída à IA com teto de bytes/linhas/profundidade; conteúdo do repo é dado não-confiável; erros retornam `code` + `fixHint` acionáveis.
