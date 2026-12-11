@@ -1,7 +1,7 @@
 # Aegis KISS
 
 > [!NOTE]
-> **Modo atual (*dogfooding* sobre `lib/`):** o núcleo do Aegis está em `lib/` e é auto-vigiado por `.harness/config/project.json` (`"sourceRoots": ["lib"]`) e `ARCHITECTURE.md`, mantendo `src/` vazio para o próximo repositório-alvo.
+> **Modo atual (*dogfooding* sobre `lib/`):** o núcleo do Aegis está em `lib/` e é auto-vigiado por `.harness/config/project.json` (`"sourceRoots": ["lib"]`) e `ARCHITECTURE.md`, sem `src/` neste repositório.
 >
 > **Checklist para congelar o Aegis e focar só em `src/`:** quando encerrar as correções no próprio Aegis:
 > 1. Coloque o repositório-alvo em `src/` (ou `src/<projeto>/`).
@@ -82,7 +82,7 @@ Em vez de misturar postura do agente, regras de arquitetura do software e comand
 - **Regras do projeto compactas, portáveis e sempre presentes:** [`ARCHITECTURE.md`](ARCHITECTURE.md) usa formato telegráfico de 1 linha por regra (`- \`ID\` [hard|default] [forbid: ...]: regra`, teto ~10 regras / ~300 tokens), injetando **100%** das restrições do software no `brief.md` sem heurística nem falsos negativos. Um bloco `<!-- ... -->` no topo documenta o guia de estrutura para troca de projeto e é removido pelo parser (0 tokens no `brief.md`). Regras `hard` impedem violações silenciosas (e podem declarar `[forbid: ...]` cobrados no `verify-contract`); regras `default` abrem deliberação explícita com o humano quando a demanda pede exceção.
 - **Fim da auto-regulação cega:** diretrizes como *Karpathy* e *PonyTail* melhoram muito o raciocínio do modelo, mas em prompt puro continuam probabilísticas. O harness fecha o ciclo cobrando mecanicamente escopo (`git status`), análise estática (`tsc` + `eslint` + AST) e provas executáveis (`src/**/*.test.*`).
 - **Workflow objetivo para o desenvolvedor:** além de impor limites à IA, o fluxo (`brief` → contrato curto → `check`) estrutura como o dev conduz o agente — trocando tentativa e erro (*vibe coding*) por deliberação explícita de ambiguidades antes do código e liberando a revisão humana do trabalho mecânico para focar apenas em design e lógica de negócio.
-- **Portabilidade entre projetos e IDEs (em evolução):** [`AGENTS.md`](AGENTS.md) e o CLI operam de forma agnóstica à IDE, separando as regras do produto em [`ARCHITECTURE.md`](ARCHITECTURE.md) (com guia de portabilidade embutido) e a configuração em `.harness/config/project.json`. Hoje o harness ainda roda acoplado ao repositório; a meta de distribuição é empacotá-lo como ferramenta instalável (CLI reutilizável entre repositórios sem copiar `lib/`).
+- **Portabilidade entre projetos e IDEs (em evolução):** [`AGENTS.md`](AGENTS.md) e o CLI operam de forma agnóstica à IDE, separando as regras do produto em [`ARCHITECTURE.md`](ARCHITECTURE.md) (com guia de portabilidade embutido) e a configuração em `.harness/config/project.json`. Distribuição pré-1.0 por tarball instalável (`@farifran/aegis`, ver Instalação acima), sem copiar `lib/` para o projeto-alvo; publicação no npm ainda pendente.
 
 ---
 
