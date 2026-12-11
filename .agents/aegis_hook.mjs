@@ -8,6 +8,7 @@ import { evaluateGuardPath } from '../lib/lib/path_guard.mjs';
 import { hasFreshCheckPassStamp } from '../lib/lib/product_checker.mjs';
 import { buildSanitizedEnv } from '../lib/lib/subprocess_env.mjs';
 import { isInsideProductRoots, normalizeRepoRelativePath, resolveRuntimePaths, resolveSourceRoots } from '../lib/lib/workspace_observer.mjs';
+import { aegisCommand } from '../lib/lib/command_name.mjs';
 
 const repoRoot = resolve(import.meta.dirname, '..');
 const paths = resolveRuntimePaths(repoRoot);
@@ -25,15 +26,15 @@ function handlePreToolUse(p) {
     const callsVerify = /(?:^|[;&|(\s])(?:bash\s+|node\s+)?(?:\S*\/)?(?:aegis|aegis_cli\.mjs)\s+(?:--)?verify-contract\b/u.test(cmd);
     if (callsVerify && !/--dry-run\b/u.test(cmd)) {
       const code = 'HUMAN_SEAL_REQUIRED';
-      const fixHint = 'Rode ./aegis verify-contract --dry-run e peça ao humano para selar no terminal com ./aegis verify-contract.';
+      const fixHint = `Rode ${aegisCommand} verify-contract --dry-run e peça ao humano para selar no terminal com ${aegisCommand} verify-contract.`;
       return emit({
         decision: 'deny',
-        reason: formatDenyReason(code, 'Aprovação humana obrigatória: a IA só pode rodar ./aegis verify-contract --dry-run; peça ao humano para selar no terminal.', fixHint),
+        reason: formatDenyReason(code, `Aprovação humana obrigatória: a IA só pode rodar ${aegisCommand} verify-contract --dry-run; peça ao humano para selar no terminal.`, fixHint),
       });
     }
     if (/(?:contract-verified|last-check)\.json/u.test(cmd) && /(?:>|>>|\btee\b|\bcp\b|\bmv\b|\bwriteFile|\bopen\s*\()/iu.test(cmd)) {
       const code = 'STAMP_WRITE_FORBIDDEN';
-      const fixHint = 'Nunca grave selos em .harness/runtime/*.json; use o fluxo ./aegis verify-contract (humano) e ./aegis check.';
+      const fixHint = `Nunca grave selos em .harness/runtime/*.json; use o fluxo ${aegisCommand} verify-contract (humano) e ${aegisCommand} check.`;
       return emit({
         decision: 'deny',
         reason: formatDenyReason(code, 'Proibido gravar selos de verificação em .harness/runtime/ via shell; apenas o harness grava contract-verified.json e last-check.json.', fixHint),
@@ -157,7 +158,7 @@ function maybeRequireOpencodeReview(p, stage) {
   }
   if (stage === 'S4.2' && state.editedProduct) {
     const code = 'OPENCODE_DIFF_REVIEW_REQUIRED';
-    const fixHint = 'Siga a skill opencode-reviewer e execute a auditoria S4.2 (~/.opencode/bin/opencode run --agent reviewer --archived --auto ...) sobre o git diff e testes (reexecute ./aegis check se ajustar algo).';
+    const fixHint = `Siga a skill opencode-reviewer e execute a auditoria S4.2 (~/.opencode/bin/opencode run --agent reviewer --archived --auto ...) sobre o git diff e testes (reexecute ${aegisCommand} check se ajustar algo).`;
     return {
       decision: 'continue',
       reason: `[AEGIS][REVIEW] [${code}] Código alterado sob contrato selado de risco alto sem auditoria S4.2 de reviewer independente neste turno. | Ação: ${fixHint}`,
@@ -207,9 +208,9 @@ function handleStop(p) {
     const diffReviewReminder = maybeRequireOpencodeReview(p, 'S4.2');
     return emit(diffReviewReminder ?? {});
   } catch (err) {
-    const rawReason = String(err?.stderr || err?.message || 'Falha em ./aegis check').trim();
+    const rawReason = String(err?.stderr || err?.message || `Falha em ${aegisCommand} check`).trim();
     let code = 'CHECK_FAILED';
-    let fixHint = 'Rode ./aegis check, corrija as falhas reportadas e tente concluir novamente.';
+    let fixHint = `Rode ${aegisCommand} check, corrija as falhas reportadas e tente concluir novamente.`;
     let reason = `[AEGIS][CHECK] FAIL [${code}] — ${rawReason} | Ação: ${fixHint}`;
     try {
       const failedSteps = (JSON.parse(String(err?.stdout || '')).results ?? []).filter((r) => !r.ok);

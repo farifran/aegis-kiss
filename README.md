@@ -3,10 +3,6 @@
 > [!NOTE]
 > **Modo atual (*dogfooding* sobre `lib/`):** o núcleo do Aegis está em `lib/` e é auto-vigiado por `.harness/config/project.json` (`"sourceRoots": ["lib"]`) e `ARCHITECTURE.md`, sem `src/` neste repositório.
 >
-> **Checklist para congelar o Aegis e focar só em `src/`:** quando encerrar as correções no próprio Aegis:
-> 1. Coloque o repositório-alvo em `src/` (ou `src/<projeto>/`).
-> 2. Atualize `.harness/config/project.json` com `"sourceRoots": ["src"]` (ou `["src/<projeto>"]`), inclua `"lib/"` em `"protectedPaths"` (ou mova `lib/` para `scripts/`, que já é bloqueado por `forbiddenSourceRoots`) para congelar mudanças no Aegis, e ajuste `typecheckCommand` / `lintCommand` / `testCommand`.
-> 3. Atualize `ARCHITECTURE.md` com as regras do projeto em `src/` (ou rode `./aegis init`).
 
 **Harness local-first para IDEs com agentes de IA.** Ele realiza uma busca local, determinística e enxuta do repositório para facilitar o trabalho da IA e reduzir alucinações; combina disciplina de execução ([`AGENTS.md`](AGENTS.md)) e restrições técnicas do software ([`ARCHITECTURE.md`](ARCHITECTURE.md)) mantendo o contexto limpo e com menor degradação (*context rot*); e impõe verificações e limites mecânicos locais (0 tokens, milissegundos) para estruturar a colaboração humano–IA em torno de escopo, arquitetura e provas executáveis — preservando a revisão humana como juiz final da lógica.
 
@@ -38,6 +34,8 @@ instala só o adaptador dela como shim fino para o pacote em `node_modules`
 `--force`. IDE desconhecida/ambígua ou sem adaptador documentado
 (Claude/Cursor): nenhum adaptador, aviso claro, e o `init` segue.
 `--git-hook` instala um pre-commit de `verify-staged` se ainda não existir.
+Nos exemplos abaixo, `./aegis` é a forma vendorizada/dogfooding deste repo;
+no projeto instalado via pacote, as mensagens e o comando são `npx @farifran/aegis`.
 Entorno desatualizado detectável localmente (Node <22, bloco do AGENTS.md
 antigo/ausente, `project.json` sem `sourceRoots`, adaptador shim defasado,
 git hook ausente) aparece como recomendação de atualização no preview do
@@ -224,23 +222,12 @@ Um contrato enxuto de ~1 página contendo:
 
 ---
 
-## Estrutura do Projeto (principais módulos)
+## Estrutura do Projeto
 
-- [`aegis`](aegis) / [`lib/aegis_cli.mjs`](lib/aegis_cli.mjs): entrada CLI única e enxuta.
-- [`.agents/hooks.json`](.agents/hooks.json) + [`.agents/aegis_hook.mjs`](.agents/aegis_hook.mjs) + [`.opencode/plugins/aegis-brief.mjs`](.opencode/plugins/aegis-brief.mjs): adaptadores nativos dos hooks `PreToolUse` (regra híbrida *fail-closed* em edição + bloqueio de auto-carimbo em `run_command`) e `Stop` (anti-deadlock e anti-loop `executionNum > 0`) no Antigravity.
-- [`lib/lib/architecture_rules.mjs`](lib/lib/architecture_rules.mjs): parser enxuto de `ARCHITECTURE.md` (remove `<!-- ... -->` e fences, lê `ID` + `hard|default` + `[forbid: ...]`, e checa violações `hard` com negação ciente de cláusulas no `verify-contract`).
-- [`lib/lib/workspace_skeleton.mjs`](lib/lib/workspace_skeleton.mjs): extrator AST TypeScript oficial (assinaturas públicas, compactação de `const` gigantes, fonte única de `tsconfig.json` `extends`/`paths`, imports reais, extração oficial de comentários JS/TS `extractJsTsComments`, varredura AST estrutural transversal, linhas de identificadores e auditoria de testes `inspectTestFileAssertions` contra `.only`/`{ only }`, testes ocos e tautologias literais/de mesma referência pura).
-- [`lib/lib/ts_resolver.mjs`](lib/lib/ts_resolver.mjs): resolvedor semântico in-process via TypeChecker TS sobre arquivos em RAM (elimina homônimos em `directCallers`, resolve aliases/barrels e faz fallback seguro fora de TS).
-- [`lib/lib/workspace_observer.mjs`](lib/lib/workspace_observer.mjs): varredura segura (anti-symlink real, `protectedPaths` com globs `/*`/`/**`/`*` case-insensitive em macOS/Windows, skip de arquivos `> 256 KB`, multi-raiz `src`/`app`/`lib`, `testReportFile`/`skipSkeleton`), cache de skeleton e validação estrita de digest.
-- [`lib/lib/source_evidence.mjs`](lib/lib/source_evidence.mjs): seleção enxuta dos 1–2 arquivos de maior afinidade AST (teto de 8 KB de código, sem léxico PT→EN embutido, grafo 1-hop direto via AST e janelamento `O(L)` por *prefix-sum*).
-- [`lib/lib/topography.mjs`](lib/lib/topography.mjs): mapa topográfico compacto (`<= 150` símbolos, ordenado por tipo `FUNCTION → CLASS → CONST`) sob silêncio léxico em repositórios grandes.
-- [`lib/lib/discovery_assessment.mjs`](lib/lib/discovery_assessment.mjs): estado epistemológico explícito do Discovery (`CANDIDATES`/`UNKNOWN`/`INCOMPLETE`/`NOT_APPLICABLE`), motivos de incerteza/incompletude e candidatos com papel e âncoras.
-- [`lib/lib/brief_renderer.mjs`](lib/lib/brief_renderer.mjs): cobertura de evidência com contagem de linhas (`NL`), lente arquitetural, **testes relacionados**, **comandos locais + setup de testes + prefixo Node detectado**, 1-hop imports (incluindo `tsconfig.json` `paths`), chamadores semânticos com distribuição *round-robin*, varredura AST estrutural e renderização numerada de `brief.md` com cercas Markdown dinâmicas.
-- [`lib/lib/contract_verifier.mjs`](lib/lib/contract_verifier.mjs): verificação mecânica de `contract.md` (parser Markdown com cercas e hierarquia, referências `path:Ln-Lm`, símbolos nas linhas citadas, fronteira de governança, regras `hard`, `AC-1..N` obrigatório por cenário, avisos *pre-flight* de `[novo]` existente / testes em diretório separado e selo unificado `validateContractStamp` com `baseCommitSha`).
-- [`lib/lib/node_test_reporter.mjs`](lib/lib/node_test_reporter.mjs): custom reporter ESM oficial para `node --test` emitindo `aegis.test_report.v1` com normalização de `file://` (Node 20+), isolamento por arquivo e filtragem de nós folha.
-- [`lib/lib/path_guard.mjs`](lib/lib/path_guard.mjs): validador *fail-closed* e anti-symlink para hooks de pré-edição de IDEs (`./aegis guard-path [--json]`).
-- [`lib/lib/project_onboarding.mjs`](lib/lib/project_onboarding.mjs): onboarding determinístico (`./aegis init`) e diagnósticos pré-voo em `./aegis status` (cobertura mecânica de regras `[hard]`, `lintMode`, runner e dependências).
-- [`lib/lib/product_checker.mjs`](lib/lib/product_checker.mjs) + [`eslint.config.js`](eslint.config.js): verificação pós-implementação (escopo git ancorado em `baseCommitSha` via `parseGitNameStatusZ`, `diff_guard` via parser oficial TS, resolução portável de runtime Node `buildChildNodeEnv`/`describeLocalNodeRuntime`, `tsc` com fallback `tsconfig.app.json`, `eslint` unificado JS/TS + `eslint_diff`, checagem AST de imports/segredos e verdade do runner de testes + bloqueio de `.only`, ocos e tautologias).
+- [`lib/aegis_cli.mjs`](lib/aegis_cli.mjs): entrada CLI única (`aegis help` lista comandos e opções — fonte da verdade, não duplicada aqui).
+- `lib/lib/`: núcleo determinístico — Discovery/brief, verificação de contrato, gate mecânico (`check`), onboarding/init, guard de caminhos e E/S segura.
+- [`.agents/`](.agents/) + [`.opencode/plugins/`](.opencode/plugins/): adaptadores finos de hook/plugin por IDE sobre a mesma lógica compartilhada.
+- [`tools/external-reviewer.mjs`](tools/external-reviewer.mjs): reviewer externo opcional, fora do core.
 
 ## Benchmarks
 
@@ -259,7 +246,6 @@ npm run aegis:check             # Atalho para ./aegis check
 
 ## Notas de Manutenção e Simplificação Futura (Backlog)
 
-- **S1 — Distribuição instalável e `./aegis init --ide` (portabilidade + adaptadores por IDE):** empacotar o Aegis como CLI instalável (`npm`/`npx`) que entra no repositório do produto, autodetectando `package.json` (`vitest`/`jest`/`node --test`, `typecheck`, `lint`, `protectedPaths` e `testReportFile`) para gerar `.harness/config/project.json` sem copiar `lib/` nem rodar `npm install` por conta própria (emitindo aviso *pre-flight* de 1 linha se `node_modules` estiver ausente). Como próxima automação de maior valor: `./aegis init --ide <antigravity|claude|cursor|opencode>` detectar a IDE (via marcadores no workspace, ambiente ou flag explícita, já que `process.env` costuma estar ausente quando o humano roda o CLI no terminal) e gerar automaticamente os adaptadores finos de hook equivalentes — `.agents/hooks.json` (Antigravity), `.claude/settings.json` (Claude Code), `.cursor/hooks.json` (Cursor) e plugin `opencode.json` (OpenCode) — apontando para `./aegis guard-path --json` e `./aegis check --json`, mantendo [`AGENTS.md`](AGENTS.md) e o core do CLI 100% agnósticos à IDE.
 - **S2 — Calibração conservadora e evolução medida do discovery (`source_evidence.mjs`):** manter a calibração conservadora (pular *barrel facades*, restringir prefixo de 4 letras contra falsos cognatos como `move`/`moveis`, diferenciar símbolos exportados de internos e exigir definição específica/colaborador forte em Pick #1/#2) e só decidir qualquer nova heurística ou poda adicional depois de replicar o benchmark em um segundo repositório maior (300+ arquivos), medindo com o benchmark executável disponível no repo em vez de números congelados em documentação.
 - **S3 — Modularização da suíte de testes do harness (`lib/substrates/test/test_discovery_and_cli.test.mjs`):** não afeta o runtime nem o contexto da IDE (usado apenas em `npm test`), mas concentra um arquivo único grande com boilerplate repetido (`mkdtempSync`/`rmSync`, `cpSync`, `git init`). Quando voltar a evoluir o harness, extrair um `_helpers.mjs` enxuto (`withTempRepo`, `initGitRepo`, `copyHarness`, `humanEnvFor`), dividir por domínio em arquivos menores (`test_discovery_brief`, `test_contract_and_guards`, `test_product_checker`, `test_cli_e2e`) preservando todas as asserções; a execução já é via `node --test` nativo (0 deps).
 - **S4 — Subagente `reviewer` / `auditor` (somente-leitura, pré-selo `S4.1` e pré-`check` `S4.2`, complementar ao `research`):**
@@ -267,7 +253,7 @@ npm run aegis:check             # Atalho para ./aegis check
 - **P2 (Opcional pós-benchmark) — API Surface Diff:** comparar assinaturas públicas exportadas antes/depois via `workspace_skeleton.mjs` para sinalizar quebras de contrato de API no `./aegis check` sem custo de tokens, condicionado à utilidade comprovada em uso real.
 - **P3 (Análise futura de factibilidade vs. ganho) — Ideias selecionadas de [`parallax-labs/context-harness`](https://github.com/parallax-labs/context-harness):** avaliar custo KISS vs. ganho real em três frentes, mantendo explicitamente fora do escopo embeddings vetoriais/RAG pesado, SQLite/Rust daemon e runtime próprio de agentes/Lua:
   1. *Typed outcomes* uniformes em `verify-contract --json` / `check --json` (alinhados ao padrão `code`/`fixHint` de `guard-path`) + checkpoint de progresso por `AC-1..N` no `./aegis status` para retomada conservadora pós-`/compact` ou reinício de sessão.
-  2. Servidor MCP stdio opcional e *workspace-scoped* (condicionado a `S1`) para consultas AST sob demanda (`TypeChecker` aquecido em memória para janelas/chamadores fora do Top-2 e checks `--dry-run`, nunca expondo a selagem humana `verify-contract`).
+  2. Servidor MCP stdio opcional e *workspace-scoped* para consultas AST sob demanda (`TypeChecker` aquecido em memória para janelas/chamadores fora do Top-2 e checks `--dry-run`, nunca expondo a selagem humana `verify-contract`).
   3. Fusão híbrida determinística `AST + BM25` em JS puro (condicionada a `S2`, apenas se benchmarks em repositórios `300+` arquivos, docs/ADRs ou stacks não-TS indicarem ganho líquido sobre o discovery AST atual).
 - **D1 — Limpeza e higiene contínua de governança:** manter `AGENTS.md` enxuto (baixo custo de prefixo/KV-Cache), preservar dependências mínimas de dev no harness (`typescript`, `eslint`, `@eslint/js`, `typescript-eslint`, `tsx`, `@types/node`) e revisar periodicamente se algum guardrail do projeto real já pode migrar para regra nativa do linter/compilador.
 
