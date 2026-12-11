@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "type": "module",
   "description": "Local-first IDE discovery, lean contract verification, and mechanical code gate.",
+  "license": "Apache-2.0",
   "bin": {
     "aegis": "bin/aegis.mjs"
   },
@@ -13,7 +14,8 @@
     "eslint.config.js",
     ".agents",
     ".opencode",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "engines": {
     "node": ">=22"
