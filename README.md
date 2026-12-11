@@ -25,7 +25,23 @@ npm exec --yes --package=./farifran-aegis-0.1.0.tgz -- aegis init --yes
 `init` é idempotente: gera `.harness/config/project.json`, rascunho de
 `ARCHITECTURE.md`, bloco marcado em `AGENTS.md` e `.harness/runtime/` no
 `.gitignore`, sem sobrescrever arquivos existentes (`--force` explícito).
+A instalação é pensada para o agente da IDE: `aegis init --dry-run --json`
+emite o plano e `questions` de intenção (dados, dependências, fronteiras)
+quando ainda não há `ARCHITECTURE.md`; o agente pergunta no chat
+(ask-questions) e grava com `aegis init --yes --answers respostas.json`,
+gerando as regras correspondentes de forma determinística. Sem `--yes`, o
+`init` só mostra o preview e sai — no terminal, o humano lê e roda `--yes`.
+O `init` também detecta a IDE operando (marcadores como `.opencode/` e
+`.agents/`, ou ambiente; `--ide <nome>` declara explicitamente e vence) e
+instala só o adaptador dela como shim fino para o pacote em `node_modules`
+(plugin OpenCode ou hooks Antigravity), sem sobrescrever existente sem
+`--force`. IDE desconhecida/ambígua ou sem adaptador documentado
+(Claude/Cursor): nenhum adaptador, aviso claro, e o `init` segue.
 `--git-hook` instala um pre-commit de `verify-staged` se ainda não existir.
+Entorno desatualizado detectável localmente (Node <22, bloco do AGENTS.md
+antigo/ausente, `project.json` sem `sourceRoots`, adaptador shim defasado,
+git hook ausente) aparece como recomendação de atualização no preview do
+`init` e nos diagnósticos do `status` — nunca atualização automática.
 Resumo em inglês: [README.en.md](README.en.md). Contrato de risco alto:
 orientação adversarial/mutation em
 [docs/contrato-risco-alto.md](docs/contrato-risco-alto.md); reviewer externo
@@ -140,7 +156,7 @@ Como o custo de uma sessão cresce quadraticamente (`contexto × turnos`), o Aeg
 
 # Estado, onboarding, limpeza e ajuda
 ./aegis init --dry-run  # Inspeciona o repo (0 tokens) e pré-visualiza project.json + ARCHITECTURE.md
-./aegis init            # Gera .harness/config/project.json e rascunho de ARCHITECTURE.md sob confirmação
+./aegis init --yes      # Gera .harness/config/project.json e rascunho de ARCHITECTURE.md (sem --yes: só preview)
 ./aegis status          # Estado atual + diagnósticos (node_modules, lintMode, cobertura das regras [hard])
 ./aegis clean           # Limpa .harness/runtime/ (preserva src/ e .harness/config/)
 ./aegis help            # Lista comandos e opções
