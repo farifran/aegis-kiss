@@ -11,6 +11,22 @@
 **Harness local-first para IDEs com agentes de IA.** Ele realiza uma busca local, determinística e enxuta do repositório para facilitar o trabalho da IA e reduzir alucinações; combina disciplina de execução ([`AGENTS.md`](AGENTS.md)) e restrições técnicas do software ([`ARCHITECTURE.md`](ARCHITECTURE.md)) mantendo o contexto limpo e com menor degradação (*context rot*); e impõe verificações e limites mecânicos locais (0 tokens, milissegundos) para estruturar a colaboração humano–IA em torno de escopo, arquitetura e provas executáveis — preservando a revisão humana como juiz final da lógica.
 
 
+## Instalação (pré-1.0, tarball)
+
+Requer Node >= 22 e git. A partir de um tarball local:
+
+```bash
+# projeto Node/TypeScript
+npm i -D ./farifran-aegis-0.1.0.tgz && npx aegis init --yes
+# projeto Python (sem criar package.json no repo)
+npm exec --yes --package=./farifran-aegis-0.1.0.tgz -- aegis init --yes
+```
+
+`init` é idempotente: gera `.harness/config/project.json`, rascunho de
+`ARCHITECTURE.md`, bloco marcado em `AGENTS.md` e `.harness/runtime/` no
+`.gitignore`, sem sobrescrever arquivos existentes (`--force` explícito).
+`--git-hook` instala um pre-commit de `verify-staged` se ainda não existir.
+
 ## Por que o Aegis faz sentido
 
 O Discovery não compete com a busca da IDE em velocidade — a IDE tem índice vivo
