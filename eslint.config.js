@@ -51,6 +51,18 @@ const sharedRestrictedSyntax = [
     selector: 'CallExpression[callee.name="Date"]',
     message: 'Implicit system clock (Date()) violates DETERMINISTIC-TIME; pass an explicit timestamp parameter.',
   },
+  {
+    selector: "CallExpression[callee.property.name='forEach'] > :matches(ArrowFunctionExpression, FunctionExpression)[async=true]",
+    message: 'Async callback in forEach is not awaited; use for...of with await or Promise.all(map(...)).',
+  },
+  {
+    selector: "CallExpression[callee.property.name='then'][arguments.length=2]",
+    message: 'Mixed then(onFulfilled, onRejected) hides rejection handling; use .then(...).catch(...).',
+  },
+  {
+    selector: "MemberExpression[computed=true][property.type='Literal'][property.value=/^#/]",
+    message: 'Bracket access to a #-private name bypasses encapsulation checks; use the declared private field/method directly.',
+  },
 ];
 
 const coreSafetyRules = {
@@ -61,6 +73,9 @@ const coreSafetyRules = {
   'no-duplicate-imports': 'error',
   eqeqeq: 'error',
   'no-throw-literal': 'error',
+  'use-isnan': 'error',
+  'no-async-promise-executor': 'error',
+  'no-useless-catch': 'error',
 };
 
 const doubleAssertionRule = {
