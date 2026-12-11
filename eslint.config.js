@@ -9,8 +9,19 @@ const srcDirs = (process.env.AEGIS_SRC_DIRS || 'src,app,lib')
   .split(',')
   .map((s) => s.trim().replace(/^\.\//u, '').replace(/\/+$/u, ''))
   .filter(Boolean);
-const tsProductFiles = srcDirs.map((dir) => `${dir}/**/*.{ts,tsx,mts,cts}`);
-const jsAndTsProductFiles = srcDirs.map((dir) => `${dir}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}`);
+// Padrões de arquivo SEM alternância `{a,b}` de propósito: o minimatch 3.x
+// chama `brace-expansion` como função, e repositórios que fixam
+// `brace-expansion` >= 2 (ex.: override de segurança) quebram o carregamento
+// da config com `TypeError: expand is not a function` — antes de qualquer
+// análise do diff. Sem `{...}` nos padrões, o minimatch retorna o padrão
+// intacto sem chamar `expand`, e o gate continua idêntico (a expansão manual
+// abaixo casa exatamente os mesmos arquivos que a alternância casaria).
+const TS_EXTS = ['ts', 'tsx', 'mts', 'cts'];
+const JS_TS_EXTS = [...TS_EXTS, 'js', 'jsx', 'mjs', 'cjs'];
+const TEST_KINDS = ['test', 'spec'];
+const tsProductFiles = srcDirs.flatMap((dir) => TS_EXTS.map((ext) => `${dir}/**/*.${ext}`));
+const jsAndTsProductFiles = srcDirs.flatMap((dir) => JS_TS_EXTS.map((ext) => `${dir}/**/*.${ext}`));
+const testFileIgnores = TEST_KINDS.flatMap((kind) => JS_TS_EXTS.map((ext) => `**/*.${kind}.${ext}`));
 
 const rawTsConfigEnv = process.env.AEGIS_TSCONFIG_PATH;
 const tsProjectPath = rawTsConfigEnv === 'NONE'
@@ -119,7 +130,7 @@ export default [
       'build/**',
       'scratch/**',
       '.harness/runtime/**',
-      '**/*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
+      ...testFileIgnores,
       ...delegatedProjectIgnores,
     ],
   },
