@@ -40,6 +40,9 @@ Entorno desatualizado detectável localmente (Node <22, bloco do AGENTS.md
 antigo/ausente, `project.json` sem `sourceRoots`, adaptador shim defasado,
 git hook ausente) aparece como recomendação de atualização no preview do
 `init` e nos diagnósticos do `status` — nunca atualização automática.
+Em repositório sem `src/` (código na raiz, ex.: Askesis), o `init` detecta
+`"sourceRoots": ["."]`: o repositório inteiro é a fronteira do produto,
+menos protegidos, `.harness/`, adaptadores e dependências/build.
 Resumo em inglês: [README.en.md](README.en.md). Contrato de risco alto:
 orientação adversarial/mutation em
 [docs/contrato-risco-alto.md](docs/contrato-risco-alto.md); reviewer externo
