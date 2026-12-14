@@ -1,12 +1,14 @@
 # Revisão das mudanças locais de 2026-12-11 — para análise externa
 
 Documento preparado em 2026-12-13 para um modelo/revisor superior comparar e
-analisar estas mudanças antes de qualquer merge. A branch nasce do commit-base
-`bd77068d` (a base exata sobre a qual as mudanças foram feitas), embora o
-`main` remoto já tenha avançado 2 commits além dele. Isso é deliberado: a
-comparação branch ↔ `bd77068d` mostra só estas mudanças, sem misturar o
-trabalho novo do `main` nem revertê-lo. Quem aprovar precisa depois rebasear/
-mesclar sobre o `main` atual resolvendo os conflitos nos arquivos tocados.
+analisar estas mudanças antes de qualquer merge. As mudanças foram feitas
+sobre o commit-base `bd77068d`, embora o `main` remoto já tenha avançado 2
+commits além dele. A árvore desta branch é base + mudanças, então a
+comparação `bd77068d...revisao/mudancas-locais-2026-12-11` mostra só estas
+mudanças; a comparação contra o `main` atual também mostra, nos arquivos
+tocados, a ausência dos 2 commits novos — isso é esperado e não é regressão
+a aprovar. Quem aprovar precisa depois rebasear/mesclar sobre o `main`
+atual resolvendo os conflitos nos arquivos tocados.
 
 Critério do dono do projeto (Rafael): Aegis incrível sem sobre-engenharia,
 KISS na medida do possível; ideia só fica se a melhoria for justificada e
