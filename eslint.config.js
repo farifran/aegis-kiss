@@ -74,6 +74,10 @@ const sharedRestrictedSyntax = [
     selector: "MemberExpression[computed=true][property.type='Literal'][property.value=/^#/]",
     message: 'Bracket access to a #-private name bypasses encapsulation checks; use the declared private field/method directly.',
   },
+  {
+    selector: "CallExpression[callee.property.name='catch'] > :matches(ArrowFunctionExpression, FunctionExpression) > BlockStatement[body.length=0]",
+    message: 'Empty .catch() callback swallows rejections silently; handle, log, or rethrow the error.',
+  },
 ];
 
 const coreSafetyRules = {
