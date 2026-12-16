@@ -19,7 +19,7 @@ npm exec --yes --package=./farifran-aegis-0.1.0.tgz -- aegis init --yes
 ```
 
 - **Idempotente e orientado à IDE:** `aegis init --dry-run --json` inspeciona o repo (0 tokens), emite o plano e `questions` de intenção (dados, dependências, fronteiras) quando ainda não há `ARCHITECTURE.md`; o agente pergunta no chat e grava com `aegis init --yes --answers respostas.json`. Sem `--yes`, o `init` só mostra o preview e sai. Não sobrescreve arquivos existentes sem `--force`.
-- **Adaptador por IDE:** detecta a IDE operando (`.opencode/`, `.agents/` ou ambiente; `--ide <nome>` vence) e instala apenas o shim fino dela (plugin OpenCode ou hooks Antigravity). IDE desconhecida/ambígua ou sem adaptador documentado (Claude/Cursor): aviso claro, sem instalar shim. `--git-hook` instala `pre-commit` de `verify-staged` se ainda não existir.
+- **Adaptador por IDE:** detecta a IDE operando (`.opencode/`, `.agents/`, `.claude/`, `.cursor/` ou ambiente; `--ide <nome>` vence) e instala apenas o adaptador fino dela (plugin OpenCode ou hooks Antigravity, Claude Code e Cursor). IDE desconhecida ou ambígua: aviso claro, sem instalar adaptador. `--git-hook` instala `pre-commit` de `verify-staged` se ainda não existir.
 - **Diagnósticos locais:** ambiente desatualizado (Node < 22, bloco `AGENTS.md` antigo/ausente, `project.json` sem `sourceRoots`, shim defasado, git hook ausente) aparece como recomendação no `init` e no `status` — nunca atualização automática.
 - **Raiz sem `src/`:** projetos com código na raiz detectam `"sourceRoots": ["."]`, protegendo `.harness/`, adaptadores, configs e build.
 
@@ -105,7 +105,8 @@ git add -- <autorizados> && ./aegis check && ./aegis verify-staged
 - **Plugin OpenCode ([`.opencode/plugins/aegis-brief.mjs`](.opencode/plugins/aegis-brief.mjs)):** compartilha `lib/lib/brief_injection.mjs` (fail-open + dedupe por demanda+`HEAD`).
 - **`UserPromptSubmit`:** injeta `brief.md` antes do 1º turno sem gastar turno do modelo (pula quando já há contrato ativo, prompt trivial, `--skip-brief` ou arquivo existente nomeado sem exclusão).
 - **`PreToolUse`:** bloqueia *fail-closed* edições fora de `.harness/runtime/contract.md` e dos arquivos selados (`guard-path`), e bloqueia via shell `verify-contract` sem `--dry-run` e escrita direta em `contract-verified.json` / `last-check.json` (reforçado pela detecção de variáveis de sessão de agente em `aegis_cli.mjs`).
-- **`Stop`:** roda `./aegis check --json` uma vez ao concluir turno sob contrato selado (pula se `last-check.json` já comprova PASS fresco; proteção anti-loop).
+- **`Stop`:** roda `./aegis check --json` uma vez ao concluir turno sob contrato selado (pula se `last-check.json` já comprova PASS fresco; proteção anti-loop) e cobra carimbo S4.1 em contratos de risco alto pré-selo.
+- **`PreCompact`:** re-injeta o resumo compacto do contrato selado (digest, arquivos autorizados e `AC-*`) ao compactar contexto em Claude Code e Cursor.
 
 Exemplo no **Antigravity** ([`.agents/hooks.json`](.agents/hooks.json) + [`.agents/aegis_hook.mjs`](.agents/aegis_hook.mjs)):
 
