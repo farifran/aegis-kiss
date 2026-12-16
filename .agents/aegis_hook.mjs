@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 import process from 'node:process';
@@ -17,13 +16,11 @@ import {
   isReadOnlyHookTool,
   normalizeHookEventName,
   resolveHookRepoRoot,
+  runStopCheck,
   shouldSkipStopHook,
-  stopCheckMaxBufferBytes,
-  stopCheckTimeoutMs,
 } from '../lib/lib/hook_runtime.mjs';
 import { evaluateGuardPath } from '../lib/lib/path_guard.mjs';
 import { hasFreshCheckPassStamp } from '../lib/lib/product_checker.mjs';
-import { buildSanitizedEnv } from '../lib/lib/subprocess_env.mjs';
 import { isInsideProductRoots, normalizeRepoRelativePath, resolveRuntimePaths, resolveSourceRoots } from '../lib/lib/workspace_observer.mjs';
 
 const packageRoot = resolve(import.meta.dirname, '..');
@@ -210,37 +207,6 @@ function evaluatePreSealStopReason(p, ctx) {
   return `[AEGIS][REVIEW] [${code}] ${reviewGate.reason}${reviewGate.fixHint ? ` | Ação: ${reviewGate.fixHint}` : ''}`;
 }
 
-function formatFailedStepsSummary(stdout, fallbackCode, fallbackHint) {
-  try {
-    const parsed = JSON.parse(String(stdout || ''));
-    const failedSteps = Array.isArray(parsed?.results) ? parsed.results.filter((r) => !r.ok) : [];
-    if (failedSteps.length === 0) return null;
-    const code = failedSteps.map((r) => r.code).find(Boolean) ?? fallbackCode;
-    const fixHint = failedSteps.map((r) => r.fixHint).find(Boolean) ?? fallbackHint;
-    const summaryText = failedSteps
-      .map((r) => {
-        const details = Array.isArray(r.details) && r.details.length > 0 ? ` (${r.details.slice(0, 3).join(' | ')})` : '';
-        return `${r.name}: ${r.summary}${details}`;
-      })
-      .join('; ');
-    return `[AEGIS][CHECK] FAIL [${code}] — ${summaryText} | Ação: ${fixHint}`;
-  } catch {
-    return null;
-  }
-}
-
-function extractStopCheckFailureReason(err) {
-  const timedOut = err?.code === 'ETIMEDOUT' || err?.killed === true;
-  const code = timedOut ? 'CHECK_TIMEOUT' : 'CHECK_FAILED';
-  const fixHint = `Rode ${aegisCommand} check, corrija as falhas reportadas e tente concluir novamente.`;
-  const parsedReason = formatFailedStepsSummary(err?.stdout, code, fixHint);
-  if (parsedReason) return parsedReason;
-  const rawReason = timedOut
-    ? `Timeout ao executar ${aegisCommand} check (${Math.round(stopCheckTimeoutMs / 1000)}s).`
-    : String(err?.stderr || err?.message || `Falha em ${aegisCommand} check`).trim();
-  return `[AEGIS][CHECK] FAIL [${code}] — ${rawReason} | Ação: ${fixHint}`;
-}
-
 function handleStop(p, ctx) {
   if (shouldSkipStopHook(p)) return emit({});
   if (existsSync(ctx.paths.briefMdPath) && !existsSync(ctx.paths.contractMdPath)) {
@@ -263,19 +229,15 @@ function handleStop(p, ctx) {
   })) {
     return emit(formatStopResponse(ctx.dialect, { reason: maybeRequireOpencodeReview(p, 'S4.2', ctx) }));
   }
-  try {
-    execFileSync(process.execPath, [cliPath, 'check', '--json'], {
-      cwd: ctx.repoRoot,
-      env: buildSanitizedEnv({ AEGIS_ROOT: ctx.repoRoot, AEGIS_SRC_DIRS: resolveSourceRoots(ctx.repoRoot).join(',') }),
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      timeout: stopCheckTimeoutMs,
-      maxBuffer: stopCheckMaxBufferBytes,
-    });
-    return emit(formatStopResponse(ctx.dialect, { reason: maybeRequireOpencodeReview(p, 'S4.2', ctx) }));
-  } catch (err) {
-    return emit(formatStopResponse(ctx.dialect, { reason: extractStopCheckFailureReason(err) }));
+  const checkRes = runStopCheck({
+    repositoryRoot: ctx.repoRoot,
+    cliPath,
+    sourceRoots: resolveSourceRoots(ctx.repoRoot),
+  });
+  if (!checkRes.ok) {
+    return emit(formatStopResponse(ctx.dialect, { reason: checkRes.reason }));
   }
+  return emit(formatStopResponse(ctx.dialect, { reason: maybeRequireOpencodeReview(p, 'S4.2', ctx) }));
 }
 
 function handleUserPromptSubmit(p, ctx) {

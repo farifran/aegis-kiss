@@ -120,7 +120,7 @@ Exemplo no **Antigravity** ([`.agents/hooks.json`](.agents/hooks.json) + [`.agen
       }
     ],
     "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "node ./aegis_hook.mjs", "timeout": 30 }] }],
-    "Stop": [{ "hooks": [{ "type": "command", "command": "node ./aegis_hook.mjs", "timeout": 120 }] }]
+    "Stop": [{ "hooks": [{ "type": "command", "command": "node ./aegis_hook.mjs", "timeout": 300 }] }]
   }
 }
 ```

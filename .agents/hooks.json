@@ -27,7 +27,7 @@
       {
         "type": "command",
         "command": "node ./aegis_hook.mjs",
-        "timeout": 120
+        "timeout": 300
       }
     ]
   }
