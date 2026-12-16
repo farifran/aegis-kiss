@@ -21,7 +21,14 @@ import {
 } from '../lib/lib/hook_runtime.mjs';
 import { evaluateGuardPath } from '../lib/lib/path_guard.mjs';
 import { hasFreshCheckPassStamp } from '../lib/lib/product_checker.mjs';
-import { isInsideProductRoots, normalizeRepoRelativePath, resolveRuntimePaths, resolveSourceRoots } from '../lib/lib/workspace_observer.mjs';
+import {
+  isInsideProductRoots,
+  isProtectedPath,
+  loadProjectConfig,
+  normalizeRepoRelativePath,
+  resolveRuntimePaths,
+  resolveSourceRoots,
+} from '../lib/lib/workspace_observer.mjs';
 
 const packageRoot = resolve(import.meta.dirname, '..');
 const cliPath = resolve(packageRoot, 'lib/aegis_cli.mjs');
@@ -82,7 +89,15 @@ function handlePreToolUse(p, ctx) {
   const rel = normalizeRepoRelativePath(ctx.repoRoot, targetPath);
   const roots = resolveSourceRoots(ctx.repoRoot);
   if (rel && !isInsideProductRoots(rel, roots) && !existsSync(ctx.paths.contractMdPath)) {
-    return emit(formatPreToolUseResponse(ctx.dialect, { allowed: true }));
+    let protectedPaths = null;
+    try {
+      protectedPaths = loadProjectConfig(ctx.repoRoot).protectedPaths;
+    } catch {
+      protectedPaths = null;
+    }
+    if (protectedPaths !== null && !isProtectedPath(rel, protectedPaths)) {
+      return emit(formatPreToolUseResponse(ctx.dialect, { allowed: true }));
+    }
   }
   const d = evaluateGuardPath({
     repositoryRoot: ctx.repoRoot,
