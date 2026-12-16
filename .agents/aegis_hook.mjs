@@ -134,7 +134,6 @@ const editToolNames = new Set([
   'multi_replace_file_content',
 ]);
 const opencodeReviewerCmdPattern = /\bopencode\b[\s\S]*--agent(?:=|\s+)['"]?reviewer\b/u;
-const skipReviewPromptPattern = /(?:--skip-review|\b(?:pular|sem)\s+revis|\bskip[\s_-]?review\b|\bsem\s+reviewer\b)/iu;
 
 function inspectTurnReviewState(transcriptPath, repoRoot, sourceRoots) {
   if (typeof transcriptPath !== 'string' || !transcriptPath.trim() || !existsSync(transcriptPath)) return null;
@@ -143,14 +142,10 @@ function inspectTurnReviewState(transcriptPath, repoRoot, sourceRoots) {
     let ranReviewer = false;
     let editedContract = false;
     let editedProduct = false;
-    let skipReview = false;
     for (let i = rawLines.length - 1; i >= 0; i -= 1) {
       let entry;
       try { entry = JSON.parse(rawLines[i]); } catch { continue; }
-      if (entry?.source === 'USER') {
-        skipReview = skipReviewPromptPattern.test(String(entry?.content ?? ''));
-        break;
-      }
+      if (entry?.source === 'USER') break;
       const calls = Array.isArray(entry?.tool_calls) ? entry.tool_calls : [];
       for (const c of calls) {
         if (c?.name === 'run_command') {
@@ -165,13 +160,13 @@ function inspectTurnReviewState(transcriptPath, repoRoot, sourceRoots) {
         }
       }
     }
-    return { ranReviewer, editedContract, editedProduct, skipReview };
+    return { ranReviewer, editedContract, editedProduct };
   } catch {
     return null;
   }
 }
 
-function maybeRequireOpencodeReview(p, stage, ctx) {
+function maybeRequireOpencodeReview(p, stage, ctx, precomputedState = undefined) {
   // Proporcional ao risco: normal = auto-revisão; alto/ambíguo = reviewer
   // independente fail-closed (sem bypass por --skip-review nem por ausência
   // do OpenCode — outro reviewer independente satisfaz).
@@ -179,7 +174,9 @@ function maybeRequireOpencodeReview(p, stage, ctx) {
   if (contractRead.status !== 'OK') return null;
   const { risk, error } = extractContractRisk(contractRead.text);
   if (risk !== 'high' && !error) return null;
-  const state = inspectTurnReviewState(p?.transcriptPath, ctx.repoRoot, resolveSourceRoots(ctx.repoRoot));
+  const state = precomputedState === undefined
+    ? inspectTurnReviewState(p?.transcriptPath, ctx.repoRoot, resolveSourceRoots(ctx.repoRoot))
+    : precomputedState;
   if (!state || state.ranReviewer) return null;
   if (stage === 'S4.1' && state.editedContract) {
     const fixHint = 'Siga a skill opencode-reviewer e execute a auditoria S4.1 (~/.opencode/bin/opencode run --agent reviewer --archived --auto ...) antes de pedir o selo humano.';
@@ -201,7 +198,7 @@ function evaluatePreSealStopReason(p, ctx) {
   if (reviewGate.ok) return null;
   const turnState = inspectTurnReviewState(p?.transcriptPath, ctx.repoRoot, resolveSourceRoots(ctx.repoRoot));
   if (turnState) {
-    return maybeRequireOpencodeReview(p, 'S4.1', ctx);
+    return maybeRequireOpencodeReview(p, 'S4.1', ctx, turnState);
   }
   const code = reviewGate.code ?? 'INDEPENDENT_REVIEW_REQUIRED';
   return `[AEGIS][REVIEW] [${code}] ${reviewGate.reason}${reviewGate.fixHint ? ` | Ação: ${reviewGate.fixHint}` : ''}`;
