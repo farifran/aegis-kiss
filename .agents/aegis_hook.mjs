@@ -3,11 +3,12 @@ import { resolve, sep } from 'node:path';
 import process from 'node:process';
 import { injectBrief } from '../lib/lib/brief_injection.mjs';
 import { aegisCommand } from '../lib/lib/command_name.mjs';
-import { extractContractRisk, readSafeContractText } from '../lib/lib/contract_verifier.mjs';
+import { evaluateEffectiveContractRisk, readSafeContractText } from '../lib/lib/contract_verifier.mjs';
 import {
   buildPreCompactContext,
   detectHookDialect,
   evaluatePreSealReviewGate,
+  evaluateShellSafety,
   extractHookPromptText,
   extractHookToolInfo,
   formatContextResponse,
@@ -38,26 +39,9 @@ function formatDenyReason(code, reason, fixHint) {
   return `[AEGIS][GUARD] [${code}] ${reason}${fixHint ? ` | Ação: ${fixHint}` : ''}`;
 }
 
-function evaluateShellTool(command) {
-  const cmd = String(command ?? '');
-  const callsVerify = /(?:^|[;&|(\s])(?:bash\s+|node\s+)?(?:\S*\/)?(?:aegis|aegis_cli\.mjs)\s+(?:--)?verify-contract\b/u.test(cmd);
-  if (callsVerify && !/--dry-run\b/u.test(cmd)) {
-    const fixHint = `Rode ${aegisCommand} verify-contract --dry-run e peça ao humano para selar no terminal com ${aegisCommand} verify-contract.`;
-    return formatDenyReason(
-      'HUMAN_SEAL_REQUIRED',
-      `Aprovação humana obrigatória: a IA só pode rodar ${aegisCommand} verify-contract --dry-run; peça ao humano para selar no terminal.`,
-      fixHint,
-    );
-  }
-  if (/(?:contract-verified|last-check)\.json/u.test(cmd) && /(?:>|>>|\btee\b|\bcp\b|\bmv\b|\bwriteFile|\bopen\s*\()/iu.test(cmd)) {
-    const fixHint = `Nunca grave selos em .harness/runtime/*.json; use o fluxo ${aegisCommand} verify-contract (humano) e ${aegisCommand} check.`;
-    return formatDenyReason(
-      'STAMP_WRITE_FORBIDDEN',
-      'Proibido gravar selos de verificação em .harness/runtime/ via shell; apenas o harness grava contract-verified.json e last-check.json.',
-      fixHint,
-    );
-  }
-  return null;
+function evaluateShellTool(command, repositoryRoot) {
+  const decision = evaluateShellSafety(command, { repositoryRoot });
+  return decision.allowed ? null : formatDenyReason(decision.code ?? 'SHELL_SAFETY_DENIED', decision.reason ?? 'Comando bloqueado.', decision.fixHint);
 }
 
 function isInsideArtifactDir(p, targetPath) {
@@ -69,7 +53,7 @@ function isInsideArtifactDir(p, targetPath) {
 function handlePreToolUse(p, ctx) {
   const { toolName, command, targetPath, isShellTool } = extractHookToolInfo(p);
   if (isShellTool) {
-    const denyReason = evaluateShellTool(command);
+    const denyReason = evaluateShellTool(command, ctx.repoRoot);
     return emit(formatPreToolUseResponse(ctx.dialect, { allowed: denyReason === null, reason: denyReason }));
   }
   if (isReadOnlyHookTool(toolName)) {
@@ -187,7 +171,7 @@ function maybeRequireOpencodeReview(p, stage, ctx, precomputedState = undefined)
   // do OpenCode — outro reviewer independente satisfaz).
   const contractRead = readSafeContractText(ctx.paths.contractMdPath, { repositoryRoot: ctx.repoRoot });
   if (contractRead.status !== 'OK') return null;
-  const { risk, error } = extractContractRisk(contractRead.text);
+  const { risk, error } = evaluateEffectiveContractRisk({ markdown: contractRead.text, repositoryRoot: ctx.repoRoot });
   if (risk !== 'high' && !error) return null;
   const state = precomputedState === undefined
     ? inspectTurnReviewState(p?.transcriptPath, ctx.repoRoot, resolveSourceRoots(ctx.repoRoot))
