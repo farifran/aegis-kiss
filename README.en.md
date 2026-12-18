@@ -18,7 +18,9 @@ npm exec --yes --package=./farifran-aegis-0.1.0.tgz -- aegis init --yes
 ```
 
 `init` is idempotent and never overwrites existing files without `--force`.
-`--git-hook` installs a `verify-staged` pre-commit hook if none exists.
+`--git-hook` installs a safe `pre-commit` hook (`aegis pre-commit`) if none exists, skipping commits without an active contract so trivial/`--allow` commits are never broken.
+Run `aegis doctor [--json]` at any time (0 tokens, read-only) to verify Node >= 22, Git, `project.json`, `ARCHITECTURE.md`, `.gitignore` symlink hygiene, IDE adapters (including the OpenCode v2 `.js` entrypoint), and pre-commit hook safety.
+CLI (`aegis brief "<demand>"`) is always the canonical bootstrap; IDE plugins and hooks are optional advisory optimizations that save turns without replacing mechanical gates.
 Installation is designed for the IDE agent: `aegis init --dry-run --json`
 emits the plan plus intent `questions` (data, dependencies, boundaries) when
 no `ARCHITECTURE.md` exists yet; the agent asks in chat (ask-questions) and
@@ -43,6 +45,8 @@ aegis verify-contract --dry-run && aegis record-review PASS
 aegis verify-contract           # human seal, in the terminal
 aegis check                     # full mechanical gate; writes the pass stamp
 aegis verify-staged             # staged index == last approved check
+aegis pre-commit                # safe git pre-commit gate (allows non-contract commits)
+aegis doctor                    # read-only health check for env, adapters, and hooks
 aegis report                    # post-commit audit summary (HEAD + stamps)
 ```
 

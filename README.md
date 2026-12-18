@@ -19,8 +19,8 @@ npm exec --yes --package=./farifran-aegis-0.1.0.tgz -- aegis init --yes
 ```
 
 - **Idempotente e orientado à IDE:** `aegis init --dry-run --json` inspeciona o repo (0 tokens), emite o plano e `questions` de intenção (dados, dependências, fronteiras) quando ainda não há `ARCHITECTURE.md`; o agente pergunta no chat e grava com `aegis init --yes --answers respostas.json`. Sem `--yes`, o `init` só mostra o preview e sai. Não sobrescreve arquivos existentes sem `--force`.
-- **Adaptador por IDE:** detecta a IDE operando (`.opencode/`, `.agents/`, `.claude/`, `.cursor/` ou ambiente; `--ide <nome>` vence) e instala apenas o adaptador fino dela (plugin OpenCode ou hooks Antigravity, Claude Code e Cursor). IDE desconhecida ou ambígua: aviso claro, sem instalar adaptador. `--git-hook` instala `pre-commit` de `verify-staged` se ainda não existir.
-- **Diagnósticos locais:** ambiente desatualizado (Node < 22, bloco `AGENTS.md` antigo/ausente, `project.json` sem `sourceRoots`, shim defasado, git hook ausente) aparece como recomendação no `init` e no `status` — nunca atualização automática.
+- **Adaptador por IDE:** detecta a IDE operando (`.opencode/`, `.agents/`, `.claude/`, `.cursor/` ou ambiente; `--ide <nome>` vence) e instala apenas o adaptador fino dela (plugin OpenCode `.opencode/plugins/aegis-brief.js` ou hooks Antigravity, Claude Code e Cursor). IDE desconhecida ou ambígua: aviso claro, sem instalar adaptador. `--git-hook` instala `pre-commit` seguro (`aegis pre-commit`) se ainda não existir.
+- **Diagnósticos locais:** rode `aegis doctor [--json]` (0 tokens, somente-leitura) para validar Node >= 22, Git, `project.json`, `ARCHITECTURE.md`, higiene de `.gitignore` (symlink `node_modules/`), integridade dos adaptadores/extensão OpenCode `.js` e segurança do `pre-commit`; recomendações também aparecem no `init` e no `status` — nunca atualização automática.
 - **Raiz sem `src/`:** projetos com código na raiz detectam `"sourceRoots": ["."]`, protegendo `.harness/`, adaptadores, configs e build.
 
 Links rápidos: resumo em inglês em [README.en.md](README.en.md) · contrato de risco alto (adversarial/mutation) em [docs/contrato-risco-alto.md](docs/contrato-risco-alto.md) · reviewer externo opcional (OpenAI-compatível/Ollama, fora do core) em [`tools/external-reviewer.mjs`](tools/external-reviewer.mjs) · licença Apache-2.0 ([LICENSE](LICENSE)).
@@ -90,9 +90,11 @@ git add -- <autorizados> && ./aegis check && ./aegis verify-staged
 ./aegis check --allow-outside arquivo    # Exceção humana explícita fora da fronteira de produto
 ./aegis check --targeted                 # Roda só testes afetados pelo diff (declara pulados; não grava carimbo)
 ./aegis verify-staged [--json]           # Confere se o index staged corresponde exatamente ao último check PASS
+./aegis pre-commit [--json]              # Gate seguro para .git/hooks/pre-commit (libera sem contrato ativo)
 ./aegis report [--json]                  # Resumo auditável pós-commit (HEAD + carimbos locais)
 ./aegis guard-path <alvo> [--json]       # Exit 0 só se a IA puder editar o caminho (hooks PreToolUse)
 ./aegis status [--audit]                 # Estado atual, scenarioTrace fresco, diagnósticos e auditoria opcional
+./aegis doctor [--json]                  # Valida ambiente, .gitignore, adaptadores e hooks (0 tokens)
 ./aegis clean                            # Limpa .harness/runtime/ (preserva produto e .harness/config/)
 ./aegis help                             # Lista completa de comandos e flags (fonte da verdade)
 ```
@@ -101,8 +103,9 @@ git add -- <autorizados> && ./aegis check && ./aegis verify-staged
 
 ## Hooks de IDE, Modelo de Ameaça e Portabilidade
 
-**Integração via hooks (`--json` agnóstico) e plugin OpenCode:**
-- **Plugin OpenCode ([`.opencode/plugins/aegis-brief.mjs`](.opencode/plugins/aegis-brief.mjs)):** compartilha `lib/lib/brief_injection.mjs` (fail-open + dedupe por demanda+`HEAD`).
+**Integração via hooks (`--json` agnóstico) e plugin OpenCode (camada consultiva):**
+- **Bootstrap canônico via CLI:** `./aegis brief "<demanda>"` é sempre a entrada canônica; plugins e hooks de IDE são otimizações opcionais que economizam turnos — se a IDE não carregar o adaptador, perde-se conveniência, nunca o gate (`check`/`verify-staged`/`--ci`).
+- **Plugin OpenCode ([`.opencode/plugins/aegis-brief.js`](.opencode/plugins/aegis-brief.js) → [`.opencode/plugins/aegis-brief.mjs`](.opencode/plugins/aegis-brief.mjs)):** compartilha `lib/lib/brief_injection.mjs` (fail-open + dedupe por demanda+`HEAD` + resolução de `node` fora de Bun).
 - **`UserPromptSubmit`:** injeta `brief.md` antes do 1º turno sem gastar turno do modelo (pula quando já há contrato ativo, prompt trivial, `--skip-brief` ou arquivo existente nomeado sem exclusão).
 - **`PreToolUse`:** bloqueia *fail-closed* edições fora de `.harness/runtime/contract.md` e dos arquivos selados (`guard-path`), e bloqueia via shell `verify-contract` sem `--dry-run` e escrita direta em `contract-verified.json` / `last-check.json` (reforçado pela detecção de variáveis de sessão de agente em `aegis_cli.mjs`).
 - **`Stop`:** roda `./aegis check --json` uma vez ao concluir turno sob contrato selado (pula se `last-check.json` já comprova PASS fresco; proteção anti-loop) e cobra carimbo S4.1 em contratos de risco alto pré-selo.
@@ -126,7 +129,7 @@ Exemplo no **Antigravity** ([`.agents/hooks.json`](.agents/hooks.json) + [`.agen
 ```
 
 - **Modelo de ameaça:** `guard-path` (`PreToolUse`) é o controle **preventivo**; `check` (`Stop` / `verify-staged` / `git pre-commit`) é o controle **detetivo** contra edições via shell, commits antecipados e regressões de teste.
-- **Git pre-commit opcional (`.git/hooks/pre-commit`):** `[ -f .harness/runtime/contract.md ] && ./aegis verify-staged`.
+- **Git pre-commit opcional (`.git/hooks/pre-commit`):** `if [ -f .harness/runtime/contract.md ]; then exec ./aegis pre-commit; fi` *(prevenção local contra esquecimento; não bloqueia commits sem contrato ativo nem `--allow`; autoridade adversarial fica no CI).*
 - **Raízes e Python:** autodetecta `src/`, `app/`, `lib/` (ou `AEGIS_SRC_DIRS=...`). Python usa `ast` da stdlib (`python3`, sem `typescript` nem deps novas) e comandos declarados em `.harness/config/project.json` (`testCommand`, `lintCommand`, `typecheckCommand`; `null` desabilita explicitamente).
 - **Portabilidade de Lint:** omita `lintCommand` para rodar [`eslint.config.js`](eslint.config.js) universal sobre 100% das raízes; defina `lintCommand` em projetos *brownfield* para manter seu linter legado + `eslint_diff` apenas nas linhas novas; defina `lintCommand: null` para desabilitar.
 
