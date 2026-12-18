@@ -21,8 +21,8 @@ scratch/*
 # NODE / JAVASCRIPT
 # =========================================================
 
-node_modules/
-**/node_modules/
+node_modules
+**/node_modules
 
 # =========================================================
 # PYTHON TRANSIENT STATE
