@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import process from 'node:process';
 import { DatabaseSync } from 'node:sqlite';
+import { parseGateEvents } from '../../lib/lib/gate_event.mjs';
 
 function parseCliArgs(argv) {
   const args = { plan: null, out: null, session: null, db: null };
@@ -98,6 +99,22 @@ function classifyAegisInvocation(command) {
   return null;
 }
 
+function toolOutputText(state) {
+  if (!Array.isArray(state.content)) return '';
+  return state.content
+    .map((item) => (item && typeof item === 'object' && typeof item.text === 'string' ? item.text : ''))
+    .join('\n');
+}
+
+function addGateEventsFromState(totals, state) {
+  for (const event of parseGateEvents(toolOutputText(state))) {
+    totals.gateEvents.total += 1;
+    totals.gateEvents.byCommand[event.command] = (totals.gateEvents.byCommand[event.command] ?? 0) + 1;
+    totals.gateEvents.byCode[event.code] = (totals.gateEvents.byCode[event.code] ?? 0) + 1;
+    totals.gateEvents.byGate[event.gate] = (totals.gateEvents.byGate[event.gate] ?? 0) + 1;
+  }
+}
+
 function addToolMetrics(totals, part) {
   const data = safeJson(part.data);
   const name = typeof data.name === 'string' && data.name.length > 0 ? data.name : 'unknown';
@@ -114,6 +131,7 @@ function addToolMetrics(totals, part) {
     totals.toolBusyMs += updated - created;
   }
   if (name === 'question') totals.questions += 1;
+  addGateEventsFromState(totals, state);
   if (name === 'shell') {
     const subcommand = classifyAegisInvocation(state.input?.command);
     if (subcommand) {
@@ -141,6 +159,7 @@ function buildTaskMetrics(db, sessionId, task) {
     questions: 0,
     toolCalls: { total: 0, failed: 0, byName: {} },
     aegis: { invocations: 0, failures: 0, bySubcommand: {} },
+    gateEvents: { total: 0, byCommand: {}, byGate: {}, byCode: {} },
   };
   for (const message of messages) {
     messageTypes[message.type] = (messageTypes[message.type] ?? 0) + 1;
@@ -167,6 +186,7 @@ function buildTaskMetrics(db, sessionId, task) {
     toolCalls: totals.toolCalls,
     questions: totals.questions,
     aegis: totals.aegis,
+    gateEvents: totals.gateEvents,
     tokens: { ...totals.tokens, total: totalTokens },
     costUsd: Number(totals.costUsd.toFixed(8)),
     timing: {

@@ -58,6 +58,12 @@
           "clean": 1
         }
       },
+      "gateEvents": {
+        "total": 0,
+        "byCommand": {},
+        "byGate": {},
+        "byCode": {}
+      },
       "tokens": {
         "input": 145431,
         "output": 35135,
@@ -123,6 +129,12 @@
           "clean": 1
         }
       },
+      "gateEvents": {
+        "total": 0,
+        "byCommand": {},
+        "byGate": {},
+        "byCode": {}
+      },
       "tokens": {
         "input": 141402,
         "output": 25861,
@@ -186,6 +198,12 @@
           "verify-staged": 1,
           "clean": 1
         }
+      },
+      "gateEvents": {
+        "total": 0,
+        "byCommand": {},
+        "byGate": {},
+        "byCode": {}
       },
       "tokens": {
         "input": 62897,

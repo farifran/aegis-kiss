@@ -1059,3 +1059,27 @@ Executar o protocolo D3: medir 2–3 demandas fixas no fluxo atual (passos, ferr
 ### 16.2 Próximo passo `[PROPOSTA]`
 
 Usar este baseline para qualquer comparação futura de Fase 2/poda com as mesmas demandas fixas (ou equivalentes), mesmo modelo e registro de SHA/janela; antes de novas camadas, instrumentar de forma estruturada as falhas de validação do Aegis (evento por comando/gate) para fechar a lacuna de contagem.
+
+---
+
+## 17. Instrumentação estruturada de falhas de gate — `[MEDIDO]` — 19/12/2026
+
+> **Branch `[MEDIDO]`:** `feat/gate-event-instrumentation` (empilhada sobre `chore/flow-baseline`), worktree `../aegis-contract-json`; `main` intacta. Commits **`b74408c`** (produto/testes, 5 arquivos, +386/−6) e o commit de docs/benchmark desta seção.
+
+### 17.1 Entregue
+
+- `lib/lib/gate_event.mjs` `[novo]`: schema `aegis.gate_event.v1`; `buildGateFailureEvent`, `formatGateEvent` (linha determinística `[AEGIS][EVENT] {json}` sem timestamp) e `parseGateEvents` (parser estrito que ignora linhas malformadas/schema divergente).
+- `lib/lib/human_seal.mjs`: falhas de validação e portões de selo do `verify-contract` emitem evento no stderr com `command`, `gate`, `code` e `fixHint`, mantendo stdout JSON e texto humano existentes.
+- `lib/aegis_cli.mjs`: eventos para `record-review` (`review`/`diff-review`), `check` (`codes` das etapas falhas), `verify-staged`, `pre-commit`, `doctor`, `guard-path` e erro não tratado do CLI (`gate: cli`); sucessos não emitem evento.
+- `lib/substrates/test/suites/gate_events.mjs` `[novo]` (`AC-1..AC-3`): `verify-contract` falho em JSON/texto, gates simples + check falho, sucesso silencioso e parser estrito.
+- `benchmarks/flow/measure_session.mjs`: passou a contar `gateEvents` (`total`, `byCommand`, `byGate`, `byCode`) extraídos de `[AEGIS][EVENT]`; `benchmarks/flow/baseline_metrics.json` regenerado com `gateEvents.total=0` nas três janelas históricas (legado anterior à instrumentação), documentado no `benchmarks/flow/README.md`.
+
+### 17.2 Verificação `[MEDIDO]`
+
+- `./aegis check` PASS (5 arquivos de teste, **231 casos PASS**; typecheck 0, eslint/static_checks limpos); `./aegis verify-staged` PASS.
+- Aviso não bloqueante de referência direta em testes modificados para `gate_event.mjs`/`human_seal.mjs`; a suíte `gate_events.mjs` exercita ambos via CLI.
+- `./aegis clean` executado; worktree limpo.
+
+### 17.3 Próximo passo `[PROPOSTA]`
+
+O baseline histórico continua sem contagem estruturada de falhas (dado legado); a próxima coleta de fluxo (mesmas demandas fixas ou Fase 2/poda) deve registrar `gateEvents` e comparar com a tabela da seção 16 usando o protocolo D3.

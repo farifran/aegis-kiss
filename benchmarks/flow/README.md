@@ -16,7 +16,7 @@ Opções: `--session <id>` sobrescreve a sessão do plano; `--db <path>` sobresc
 
 - Janela de tarefa = do primeiro turno do usuário até o instante anterior ao próximo turno de usuário; turnos humanos de selo entram na janela e são contabilizados em `messages.userTurns`.
 - Tokens e custo vêm dos campos do provedor por mensagem (`tokens.input/output/reasoning/cache`, `cost`). Tokens de artefato não são estimados por bytes; `briefBytes` é registrado em bytes.
-- `toolCalls.failed` usa o exit/status estruturado da ferramenta; falhas de validação em prosa (ex.: `[AEGIS][CHECK] FAIL`) não são deriváveis com segurança do transcript e ficam como lacuna explícita de instrumentação.
+- `toolCalls.failed` usa o exit/status estruturado da ferramenta; falhas de validação são contadas em `gateEvents` a partir das linhas `[AEGIS][EVENT] {...}` emitidas pelo próprio Aegis (`aegis.gate_event.v1`). O baseline histórico anterior à instrumentação tem `gateEvents.total = 0` (lacuna legada); novas coletas devem usar o schema estruturado.
 - `observedWallMs` é relógio de parede entre primeira e última mensagem da janela; inclui espera humana e ociosidade, não é tempo ativo do modelo.
 - Comparações futuras (Fase 2/poda) devem reutilizar as mesmas demandas fixas (ou tarefas equivalentes) com o mesmo modelo e registrar janela, SHA base e tamanho do brief.
 
