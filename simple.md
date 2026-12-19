@@ -1,0 +1,635 @@
+# simple.md — Dossiê de pré-requisitos para o redesign do Aegis
+
+> **Finalidade:** consolidar dados reais do repositório, análises e conclusões para os 7 pré-requisitos de aprovação de uma proposta de redesign do Aegis. Este arquivo serve como guia de execução futura e fonte de evidências; **não implementa o redesign, não altera código e não autoriza mudanças**.
+>
+> **Snapshot inspecionado:** repositório `@farifran/aegis` v0.1.0 (ESM, Node >= 22), commit base registrado `0471a7fcaa45a965e2abc6b521ca701849874738`, data da inspeção 18/12/2026.
+>
+> **Método e limitação:** inspeção estática somente-leitura via `read`/`grep`/`glob`. O `shell` permaneceu indisponível (`EPERM` / `Operation not permitted`); portanto **não foram executados** `git status`, `npm test`, `npm run aegis:bench:holdout`, `./aegis check`, `tsc`/`eslint` nem qualquer comando do CLI. O diretório `.harness/runtime/` existia no início da coleta com 8 arquivos e deixou de existir durante a sessão (remoção externa não atribuída); os valores de runtime abaixo são do snapshot lido e não puderam ser reproduzidos ao final.
+>
+> **Legenda de rótulos:**
+> - `[MEDIDO]` observado diretamente em arquivo do repositório nesta inspeção estática (não implica execução).
+> - `[INFERIDO]` conclusão derivada do código/estrutura observados.
+> - `[ESTIMATIVA]` ordem de grandeza ou projeção não medida.
+> - `[LACUNA]` não verificável com a evidência disponível nesta sessão.
+> - `[PROPOSTA]` critério/teto a ratificar antes de implementar; não é requisito existente.
+
+---
+
+## 0. Resumo executivo
+
+### 0.1 Veredito dos 7 pré-requisitos
+
+| # | Pré-requisito | Status para aprovação | Evidência principal | Lacuna/bloqueio crítico |
+|---|---|---|---|---|
+| 1 | Baseline medido | **NÃO ATENDIDO** (há dados estáticos parciais) | 18.003 LoC de produção em 39 arquivos; 17.325 LoC de testes em 21 arquivos; benchmark de discovery com 12 casos; snapshot de runtime com brief de 8.044 B e 1.411 símbolos | Sem tokens, turnos, retries, compactações, tempo humano ou custo; benchmark não mede custo e não foi executado; relatório de testes tem 1 entrada `failed` sem detalhe; shell bloqueado |
+| 2 | Modelo de ameaça e inventário de controles | **PARCIAL** | README declara controles preventivo (`guard-path`) e detetivo (`check`/`verify-staged`/pre-commit); controles ricos em código; modelo de execução sanitizado e FS seguro | Não há documento formal de ativos, atores, fronteiras e não-objetivos; selo humano é procedural (detecção por variável de ambiente); identidade de reviewer não é autenticada criptograficamente; snapshot sem `last-check.json`; módulo `human_seal.mjs` ausente |
+| 3 | Matriz de paridade semântica | **BASE TÉCNICA PRESENTE; MATRIZ NÃO FORMALIZADA** | `extractContractSemantics` + `computeContractSemanticDigest` (`aegis.contract_semantics.v1`), padrões PT/EN, 24 códigos no catálogo de contrato, regras de risco e continuidade | Falta congelar matriz regra→teste→código de erro e criar oráculo/corpus diferencial executável antes de tocar no parser de 1.615 LoC |
+| 4 | Proveniência e selo | **PARCIAL (FORTE)** | Cadeia de digests e carimbos versionados (`contract_verified.v2`, `contract_review_stamp.v2`, `check_pass.v3`, `diff_review_stamp.v1`), ancestralidade de `baseCommitSha`, `architectureDigest`, risco efetivo e revisão proporcional | Sem assinatura/segredo (autoridade `LOCAL_NON_DRIFT`, mesmo usuário); validade depende de detecção de env de agente; `human_seal.mjs` não existe; snapshot sem check/diff review; CI stateless não verifica autoridade humana local |
+| 5 | Estado imutável e atômico | **PARCIAL** | Escrita atômica temp+`flush`+rename com checagem anti-symlink; `check` estrito faz bracket de `treeSha`/`stagedTreeSha`; `stateDigest` vinculado a contrato/config/architecture/dirty entries; `verify-staged` exige index exato | Não há lock entre processos; artefatos não são imutáveis de fato (mesmo usuário pode editá-los; validação é por revalidação/digest); runtime é efêmero e foi removido durante a sessão; testes dinâmicos não executados |
+| 6 | Piloto isolado Fase 1 | **NÃO INICIADO** | README: CLI canônica, hooks/plugin opcionais; não existe flag/entrada de piloto no snapshot | Depende dos pré-requisitos 1–5; precisa desenho de isolamento, critérios de saída/aborto e orçamento ratificados |
+| 7 | Orçamento de complexidade | **BASE MEDIDA; TETOS NÃO RATIFICADOS** | 18.003 LoC de produção; top 5 módulos = 35,0%; top 10 = 57,6%; 7 regras `[hard]` em `ARCHITECTURE.md`; 5 dependências declaradas + 1 dev; 10 schemas ativos + legados; 24 códigos no catálogo de contrato | Nenhum orçamento de redesign existe; tetos propostos abaixo precisam ser ratificados; restrição `ZERO-RUNTIME-DEPS`/fonte única limita soluções |
+
+### 0.2 Conclusões principais
+
+1. **Não há base de evidência suficiente para aprovar o redesign hoje.** Os dados estáticos são abundantes e mostram um sistema com controles fortes, mas o baseline de custo/experiência não existe e os pré-requisitos 1, 2, 3, 6 e 7 estão abertos.
+2. **Os ativos mais fortes para preservar são:** digest semântico canônico do contrato, carimbos versionados e encadeados, inferência de risco (`max(declarado, inferido)`), continuidade de `AC-*`, `check` estrito com bracket de estado, `verify-staged` sobre o index, FS anti-symlink/atômico e ambiente de subprocesso sanitizado.
+3. **Os maiores riscos são:** acoplamento entre parser de contrato (1.615 LoC), gate de produto (1.542 LoC), selos, hooks e CLI; superfície de paridade muito maior do que os testes atuais conseguem mapear sem matriz; inexistência de baseline de tokens/turnos/tempo; selo humano sem autenticação forte; ausência de modelo de ameaça formal; runtime transitório.
+4. **O teto “8 KB” anunciado no README é ambíguo e não é imposto ao brief final.** O código limita evidência de fonte (`sourceEvidenceByteLimit = 8_192`) e caps por arquivo; `renderBriefMarkdown` não corta o documento total. O snapshot tinha `briefBytes: 8044`.
+5. **Os testes não podem ser declarados verdes.** O relatório capturado (`aegis.test_report.v1`) tem 154 entradas: 153 `passed` e 1 `failed` (entrada de arquivo `test_discovery_and_cli.test.mjs`, sem mensagem de erro no schema). Nada foi reexecutado nesta sessão.
+6. **Ordem mínima para prosseguir:** (a) destravar execução e registrar baseline real; (b) ratificar decisões abertas e orçamento; (c) formalizar modelo de ameaça e rastreabilidade controles→testes; (d) congelar oráculo/corpus de paridade; (e) só então executar piloto Fase 1 isolado em modo sombra, sem alterar runtime/contrato canônicos.
+
+### 0.3 Decisões humanas exigidas antes de implementar
+
+| ID | Decisão | Evidência que motiva | Recomendação inicial |
+|---|---|---|---|
+| D1 | O “teto 8 KB” é orçamento de evidência ou limite do `brief.md` total? | README vs `source_evidence.mjs` vs `brief_renderer.mjs` | Ratificar explicitamente; se for total, implementar e testar truncamento/estado de incerteza (não existe hoje) |
+| D2 | O selo humano continua sendo autoridade local procedural (detecção por env de agente) ou o redesign exige autenticação mais forte? | `checkHumanSealBlock` em `aegis_cli.mjs`; `human_seal.mjs` ausente | Declarar o modelo de confiança sem overclaim; só adicionar autenticação se houver requisito real |
+| D3 | Quais métricas de baseline e qual tamanho mínimo de amostra antes/depois? | Nenhum baseline de tokens/turnos/retries/tempo no repo | Instrumentar fluxo real (sem estimar tokens por bytes) e congelar relatório datado |
+| D4 | Quais tetos numéricos de complexidade e quem aprova exceção? | Medições da seção 7 | Adotar os tetos propostos como gate de contrato, com exceção humana explícita |
+| D5 | Qual fatia exata do piloto Fase 1? | Superfície de paridade extensa | Fatia pura de semântica/digest/risco do contrato em modo sombra, sem escrita canônica |
+| D6 | Como tratar carimbos legados (contrato/review v1, check v2)? | Código já falha fechado com `CONTRACT_STAMP_VERSION_MISMATCH`/rejeição de legado | Manter rejeição explícita com re-selagem; nunca aceitar legado silenciosamente |
+| D7 | Como resolver a falha registrada no relatório de testes e a volatilidade do runtime? | `test-report.json` com 1 `failed`; `.harness/runtime/` removido externamente | Reexecutar suíte em ambiente estável, explicar/corrigir a falha e preservar baseline fora do runtime limpo |
+| D8 | O redesign altera o modelo de confiança (`LOCAL_NON_DRIFT`, revisão independente por ID+digest)? | `trust_state.mjs`, `diff_review.mjs`, `docs/contrato-risco-alto.md` | Manter ou superar garantias; qualquer redução exige aprovação humana explícita |
+
+---
+
+## 1. Baseline medido
+
+### 1.1 Inventário de código de produção `[MEDIDO]`
+
+Total: **18.003 linhas em 39 arquivos** (`lib/aegis_cli.mjs` + 38 módulos em `lib/lib/`).
+
+| Camada | Arquivo | Linhas |
+|---|---|---:|
+| Entrada/CLI | `lib/aegis_cli.mjs` | 634 |
+| Entrada/CLI | `lib/lib/cli_args.mjs` | 315 |
+| Entrada/CLI | `lib/lib/command_name.mjs` | 3 |
+| **Subtotal** | | **952** |
+| Discovery/brief | `lib/lib/source_evidence.mjs` | 1.134 |
+| Discovery/brief | `lib/lib/brief_renderer.mjs` | 1.062 |
+| Discovery/brief | `lib/lib/workspace_skeleton.mjs` | 942 |
+| Discovery/brief | `lib/lib/workspace_observer.mjs` | 846 |
+| Discovery/brief | `lib/lib/ast_adapters.mjs` | 717 |
+| Discovery/brief | `lib/lib/ts_resolver.mjs` | 316 |
+| Discovery/brief | `lib/lib/monorepo_context.mjs` | 261 |
+| Discovery/brief | `lib/lib/issue_intake.mjs` | 188 |
+| Discovery/brief | `lib/lib/topography.mjs` | 114 |
+| Discovery/brief | `lib/lib/discovery_assessment.mjs` | 107 |
+| Discovery/brief | `lib/lib/brief_injection.mjs` | 80 |
+| Discovery/brief | `lib/lib/typescript_loader.mjs` | 35 |
+| **Subtotal** | | **5.802** |
+| Contrato/selos | `lib/lib/contract_verifier.mjs` | 1.615 |
+| Contrato/selos | `lib/lib/doctor.mjs` | 716 |
+| Contrato/selos | `lib/lib/trust_state.mjs` | 597 |
+| Contrato/selos | `lib/lib/diff_review.mjs` | 453 |
+| Contrato/selos | `lib/lib/check_stamp.mjs` | 432 |
+| Contrato/selos | `lib/lib/architecture_rules.mjs` | 305 |
+| Contrato/selos | `lib/lib/protocol_manifest.mjs` | 256 |
+| Contrato/selos | `lib/lib/review_delta.mjs` | 234 |
+| Contrato/selos | `lib/lib/canonical_json.mjs` | 43 |
+| **Subtotal** | | **4.651** |
+| Gate/check | `lib/lib/product_checker.mjs` | 1.542 |
+| Gate/check | `lib/lib/check_report.mjs` | 641 |
+| Gate/check | `lib/lib/api_surface.mjs` | 328 |
+| Gate/check | `lib/lib/test_report_parser.mjs` | 296 |
+| Gate/check | `lib/lib/scope_guard.mjs` | 269 |
+| Gate/check | `lib/lib/path_guard.mjs` | 234 |
+| Gate/check | `lib/lib/diff_guard.mjs` | 205 |
+| Gate/check | `lib/lib/static_checks.mjs` | 171 |
+| Gate/check | `lib/lib/dependency_guard.mjs` | 146 |
+| Gate/check | `lib/lib/node_test_reporter.mjs` | 46 |
+| **Subtotal** | | **3.878** |
+| Infra/FS/hooks | `lib/lib/project_onboarding.mjs` | 937 |
+| Infra/FS/hooks | `lib/lib/hook_runtime.mjs` | 860 |
+| Infra/FS/hooks | `lib/lib/safe_fs.mjs` | 451 |
+| Infra/FS/hooks | `lib/lib/git_tree.mjs` | 320 |
+| Infra/FS/hooks | `lib/lib/subprocess_env.mjs` | 152 |
+| **Subtotal** | | **2.720** |
+| **Total** | **39 arquivos** | **18.003** |
+
+Arquivos adjacentes `[MEDIDO]`: `bin/aegis.mjs` (2 L; importa o CLI), launcher `aegis` (6 L; bash `exec node lib/aegis_cli.mjs`), `tools/external-reviewer.mjs` (74 L; fora do core, opcional).
+
+### 1.2 Testes, fixtures e benchmark `[MEDIDO]`
+
+| Conjunto | Arquivos | Linhas | Observação |
+|---|---:|---:|---|
+| Testes top-level (`lib/substrates/test/test_*.test.mjs`) | 5 | 8.688 | `test_discovery_and_cli` 6.543; `test_legacy_imports` 1.385; `test_workspace_skeleton` 394; `test_ts_resolver` 183; `test_issue_intake` 183 |
+| Suítes (`lib/substrates/test/suites/*.mjs`) | 14 | 7.979 | `audit_and_guards` 1.023; `polyglot_and_ast` 937; `recent_gates` 864; `security_and_fs` 835; `phase4_trust_and_seal` 768; `delta_and_reports` 615; `gate_efficacy_and_trust` 478; `phase1_contract_protocol` 441; `api_surface_and_monorepo` 379; `phase3_ops_and_adapters` 371; `risk_and_shell_safety` 346; `ci_and_report` 333; `phase2_git_tree` 320; `structural_split` 269 |
+| Corpus/helpers (`gate_corpus.mjs`, `_helpers.mjs`) | 2 | 658 | `gate_corpus` 615; `_helpers` 43 |
+| **Total de testes/fixtures** | **21** | **17.325** | Razão testes/produção ≈ 0,96:1 |
+| Benchmark (`benchmarks/discovery/holdout_aegis.mjs`) | 1 | 134 | 12 casos: 8 direcionados (H1–H8, PT/EN), 3 vagos (H9–H11, silêncio), 1 scan (H12) |
+
+O benchmark calcula hits/Exact, precisão, recall, bytes desperdiçados/taxa de desperdício, silêncio, scan, ms, `topoBytes`, `mdBytes` e `codeBytes`. **Não mede tokens, turnos, retries, compactações nem tempo humano**; o README afirma que não há snapshots congelados em docs. Não foi executado nesta sessão (`[LACUNA]` quanto aos números atuais).
+
+**Relatório de testes capturado no snapshot** `[MEDIDO]`:
+- Schema `aegis.test_report.v1`; 154 entradas no total.
+- 153 entradas com `"status": "passed"`; 1 entrada com `"status": "failed"` na linha 642: arquivo `lib/substrates/test/test_discovery_and_cli.test.mjs`, título igual ao caminho do arquivo (entrada de nível de arquivo).
+- O schema registra apenas `{file, title, status}`; não há `error`, `stack`, `diagnostic` ou `"ok": false` no arquivo. A causa da falha é `[LACUNA]`.
+- Conclusão `[INFERIDO]`: o snapshot **não comprova suíte verde**; é preciso reexecutar e investigar antes de congelar baseline.
+
+### 1.3 Configuração, arquitetura e dependências `[MEDIDO]`
+
+- `.harness/config/project.json`: `sourceRoots: ["lib"]`; `protectedPaths`: `package.json`, `package-lock.json`, `eslint.config.js`, `tsconfig.json`, `aegis`, `.agents/`, `.harness/`; `typecheckCommand: ["./node_modules/.bin/tsc", "--noEmit"]`; `testCommand: ["npm", "test"]`; `testReportFile: ".harness/runtime/test-report.json"`.
+- `ARCHITECTURE.md`: 7 regras, todas `[hard]`: `ZERO-RUNTIME-DEPS`, `KISS-DEFENSIVE-CODE`, `HARNESS-BOUNDARY`, `CONTEXT-SIGNAL-BUDGET`, `FAIL-CLOSED-LOCAL-GATES`, `SAFE-SUBPROCESS-AND-FS`, `DETERMINISTIC-OUTPUTS`. Comentários HTML são removidos pelo parser; teto documentado ~15 regras/~700 tokens.
+- `package.json`: `"type": "module"`, `engines.node >=22`; `dependencies`: `@eslint/js`, `eslint`, `tsx`, `typescript`, `typescript-eslint`; `devDependencies`: `@types/node`. Scripts: `test` (5 arquivos via `node --test --test-concurrency=1` + reporter próprio), `aegis:bench:holdout`, `aegis:lint`, `aegis:verify-structure` (`eslint .` + `check --skip-diff`), `aegis:check`.
+- Limites estruturais já cobrados por testes (títulos no relatório): `product_checker.mjs` < 1.550 linhas; `test_discovery_and_cli.test.mjs` < 6.800 linhas; `aegis_cli.mjs` casca fina (< 650 linhas, conforme contrato/estrutura observados).
+
+### 1.4 Snapshot de runtime lido antes da remoção externa `[MEDIDO]`
+
+Diretório `.harness/runtime/` continha 8 arquivos:
+
+| Arquivo | Conteúdo/dados observados |
+|---|---|
+| `brief.md` | Brief renderizado; tamanho registrado em `brief-meta.json`: `briefBytes: 8044` |
+| `brief-meta.json` | Schema `aegis.brief_meta.v1`; `intent: "atue como adv do diabo e auditor de sistema e analise essa proposta"`; `baseCommitSha: 0471a7fcaa45a965e2abc6b521ca701849874738`; `sourceSnapshotDigest: 6a27c3f6a92a0b5816058e5bf76b0a32a3964b2d7d38afd978df6e58f92d7b7a`; `sourceRef: null`; `excerptedPaths: []`; `observedTextFileCount: 59`; `discoveryStatus: "UNKNOWN"`; `discoveryReasons: ["lexical_silence","no_selected_evidence","no_strong_match","scan_limit:too_large","topography_fallback"]` |
+| `brief-injected.json` | Deduplicação de injeção (hash); conteúdo não detalhado |
+| `contract.md` | Contrato ativo do ciclo anterior (Fase 4B.2); não foi relido após a remoção do runtime |
+| `contract-verified.json` | Schema `aegis.contract_verified.v2`; `contractSemanticDigest` e `contractDigest` iguais a `43dd9897cc9e3be6440a9433aeb00d7e4928704329f2136cba3db8e973aed31f`; `sourceRoots: ["lib"]`; 10 `authorizedPaths`; `scenarioIds: ["AC-1","AC-2","AC-3","AC-4"]`; `risk: "normal"`; `architectureDigest: 542c6f3e71c820f973b166bc84839c5cf7ce2d44bd4eb61b65401f3c93bd48a0`; `baseCommitSha` igual ao do brief |
+| `contract-review.json` | Schema `aegis.contract_review_stamp.v2`; `verdict: "PASS"`; mesmo digest semântico; sem `reviewerId`/`reviewDigest` (risco normal) |
+| `test-report.json` | `aegis.test_report.v1`; 153 `passed` + 1 `failed` (descrito em 1.2) |
+| `workspace_skeleton.json` | Aproximadamente 357 KB (informado pelo leitor de arquivo); `aegis.workspace_skeleton.v1`; `symbolCount: 1411`; `sourceSnapshotDigest` igual ao de `brief-meta.json` (vínculo observado) |
+
+`authorizedPaths` do selo v2: `lib/lib/contract_verifier.mjs`, `lib/lib/diff_review.mjs`, `lib/lib/hook_runtime.mjs`, `lib/lib/project_onboarding.mjs`, `lib/lib/protocol_manifest.mjs`, `lib/lib/trust_state.mjs`, `lib/substrates/test/suites/phase4_trust_and_seal.mjs`, `lib/substrates/test/suites/recent_gates.mjs`, `lib/substrates/test/test_discovery_and_cli.test.mjs`, `lib/substrates/test/test_legacy_imports.test.mjs`.
+
+**Ausências observadas no snapshot:** não havia `last-check.json` nem `diff-review.json`; portanto não havia selo de check fresco nem revisão S4.2 no snapshot. O contrato ativo referência, em “Fora do escopo”, o módulo `lib/lib/human_seal.mjs` (planejado para fase posterior), que **não existe** no glob de produção desta inspeção.
+
+### 1.5 Baseline ausente / não verificado nesta sessão
+
+| Métrica | Situação | Onde/por que falta |
+|---|---|---|
+| Tokens de entrada/saída, custo | `[LACUNA]` | Nenhuma instrumentação ou artefato no repo agrega tokens/custo; benchmark só mede bytes/tempo de discovery |
+| Turnos, chamadas de ferramenta, retries, compactações | `[LACUNA]` | Hooks/plugin mencionam `PreCompact` e transcript para S4.1/S4.2, mas nenhum agregado de telemetria foi encontrado |
+| Tempo por etapa e tempo humano de revisão | `[LACUNA]` | Sem telemetria armazenada; benchmark mede ms apenas do holdout de discovery e não foi rodado |
+| Taxa de defeitos escapados / falso bloqueio em uso real | `[LACUNA]` | Só existe corpus sintético de eficácia do gate (teste passou no relatório anterior: “captura 100% e falso-bloqueio 0%” no corpus), não campo |
+| Resultado atual do benchmark holdout | `[LACUNA]` | Script existe e não foi executado; README diz não haver snapshots congelados |
+| Suíte de testes atual | `[LACUNA]`/contraditório | Relatório capturado tem 1 `failed` sem detalhe; shell indisponível para reexecutar |
+| Estado de runtime ao final da sessão | `[LACUNA]` | `.harness/runtime/` deixou de existir durante a coleta |
+| Estado de `git status`/HEAD atual | `[LACUNA]` | Shell indisponível; base registrada é a do snapshot (`0471a7f…`), não confirmada como HEAD no momento da leitura |
+
+**Proibição metodológica:** não converter `briefBytes` (8.044) em tokens nem usar o tamanho do skeleton/benchmark como proxy de custo de LLM sem instrumentação declarada. Qualquer número de tokens hoje é `[ESTIMATIVA]` de risco e não deve entrar como baseline.
+
+### 1.6 Achado específico: “teto 8 KB”
+
+- `[MEDIDO]` README (linhas 34 e 40) afirma “teto de evidência de 8 KB” e “brief.md numerado (teto 8 KB)”.
+- `[MEDIDO]` `source_evidence.mjs` define `sourceEvidenceByteLimit = 8_192`, `fullFileCapPrimary = 8_192`, `fullFileCapSecondary = 4_096`, `megaWindowCapPrimary = 6_144`, `megaWindowCapSecondary = 3_072`, `maxLargeWorkspaceFiles = 2`.
+- `[INFERIDO]` o corte orçamentário está na seleção de **evidência de fonte**; `renderBriefMarkdown` (linha 1.039 de `brief_renderer.mjs`) renderiza o documento completo sem teto global. O `briefBytes: 8044` observado está abaixo de 8.192 B, mas isso não prova limite total do documento; registro anterior da sessão citava 15.386 bytes em outra execução (não reproduzido nesta inspeção).
+- **Conclusão:** tratar “8 KB” como orçamento de evidência até decisão humana (D1). Se o requisito real for limite do brief inteiro, o redesenhista/implementador precisa criar teste negativo que force o excesso e verifique o comportamento explícito de truncamento/degradação.
+
+### 1.7 Conclusão do pré-requisito 1
+
+**Status: NÃO ATENDIDO para aprovação.** Há medições estáticas confiáveis de tamanho, estrutura, schemas e limites, mas falta o baseline de fluxo (execução, testes, benchmark e custo real).
+
+**Critérios de aprovação `[PROPOSTA]`:**
+1. Restabelecer execução de shell no ambiente e registrar o commit/HEAD real e estado limpo/sujo.
+2. Executar e arquivar fora de `.harness/runtime/` (para não depender de `clean`): `npm test`, `npm run aegis:bench:holdout`, `npm run aegis:lint`, `./aegis doctor --json`, `git status --short`.
+3. Explicar e resolver a entrada `failed` do relatório de testes; nenhum baseline pode ser congelado com falha não explicada.
+4. Instrumentar e coletar, em amostra declarada de demandas reais, além dos bytes/ms: turnos, chamadas de ferramenta, retries, compactações, tempo de revisão/seal/check e custo/tokens medidos pela IDE ou tokenizer declarado.
+5. Ratificar D1 (teto de 8 KB) e D3 (métricas/amostra).
+6. Anexar baseline datado com SHA do commit; qualquer comparação pós-redesign usa o mesmo conjunto/critério.
+
+**Critério de aborto:** se o ambiente não permitir medir o fluxo de custo/turnos, ou se a suíte não puder ser reproduzida de forma verde/explicada, o redesign não avança para o piloto.
+
+---
+
+## 2. Modelo de ameaça e inventário de controles
+
+### 2.1 O que existe hoje `[MEDIDO]`
+
+- README (seção “Hooks de IDE, Modelo de Ameaça e Portabilidade”): `guard-path` (`PreToolUse`) é controle **preventivo**; `check` (`Stop`/`verify-staged`/`git pre-commit`) é **detetivo** contra edições via shell, commits antecipados e regressões; hooks/plugin são otimização opcional e a **CLI é a entrada canônica**; autoridade adversarial final é atribuída ao CI.
+- `ARCHITECTURE.md` regra `CONTEXT-SIGNAL-BUDGET`: conteúdo do repo é dado não-confiável; `SAFE-SUBPROCESS-AND-FS`: subprocesso só com argv, timeout e env sanitizado, FS anti-symlink/travessia/TOCTOU.
+- `docs/contrato-risco-alto.md`: orientação adversarial de escrita de `AC-*` e mutation como pergunta; **não é gate mecânico nem mutation testing executado**.
+- Controles de código detalhados na seção 2.4.
+
+### 2.2 Fronteiras e pressupostos de confiança `[INFERIDO]`
+
+| Aspecto | Entendimento a partir do código | Lacuna/risco |
+|---|---|---|
+| Ator principal | Agente de IA falível ou tentando atalhos durante sessão de IDE, com hooks/CLI como guardrails | Usuário local malicioso com shell/FS próprio não é impedido; não há segredo/assinatura |
+| Autoridade | `LOCAL_NON_DRIFT`: evidência local vinculada a commit/árvore/digests, sem atestação criptográfica | Não é autenticação forte; mesmo usuário pode editar código e selos; validação é coerência, não origem |
+| Hooks/plugin | Podem ser contornados (ex.: shell direto, IDE sem adaptador); por isso a CLI e o CI repetem os gates | Cobertura depende de o operador não usar flags relaxantes; flags são visíveis no envelope/relatório |
+| Selo humano | `verify-contract` sem `--dry-run` bloqueia se detectar variável de sessão de agente (`codingAgentEnvVars`); fora disso grava o selo | É procedural; variável de ambiente pode não estar definida; `human_seal.mjs` não existe |
+| Reviewer independente | Identidade configurada (`independentReviewerId`, ≤128 chars) + ID exato + digest SHA-256; `SKIP` proibido em risco alto e bloqueado em sessão de agente | Identidade não é verificada além do formato/igualdade; `tools/external-reviewer.mjs` é opcional e fora do core |
+| Conteúdo do repositório | Brief/contrato devem tratar texto do repo como dado; subprocessos usam allowlist/env sanitizado | Não há red-team formal de prompt injection documentado |
+| Runtime local | Artefatos em `.harness/runtime/` são estado local não versionado e podem ser apagados por `clean` | Remoção externa durante a sessão comprovou volatilidade; baseline não pode morar só ali |
+| CI | `check --ci` é stateless, usa diff `merge-base..HEAD`, ignora contrato/selo local e declara `local_human_seal_authority` como não verificado | Recibo CI é validado por schema/digest/head/tree, mas não prova autoridade humana local |
+
+### 2.3 Ativos a proteger
+
+| ID | Ativo | Por que importa |
+|---|---|---|
+| A1 | Código e testes de produto | Integridade funcional e não-regressão |
+| A2 | Semântica do contrato (`contract.md`, `AC-*`, escopo, risco) | Fonte da verdade do que pode ser alterado e como provar |
+| A3 | Selo humano e revisões S4.1/S4.2 | Atestação de aprovação/independência |
+| A4 | Carimbos de check/staged/recibo CI | Evidência mecânica vinculada a árvore/commit |
+| A5 | `ARCHITECTURE.md`, `.harness/config/project.json`, manifests/locks | Governança, limites de produto e dependências |
+| A6 | Index, worktree e histórico Git | Base de comparação e commit final |
+| A7 | Ambiente do host, subprocessos e segredos (ex.: chave do reviewer externo) | Execução segura e não vazamento |
+| A8 | Disponibilidade/integridade dos artefatos de runtime | Gates dependem deles; são efêmeros |
+
+### 2.4 Matriz de ameaças → controles (síntese)
+
+| # | Ameaça / falha | Controle preventivo | Controle detetivo/validação | Cobertura/lacuna |
+|---|---|---|---|---|
+| T1 | Agente edita fora dos arquivos autorizados | `guard-path` (`PreToolUse`) bloqueia caminhos fora de `contract.md` + autorizados; `resolveAllowedWrites` | `check` valida escopo Git e contrato; `STAGED_*`; `SCOPE_VIOLATION` | Depende de hook ativo para prevenção; detecção cobre shell/commit; caminho sensível pode ser normal? |
+| T2 | Agente usa shell para burlar edição | Bloqueio de `verify-contract` sem `--dry-run` e escrita direta em selos via hook; detecção de env de agente | `check`/`verify-staged`/pre-commit/CI | Hook de shell não bloqueia todos os comandos arbitrários; detecção é posterior |
+| T3 | Testes fracos, tautológicos, `.only`/skip, remoção ou “fantasma” | Gate de cobertura/asserções no `product_checker` | `TEST_COVERAGE_OR_INTEGRITY_FAILED`, `TEST_ASSERTION_REGRESSION`, `TESTS_MISSING`, `TESTS_RUNNER_NOT_CONFIGURED`; `TEST_RETIREMENT_OR_REMOVAL` eleva risco | Análise por AST; limites de heurística não medidos em campo |
+| T4 | Falsificação/adulteração de selos ou carimbos | Escrita atômica segura; hooks bloqueiam escrita direta em `contract-verified.json`/`last-check.json` | Revalidação de digest semântico/contexto/ancestralidade; schema/versão; `CONTRACT_STAMP_VERSION_MISMATCH` | Sem segredo/assinatura: usuário com FS pode recomputar; hook é contornável fora da IDE |
+| T5 | Contrato/brief obsoletos após amend/rebase/commit | `applyHeadMismatchCheck` compara `baseCommitSha` com HEAD | `CONTRACT_HEAD_MISMATCH`; `validateBaseCommitAncestry` (`merge-base --is-ancestor`); `STALE`; `CHANGED_SINCE_BASELINE` | Mudanças não capturadas por âncora de base? Requery na validação de stamp cobre raiz/arquitetura |
+| T6 | Downgrade de risco, pular revisão ou selo | Risco inferido `max(declarado, inferido)`; `SKIP` proibido em alto; bloqueio de selo em sessão de agente | `CONTRACT_REVIEW_REQUIRED`, `HUMAN_SEAL_REQUIRED`, `DIFF_REVIEW_*`; carimbo residual inválido fail-closed | Detecção de agente é por env var; selo local é procedural |
+| T7 | Symlink, travessia, TOCTOU, arquivo grande | `resolveSafePathInRoot`, `openSync(O_NOFOLLOW/O_NONBLOCK)`, `fstat`, rejeição de `../`/`~/`/`/etc` etc. nas referências | `CONTRACT_UNSAFE`, `CONTRACT_UNSAFE_FILE_REF`, `CONTRACT_OUTSIDE_BOUNDARY`; `writeFileAtomicSafe` valida antes/depois de `mkdir` e antes do `rename` | Cobertura de testes existe no código; não executada nesta sessão; sem lock entre processos |
+| T8 | Injeção via shell/ambiente em subprocessos | `execFileSync`/`spawnSync` com argv; env sanitizado; PATH relativo filtrado; detecção de binários | `STAGED_GIT_UNAVAILABLE`, `TYPECHECK_FAILED`, `LINT_FAILED`, timeouts; `SAFE-SUBPROCESS-AND-FS` | Dependências de ferramentas do host (`node`, `git`, `tsc`) continuam necessárias |
+| T9 | Prompt injection via texto do repositório/brief | Regra `CONTEXT-SIGNAL-BUDGET`; brief isola demanda como dado; comandos do projeto sanitizados | Injeção conservadora do brief; nenhum gate depende de texto do repo para relaxar controle | Sem análise dedicada de prompt injection; modelos podem interpretar comandos maliciosos em docs |
+| T10 | Worktree/index mudam durante o check | `check` estrito captura estado inicial/final | `CHECK_STATE_CHANGED`, `CHECK_STATE_UNVERIFIED`; `verify-staged` compara index exato | Bracket só no check estrito; flags relaxantes não geram selo; sem lock |
+| T11 | Commit inclui runtime, conflito ou mistura unstaged | `verify-staged`/pre-commit | `STAGED_UNMERGED`, `STAGED_RUNTIME`, `STAGED_EMPTY`, `STAGED_DIRTY_WORKTREE`, `STAGED_CHECK_STALE` | Pre-commit é opcional; CI cobre parte |
+| T12 | Recibo CI falso/divergente | `--ci` stateless e `validateCheckReceipt` | `CI_RECEIPT_INVALID`, `CI_BASE_REF_INVALID`; valida schema, digest, HEAD, `architectureDigest`, `treeSha` | CI não valida autoridade/selo humano local (declarado `unverified`) |
+| T13 | Drift de arquitetura, config ou dependências | Regras `[hard]`; parser de `ARCHITECTURE.md`; `dependency_guard`, `diff_guard`, `protectedPaths` | `CONTRACT_ARCHITECTURE_VIOLATION`, `DEPENDENCY_FREEZE_VIOLATION`, `DIFF_GUARD_VIOLATION`, `architectureDigest` no selo/stateDigest | Requer `project.json`/`ARCHITECTURE.md` íntegros; config inválida falha fechada |
+| T14 | Quebra de API pública | `api_surface` (aviso/etapa condicional) | `apiSurface` no relatório; regras de gate conforme mudança | Aviso/condicional; não é bloqueio universal |
+| T15 | Remoção/tamper de runtime ou dependência de artefato efêmero | Escrita atômica; releitura fail-closed | Validação rejeita ausência/JSON inválido/symlink | `clean` ou remoção externa apaga estado; observado nesta sessão |
+
+### 2.5 Inventário de controles por camada
+
+| Camada | Mecanismos observados | Arquivos-chave | Códigos/saídas principais |
+|---|---|---|---|
+| Contrato Markdown | Projeção semântica canônica e digest; seções PT/EN; ≥2 cenários `Dado/Quando/Então`; IDs `AC-*`; marcadores pendentes; fronteira de produto; referências de arquivo/símbolo; regras de arquitetura; risco declarado/inferido; continuidade; avisos | `contract_verifier.mjs`, `protocol_manifest.mjs`, `architecture_rules.mjs`, `canonical_json.mjs` | `CONTRACT_*` (catálogo de 24 códigos), `CONTRACT_DRY_RUN_PASS`, `CONTRACT_VERIFIED` |
+| Revisão e selos | Revisão proporcional S4.1; revisão S4.2 do diff; selo v2; reviewer independente em risco alto; `SKIP` bloqueado para agente; carimbos versionados; legado fail-closed | `contract_verifier.mjs`, `diff_review.mjs`, `trust_state.mjs`, `protocol_manifest.mjs` | `HUMAN_SEAL_REQUIRED`, `CONTRACT_REVIEW_REQUIRED`, `DIFF_REVIEW_REQUIRED/STALE/INVALID`, `CONTRACT_STAMP_VERSION_MISMATCH` |
+| Estado/trust | 8 estados; níveis monotônicos; `nextAction`; `allowedWrites`; autoridades locais; relatório explica derivação | `trust_state.mjs`, `aegis_cli.mjs` | `IDLE`, `BRIEF_READY`, `CONTRACT_DRAFT`, `REVIEW_REQUIRED`, `SEAL_REQUIRED`, `IMPLEMENTING`, `DIFF_REVIEW_REQUIRED`, `READY_TO_COMMIT`; `VERIFIED`/`ATTESTED`/`STALE`/`UNVERIFIED`/`INVALID`/`LEGACY_V1`/`NOT_REQUIRED` |
+| Gate mecânico | Escopo fail-fast; dependency/diff guards; typecheck; lint/eslint_diff; extra/static/AST; apiSurface; testes com mapeamento `AC-*`, integridade de asserções e regressão; bracket de estado; CI stateless | `product_checker.mjs`, `scope_guard.mjs`, `path_guard.mjs`, `dependency_guard.mjs`, `diff_guard.mjs`, `static_checks.mjs`, `api_surface.mjs`, `test_report_parser.mjs`, `node_test_reporter.mjs` | `SCOPE_VIOLATION`, `DEPENDENCY_FREEZE_VIOLATION`, `DIFF_GUARD_VIOLATION`, `TYPECHECK_*`, `LINT_*`, `EXTRA_CHECK_FAILED`, `STATIC_CHECK_FAILED`, `TESTS_*`, `TEST_COVERAGE_OR_INTEGRITY_FAILED`, `TEST_ASSERTION_REGRESSION`, `CHECK_STATE_CHANGED/UNVERIFIED`; sucesso/falha `PASS` |
+| Check/staged/CI | Carimbo `check_pass.v3` com fingerprint; `verify-staged` e `pre-commit`; recibo CI; relatório com `limits`/`unverified` | `check_stamp.mjs`, `check_report.mjs`, `doctor.mjs`, `git_tree.mjs` | `STAGED_CONTRACT_INVALID`, `STAGED_GIT_UNAVAILABLE`, `STAGED_UNMERGED`, `STAGED_RUNTIME`, `STAGED_EMPTY`, `STAGED_DIRTY_WORKTREE`, `STAGED_CHECK_STALE`, `STAGED_CHECK_PASS`; `CI_RECEIPT_INVALID`, `CI_BASE_REF_INVALID`; `unverified` inclui sempre `local_human_seal_authority` |
+| Infra/FS/subprocesso | Leitura segura com limites; escrita atômica; remoção segura; env sanitizado; hooks de IDE com bloqueio/injeção/Stop/PreCompact | `safe_fs.mjs`, `subprocess_env.mjs`, `git_tree.mjs`, `hook_runtime.mjs`, `brief_injection.mjs`, `.agents/aegis_hook.mjs` | `UNSAFE_PATH`, `TOO_LARGE`, `UNSAFE_REMOVE_PATH`; erros de config `invalid_project_config:*`; `HUMAN_SEAL_REQUIRED`/bloqueios de hook |
+
+**Catálogo de erros de contrato (24 códigos, `protocol_manifest.mjs`)** `[MEDIDO]`:
+`HUMAN_SEAL_REQUIRED`, `DIFF_REVIEW_REQUIRED`, `DIFF_REVIEW_STALE`, `DIFF_REVIEW_INVALID`, `CONTRACT_MISSING`, `CONTRACT_UNSAFE`, `CONTRACT_EMPTY`, `CONTRACT_MISSING_SECTION`, `CONTRACT_INSUFFICIENT_SCENARIOS`, `CONTRACT_MISSING_SCENARIO_IDS`, `CONTRACT_PENDING_MARKER`, `CONTRACT_OUTSIDE_BOUNDARY`, `CONTRACT_GENERIC_DIRECTORY`, `CONTRACT_EMPTY_FILES`, `CONTRACT_MISSING_FILE_REF`, `CONTRACT_UNSAFE_FILE_REF`, `CONTRACT_SYMBOL_NOT_FOUND`, `CONTRACT_INVALID_RISK`, `CONTRACT_ARCHITECTURE_VIOLATION`, `CONTRACT_HEAD_MISMATCH`, `CONTRACT_CONTINUITY_FAILED`, `CONTRACT_REVIEW_REQUIRED`, `CONTRACT_STAMP_VERSION_MISMATCH`, `CONTRACT_INVALID`.
+Cada diagnóstico carrega `{code, message, action, evidence}`; `buildContractDiagnostic` faz fallback para `CONTRACT_INVALID`; `resolveContractFixHint` fornece `fixHint` acionável (regra `CONTEXT-SIGNAL-BUDGET`).
+
+**Limites numéricos observados** `[MEDIDO]`:
+- `source_evidence.mjs`: `sourceEvidenceByteLimit = 8_192`; caps de arquivo 8.192/4.096/6.144/3.072 B; `maxLargeWorkspaceFiles = 2`.
+- `workspace_observer.mjs`: `maxDemandBytes = 65_536`; `maxIssueDemandBytes = 262_144`; `maxSingleFileBytes = 262_144`; `discoveryByteLimit = 8_388_608`; `independentReviewerId` ≤ 128 chars; `astAdapters` proíbe extensões JS/TS reservadas.
+- `safe_fs.mjs`: `defaultMaxSafeReadBytes = 1_048_576`; `defaultMaxDirtyDigestBytes = 4_194_304`; `defaultMaxSkeletonReadBytes = 16_777_216`.
+- `product_checker.mjs`: timeout 60 s (etapas), 225 s (testes), `maxBuffer` 10 MiB; ambiente sanitizado; `git_tree`/subprocessos com timeout.
+- `ast_adapters.mjs`: `maxStdoutBytes = 8_388_608`.
+
+### 2.6 Lacunas e conclusão do pré-requisito 2
+
+**Lacunas:**
+- Não existe documento dedicado de modelo de ameaça com ativos, atores, fronteiras, hipóteses e não-objetivos; o README tem apenas um parágrafo.
+- Não existe matriz formal controle → ameaça → teste (os testes existem, mas a rastreabilidade não está consolidada).
+- Selo humano e reviewer independente não têm autenticação criptográfica; `human_seal.mjs` não existe no código atual.
+- Nenhum teste de red-team/prompt injection ou de ataque por concorrência a carimbos foi encontrado/executado nesta sessão.
+- Snapshot sem `last-check.json`/`diff-review.json` e runtime removível tornam o estado de controle não reproduzível só por leitura estática.
+- `api_surface` e avisos de contrato podem ser condicionais; o modelo deve declarar exatamente o que é gate bloqueante vs aviso.
+
+**Conclusão:** **PARCIAL.** Os controles são numerosos e, em grande parte, fail-closed, mas o modelo de ameaça e a rastreabilidade ainda precisam ser formalizados e ratificados. Qualquer redesign deve demonstrar paridade de controles (seção 3) e não pode reduzir garantias sem decisão humana explícita (D2/D8).
+
+**Critérios de aprovação `[PROPOSTA]`:**
+1. Documento de modelo de ameaça com ativos A1–A8, atores, fronteiras, hipóteses e não-objetivos explícitos (especialmente: não protege contra usuário local malicioso nem promete imutabilidade criptográfica).
+2. Matriz de rastreabilidade ameaça → controle → arquivo/função → teste positivo/negativo → residual.
+3. Decisão sobre selo/reviewer (D2/D8) e tratamento explícito de `human_seal.mjs`.
+4. Testes de abuso planejados/executados: symlink/travessia, stamp adulterado/legado, replay após amend/rebase, flags relaxantes, mutação de worktree durante check, recibo CI divergente, injeção em shell/env, tentativa de `SKIP` em risco alto.
+5. Declaração clara de que o CI stateless não valida autoridade humana local (`local_human_seal_authority` permanece em `unverified`).
+
+**Critério de aborto:** qualquer perda de comportamento fail-closed, de cobertura de ameaça ou de rastreabilidade sem aprovação humana explícita bloqueia o avanço.
+
+---
+
+## 3. Matriz de paridade semântica
+
+### 3.1 O que existe hoje `[MEDIDO]`
+
+- `contract_verifier.mjs` (1.615 L) contém extração semântica, validação, risco, continuidade, selos e revisão. Funções centrais: `extractContractSemantics`, `computeContractSemanticDigest` (= `computeContractDigest`), `extractContractRisk`, `evaluateEffectiveContractRisk`, `extractScenarioIds`, `countContractScenarios`, `validateContractStamp`, `validateContractContinuity`, `validateReviewStamp`, `verifyContractMarkdown`.
+- `extractContractSemantics` retorna `{schema: "aegis.contract_semantics.v1", scope, authorizedFiles: [{path, isNew}], outOfScope, decisions, risk, scenarios: [{id, title, given, when, then}]}`; o digest é SHA-256 sobre a projeção canônica (`canonicalDigest`).
+- Normalização cosmética observada: remove comentários HTML fora de cercas; normaliza CRLF; remove faixas `(Lx-Ly)` e `:Lx-Ly`; ignora marcadores de lista, `**` e crases; colapsa espaços; ordena listas e cenários por comparação de unidades de código; ordena duplicatas de arquivos.
+- `protocol_manifest.mjs` (256 L) centraliza schemas, padrões de seção (PT/EN), seções obrigatórias/opcionais e catálogo de erros.
+- Existem 14 suítes + 5 arquivos de teste top-level cobrindo contrato, selos, risco, CI, segurança, hooks etc. **Não existe uma matriz formal regra→teste→código de erro** nem corpus diferencial para um redesign.
+
+### 3.2 Matriz de paridade do contrato e do fluxo
+
+> **Definição de paridade:** para a mesma entrada (contrato/brief/config/estado Git), a nova implementação deve produzir a mesma decisão (aceitar/rejeitar), o mesmo código de erro, o mesmo `fixHint` acionável, o mesmo `risk` efetivo, o mesmo `contractSemanticDigest`, o mesmo conjunto de caminhos autorizados/avisos e exigir os mesmos selos/revisões. Divergência intencional exige aprovação humana, nova versão de schema/digest e teste de migração; não pode ser silenciosa.
+
+| # | Regra/semântica atual | Comportamento observado (evidência) | Requisito de paridade / oráculo | Divergência = falha |
+|---|---|---|---|---|
+| 1 | Normalização cosmética e digest | `stripHtmlCommentsOutsideFences` + `normalizeSemanticText`; `canonicalDigest` ordena estruturas; schema `aegis.contract_semantics.v1` | Contratos equivalentes em espaços/listas/negrito/crases/comentários fora de cerca/faixas de linha devem gerar mesmo digest; mudança semântica deve mudar digest | `extractContractSemantics`/`contractSemanticDigest` divergente |
+| 2 | Seções obrigatórias/opcionais PT/EN | `CONTRACT_SECTIONS`: `Escopo`/`Arquivos`/`Casos de prova` obrigatórias; `Fora do escopo`/`Decisões` opcionais; padrões regex aceitam PT/EN (`scope/objetivo`, `files/paths/superfície`, `casos/provas/cenários/aceitação/tests`, etc.) | Mesmo reconhecimento de títulos e mesmos erros para seções ausentes vs presentes; não exigir apenas um idioma | `CONTRACT_MISSING_SECTION` ou aceitação indevida |
+| 3 | Cenários e IDs `AC-*` | `countContractScenarios` = mínimo de linhas `Dado/Given`, `Quando/When`, `Então/Then` na seção de casos; exige ≥2 cenários completos; `extractScenarioIds` captura `AC-<n>` ou `AC-<n>-<n>`; exige IDs por cenário | Contagem mínima, exigência de rótulos com texto não vazio (aceitando `dado que`, negrito, crase) e IDs únicos equivalentes | `CONTRACT_INSUFFICIENT_SCENARIOS` ou `CONTRACT_MISSING_SCENARIO_IDS` divergente |
+| 4 | Extração semântica dos cenários | `extractSemanticScenarios`: agrupa cláusulas por cenário, faz trim/join, uppercase do ID; ignora linhas “fora do escopo”; ordena por id/title/given/when/then | Oráculo compara projeção completa e digest; reformatação não altera; alteração de cláusula altera | Projeção/digest divergente |
+| 5 | Marcadores pendentes | Regex case-insensitive `\[\s*pendente`, `pending_qN`, `tbd`, `fixme`, `a definir`, `todo:` + `\bTODO\b` case-sensitive | Preservar detecção de todos os marcadores e **não** gerar falso positivo para a palavra portuguesa “todo” sem dois-pontos/contexto | `CONTRACT_PENDING_MARKER` falso positivo/negativo |
+| 6 | Caminhos autorizados | `extractSemanticAuthorizedFiles` / `extractAuthorizedPaths`: lê `## Arquivos`, ignora linhas “fora do escopo”/readonly, normaliza `./` e `\`, deduplica ordenado, detecta `[novo]`/`[new]`/`novo arquivo` adjacente quando há múltiplos candidatos | Mesmo conjunto de `authorizedPaths` e mesmo flag `isNew`; `resolveAllowedWrites` deve liberar exatamente os mesmos caminhos | Lista/digest ou `guard-path` divergente |
+| 7 | Fronteira de produto e padrões proibidos | Valida raízes de produto, rejeita diretório genérico, arquivo vazio; regex proíbe `/etc/`, `/proc/`, `/sys/`, `~/`, `../`; arquivo ausente exige `[novo]`; symlink/não-arquivo rejeitado | Mesmas aceitações/negações, mesmos códigos (`CONTRACT_OUTSIDE_BOUNDARY`, `CONTRACT_GENERIC_DIRECTORY`, `CONTRACT_EMPTY_FILES`, `CONTRACT_MISSING_FILE_REF`, `CONTRACT_UNSAFE_FILE_REF`) | Aceitar caminho proibido ou rejeitar válido |
+| 8 | Avisos de pré-voo | Avisos para `[novo]` já existente, teste relacionado ausente quando aplicável e `CHANGED_SINCE_BASELINE` (snapshot digest divergente) | Mesmas classes de aviso sem bloquear indevidamente; `warnings` comparáveis | Aviso perdido ou erro promovido a bloqueio sem regra |
+| 9 | Referências a arquivo e símbolo | `file:Ln`/faixa + símbolo em backticks validado contra texto/símbolos reais; cache por arquivo; `validateDirectoryRef`; `CONTRACT_SYMBOL_NOT_FOUND` | Mesmo casamento de símbolo/arquivo/linha, incluindo casos de arquivo inexistente marcado `[novo]` e refs fora de escopo | Falso positivo/negativo de símbolo ou arquivo |
+| 10 | Regras de arquitetura | `architecture_rules.mjs` lê `- \`ID\` [hard\|default] [forbid: ...]: regra`; parser remove comentários HTML; conflitos com regra `[hard]`/`forbid` bloqueiam contrato; `computeArchitectureDigest` vincula ao selo/check | Mesmas regras, mesmos diagnósticos e mesmo `architectureDigest` para o mesmo `ARCHITECTURE.md` | Aceitar violação `[hard]` ou digest divergente |
+| 11 | Risco declarado | `extractContractRisk`: lê `Decisões`; ausência = `normal`; aceita `normal|alto|high` uma única vez; duplicado ou inválido gera `CONTRACT_INVALID_RISK`; normaliza negrito/crases | Mesmo default, aceitação PT/EN e erros | Risco declarado divergente |
+| 12 | Risco inferido/efetivo | `evaluateEffectiveContractRisk`: sinais `SENSITIVE_PATH`, `MANIFEST_OR_LOCKFILE`, `ARCHITECTURE_OR_HARNESS_GOVERNANCE`, `TEST_RETIREMENT_OR_REMOVAL`, `HIGH_FANOUT_SCOPE` (limite padrão >10 arquivos; configurável); `effective = max(declarado, inferido)`; elevação gera aviso | Mesmos limiares, mesmos sinais ordenados, mesmo `risk` efetivo e mesma consequência de gate de revisão | Risco inferior ao atual ou sinal perdido |
+| 13 | Continuidade de `AC-*` | `validateContractContinuity`: compara `scenarioIds` do selo (v2 ou legado v1) com IDs atuais; removido sem `Aposenta AC-N: <motivo>` (regex case-insensitive) falha; selo com base diferente é ignorado nessa checagem; falha preserva selo existente | Mesmos cenários preservados/aposentados; mensagem e `CONTRACT_CONTINUITY_FAILED` equivalentes | Permitir remoção silenciosa de AC selado |
+| 14 | Âncora de HEAD/base | `handleVerifyContract`: em contrato ativo e não dry-run, HEAD diferente de `brief-meta.baseCommitSha` falha com `CONTRACT_HEAD_MISMATCH`; `validateContractStamp` valida ancestralidade via `git merge-base --is-ancestor`, roots, `architectureDigest` e digest semântico | Mesma detecção de amend/rebase/HEAD errado, mesmos motivos `STALE`/`INVALID` e mesma rejeição | Selo aceito fora da ancestralidade ou stale aceito |
+| 15 | Fluxo do selo humano | `checkHumanSealBlock`: bloqueia `verify-contract` real (não `--dry-run`) em contrato ativo se detectar env de agente (`codingAgentEnvVars`), `HUMAN_SEAL_REQUIRED`; dry-run permitido; falha limpa selo salvo `preserveStamp`; sucesso grava v2 atômico | Mesma ausência de efeito colateral no dry-run, mesmo bloqueio em sessão de agente, mesma limpeza/preservação de selo | IA conseguir selar via caminho canônico ou dry-run escrever selo |
+| 16 | Revisão S4.1 | `validateReviewStamp`: normal sem carimbo = `NOT_REQUIRED`; carimbo residual inválido/legado/defasado é fail-closed; alto exige `independentReviewerId` + `--reviewer` exato + `--review-digest` SHA-256; `SKIP` proibido em alto e bloqueado em sessão de agente; `record-review` grava `contract_review_stamp.v2` | Mesma matriz de exigência por risco, mesma rejeição de legado/inválido/defasado, mesmo bloqueio de `SKIP` | Aceitar `SKIP`/review ausente em alto ou rejeitar caso normal legítimo |
+| 17 | Revisão S4.2 do diff | `diff_review.mjs`: exige contrato selado + check v3 fresco; grava `aegis.diff_review_stamp.v1` com `stage: "S4.2"`, `verdict`, `contractSemanticDigest`, `treeSha`, `reviewerId?`, `reviewDigest?`; valida reviewer conforme risco; divergência de tree/digest = `DIFF_REVIEW_STALE`; `SKIP` bloqueado em sessão de agente | Mesmos requisitos de freshness/vínculo, mesmos códigos `DIFF_REVIEW_REQUIRED/STALE/INVALID` e política de risco | S4.2 aceito com tree/digest desatualizado ou sem reviewer em alto |
+| 18 | Versionamento/legados | Schemas atuais: contrato/review v2, check v3, semantics v1, diff review v1; leitores de legado v1/v2 existem; legado incompatível falha com `CONTRACT_STAMP_VERSION_MISMATCH`/rejeição; `check_pass.v3` tem `validatorVersion: 1` e `stateDigest` recomputado | Mesmos schemas/versões ou migração explícita aprovada; nunca aceitar legado silenciosamente; mesmos campos de contexto no fingerprint | Carimbo legado aceito ou fingerprint mais fraco |
+| 19 | Check estrito e bracket de estado | `isStrictCheckOptions`: só `check` sem `--ci/--warn-only/--skip-diff/--targeted/--allow/--allow-outside` é estrito; captura `treeSha`/`stagedTreeSha` antes/depois; falhas `CHECK_STATE_CHANGED`/`CHECK_STATE_UNVERIFIED`; só estrito chama `syncStrictCheckStamp` (grava ou limpa `last-check.json`) | Mesmo bracket, mesmos códigos e mesma regra “só estrito grava/limpa selo”; nenhum modo relaxado pode gerar `last-check.json` | Flag relaxante gravando selo ou bracket ausente |
+| 20 | Etapas e códigos do gate | Ordem observada: `scope` fail-fast → `dependency_guard` → `diff_guard` → `typecheck` → `eslint`/`eslint_diff` → `extraChecks` → `static_checks` → `apiSurface` (condicional/aviso) → `product_tests` → `check_state`; timeout 60 s/225 s; maxBuffer 10 MiB; env sanitizado | Preservar bloqueios e códigos; `--ci` usa diff `merge-base..HEAD` e ignora contrato/selo local; `--targeted` avisa e não grava selo; `--warn-only` só mantém exit fatal para `CI_BASE_REF_INVALID` | Etapa pulada, código trocado ou exit divergente |
+| 21 | Testes, `AC-*` e integridade | Testes verificam cenários `AC-*` em títulos folha (`matchScenarioTitles`), bloqueiam `.only`/skip/todo, asserções vazias/tautológicas, regressão de contagem de casos/asserções e arquivos “fantasma”; `TESTS_*` e `TEST_*` codes; path de submódulo importado seguro | Mesma cobertura `AC-*`, mesmas rejeições e mesmos códigos; nenhuma ampliação de exceção sem regra | Teste fraco/removido passar ou teste legítimo ser bloqueado |
+| 22 | Verificação de commit (staged) | `verifyStagedCheckPass`: contrato válido, Git disponível, sem conflito, sem runtime staged, staged não vazio, sem dirty worktree fora de runtime, `stagedTreeSha` igual ao `treeSha` fresco; códigos `STAGED_*`; `pre-commit` consome o mesmo gate | Mesmas condições e códigos; runtime nunca entra em commit | Commit aceito com estado divergente |
+| 23 | Trust, relatório e CI | `trust_state`: 8 estados, níveis `INVALID < STALE < UNVERIFIED < ATTESTED < VERIFIED`, atestados nunca chegam a `VERIFIED`, `nextAction`, `allowedWrites`; `report` v1 com `reportDigest` canônico, `limits`, `unverified`; recibo CI valida schema/digest/HEAD/architectureDigest/treeSha; `ciUnverifiedBase` inclui `local_human_seal_authority` | Mesma derivação de estado, mesmos campos/envelope, mesmos `unverified`/`limits` e mesma validação de recibo | Estado mais otimista que o permitido ou recibo inválido aceito |
+| 24 | Brief/discovery/injeção | `brief-meta.v1` (intent, baseCommitSha, snapshot digest, status/reasons, briefBytes); `workspace_skeleton.v1` ligado ao snapshot; status `CANDIDATES/UNKNOWN/INCOMPLETE/NOT_APPLICABLE`; caps de evidência; injeção conservadora (pula prompt que nomeia arquivo existente salvo exclusão declarada; prompts <12 chars/`--skip-brief`; dedupe por hash) | Se o redesign tocar brief/discovery: preservar status de incerteza, orçamento de evidência, roteamento conservador e dedupe; qualquer mudança de saída deve ser versionada/testada | Perda de incerteza explícita, injeção redundante ou orçamento estourado sem sinalização |
+
+### 3.3 Estratégia de paridade `[PROPOSTA]`
+
+1. **Congelar o oráculo antes de editar:** executar a implementação atual sobre um corpus fixo e armazenar JSON canônico com `{entrada, accepted, code, fixHint, risk, declaredRisk, inferredRisk, signals, authorizedPaths, warnings, contractSemanticDigest, scenarioIds}`. Sem isso não há prova de paridade.
+2. **Corpus mínimo:**
+   - equivalências de formatação (espaços, CRLF, comentários HTML, listas, negrito, crases, faixas de linha);
+   - seções PT/EN e ausências/duplicatas;
+   - cenários válidos/insuficientes/sem ID; “todo” português vs `TODO`; rótulos com negrito/crase/`dado que`;
+   - caminhos dentro/fora de raiz, genéricos, proibidos, symlink, `[novo]` existente/inexistente, diretório, vazio;
+   - símbolos reais/inexistentes e faixas de linha;
+   - regras `[hard]`/`[default]`/`[forbid]` de `ARCHITECTURE.md`;
+   - todos os 5 sinais de risco inferido + elevação + `fanout` personalizado + config `sensitivePaths`;
+   - continuidade com `Aposenta`, caixa mista, selo legado v1;
+   - stamps v2/v3 válidos, adulterados, legados, stale; check estrito vs flags relaxantes; S4.1/S4.2 normal/alto; staged e recibos CI;
+   - brief/discovery com exclusões, silêncio, scan e limite de scan.
+3. **Critério de aceitação:** 100% de igualdade para decisões, códigos, `risk` e digest nos casos de paridade. Divergências só são aceitas como mudança intencional com especificação aprovada, atualização de schema/versão e testes de migração — registradas fora da matriz de paridade silenciosa.
+4. **Dupla verificação:** testes de unidade/golden para funções puras + testes de integração em repositório temporário para selos/check/staged/CI + revisão independente (S4.1/S4.2) do contrato de redesign.
+
+**Conclusão do pré-requisito 3:** **BASE TÉCNICA PRESENTE, MATRIZ NÃO FORMALIZADA.** O digest semântico existente é um excelente oráculo, mas é obrigatório transformar a tabela 3.2 em corpus executável e critério de aceitação antes de qualquer substituição do parser/fluxo. **Aborto:** qualquer divergência não explicada/intencional em digest, código, risco ou permissão de escrita bloqueia o avanço.
+
+---
+
+## 4. Proveniência e selo
+
+### 4.1 Cadeia observada `[MEDIDO]`
+
+```
+brief-meta.baseCommitSha (brief-meta.v1)
+  │  sourceSnapshotDigest ── igual a ── workspace_skeleton.sourceSnapshotDigest (snapshot lido)
+  ▼
+contract.md (fonte mutável do usuário)
+  │  extractContractSemantics + canonicalDigest
+  ▼
+contractSemanticDigest (= contractDigest) ── aegis.contract_semantics.v1
+  ├──▶ contract-verified.json (aegis.contract_verified.v2)
+  │      fields: digest semântico/digest, sourceRoots, authorizedPaths, scenarioIds,
+  │              risk, architectureDigest, baseCommitSha
+  │      valida: digest atual, roots, architectureDigest, ancestralidade do baseCommit
+  ├──▶ contract-review.json (aegis.contract_review_stamp.v2)
+  │      fields: verdict, digest semântico/digest, reviewerId?, reviewDigest?
+  │      alto: independentReviewerId + reviewer exato + SHA-256; SKIP proibido
+  └──▶ diff-review.json (aegis.diff_review_stamp.v1, S4.2)
+         fields: stage, verdict, digest, treeSha, reviewerId?, reviewDigest?
+         exige contrato selado + check v3 fresco; tree/digest divergente = STALE
+                │
+                ▼
+last-check.json (aegis.check_pass.v3, validatorVersion 1)
+  fields: treeSha, stateDigest, headSha, baseCommitSha, contractSemanticDigest,
+          architectureDigest, scenarioTrace normalizado (≤100 entradas AC-*)
+  stateDigest = canonical({contractStampDigest, projectConfigDigest, eslintConfigDigest,
+                           sourceRoots, dirtyEntries (conteúdo/modo/symlink), architectureDigest, treeSha})
+                │
+                ▼
+verify-staged / pre-commit / report v1 / recibo CI (schema, digest, head, tree, architecture)
+```
+
+Link observado no snapshot: `contract-verified.json` e `contract-review.json` compartilham o digest `43dd9897…`; `brief-meta` e `workspace_skeleton` compartilham `6a27c3f6…`; base `0471a7f…`; `risk: normal`; revisão S4.1 `PASS` sem reviewer.
+
+### 4.2 Artefatos, validação e invalidação
+
+| Artefato (schema) | Escritor/fluxo | Vínculos-chave | Validação / falha | Legado/observação |
+|---|---|---|---|---|
+| `brief-meta.json` (`aegis.brief_meta.v1`) | `brief` / CLI | `intent`, `baseCommitSha`, `sourceSnapshotDigest`, `discoveryStatus/Reasons`, `briefBytes` | Usado em `expectedSnapshotDigest`, `CONTRACT_HEAD_MISMATCH`, warnings de frescor | Snapshot `UNKNOWN`, 59 arquivos, 0 `excerptedPaths` |
+| `workspace_skeleton.json` (`aegis.workspace_skeleton.v1`) | observação de workspace | `sourceSnapshotDigest`, `symbolCount: 1411` | Consumido por análise/`api_surface`/contexto | ≈357 KB; digest igual ao brief-meta |
+| `contract-verified.json` (`aegis.contract_verified.v2`) | `verify-contract` (sem dry-run, contrato ativo, humano) | Digest semântico, `sourceRoots`, `authorizedPaths`, `scenarioIds`, `risk`, `architectureDigest`, `baseCommitSha` | `validateContractStamp`: digest, roots, arquitetura, ancestralidade Git; falha limpa selo salvo `preserveStamp` | Leitor v1 retorna `CONTRACT_STAMP_VERSION_MISMATCH` com pedido de re-selagem |
+| `contract-review.json` (`aegis.contract_review_stamp.v2`) | `record-review` S4.1 / CLI | `verdict`, digest, `reviewerId?`, `reviewDigest?` | Normal sem carimbo = `NOT_REQUIRED`; residual inválido/legado/defasado fail-closed; alto exige reviewer/digest | v1 legado rejeitado |
+| `diff-review.json` (`aegis.diff_review_stamp.v1`) | `record-review --stage S4.2` | `stage`, `verdict`, `contractSemanticDigest`, `treeSha`, `reviewerId?`, `reviewDigest?` | Exige selo + check v3 fresco; divergência `DIFF_REVIEW_STALE`; `SKIP` bloqueado em agente | Ausente em risco normal = `NOT_REQUIRED`; residual inválido fail-closed |
+| `last-check.json` (`aegis.check_pass.v3`) | `check` estrito | `treeSha`, `stateDigest`, `headSha`, `baseCommitSha`, `contractSemanticDigest`, `architectureDigest`, `scenarioTrace`, `validatorVersion: 1` | `readFreshCheckPassStamp` recomputa contexto e compara `stateDigest`; `verify-staged` compara tree; falha limpa selo | Legado v2 não é aceito como fresco; flags relaxantes não geram selo |
+| `report` (`aegis.report.v1`) / recibo CI | `report`/`check --ci` | `reportDigest` canônico, resumo de HEAD/worktree/trust/contrato/check/review/apiSurface, `limits`, `unverified` | `validateCheckReceipt`: schema, digest, HEAD, `architectureDigest`, `treeSha` em v3 | `unverified` sempre inclui `local_human_seal_authority`; CI é stateless |
+| `trust_state` (`aegis.trust_state.v1`) | leitura derivada | Estado, `allowedWrites`, `nextAction`, diagnóstico da derivação | Monotônico; atestados limitados a `ATTESTED`; relatório compara tree com `HEAD^{tree}` | `mode: guard/status` evita `git write-tree` caro; `report` faz comparação |
+
+### 4.3 Análise de força e lacunas
+
+**Forças `[MEDIDO]`/`[INFERIDO]`:**
+- Separação de camadas de evidência: atestação humana/reviewer ≠ prova mecânica; `VERIFIED` exige check mecânico + atestações satisfeitas.
+- Digest semântico resiste a reformatação cosmética, permitindo vincular contrato, review e check sem inflar o hash com espaços.
+- Ancestralidade de `baseCommitSha` detecta reescrita/amend/rebase; roots e `architectureDigest` impedem reaproveitar selo com governança alterada.
+- Revisão proporcional: normal dispensa S4.1; residual inválido continua fail-closed; alto exige independência; `SKIP` tem restrição explícita.
+- Recibo CI valida encadeamento de árvore/head/digests.
+
+**Lacunas `[MEDIDO]`/`[LACUNA]`:**
+- **Não é criptográfico:** os digests não têm segredo/assinatura; a autoridade é `LOCAL_NON_DRIFT`. Mesmo usuário com acesso ao FS pode editar arquivos e recomputar carimbos coerentes. O modelo serve contra erro/atalho do agente e staleness, não contra adversário local com controle total.
+- **Selo humano procedural:** `checkHumanSealBlock` decide por variáveis de ambiente de agente; um humano fora de sessão marcada sela normalmente (esperado), mas nada comprova criptograficamente quem selou. O contrato ativo anterior citava `lib/lib/human_seal.mjs` fora do escopo; o módulo não existe no glob atual.
+- **Reviewer independente:** identidade é string configurada + match exato; digest é SHA-256 fornecido pelo operador. Não há certificação de que o reviewer agiu independentemente.
+- **Snapshot sem check/diff review:** não havia `last-check.json`/`diff-review.json`; o encadeamento até `verify-staged`/commit não estava completo no snapshot.
+- **Runtime volátil:** `.harness/runtime/` foi removido externamente durante a sessão; qualquer baseline/prova que dependa só dele é frágil.
+- **CI stateless:** declara corretamente `local_human_seal_authority` (e contrato/mapeamento AC/revisão sem recibo) como não verificado; isso é uma fronteira, não uma prova de aprovação humana.
+- **Legados:** v1/v2 têm tratamento explícito, mas o redesign precisa provar que continuará rejeitando-os e não afrouxará validação por compatibilidade.
+- **Sem verificação dinâmica:** não foi possível rodar adulteração/replay/concorrência nesta sessão.
+
+### 4.4 Invariantes de proveniência propostos para o redesign `[PROPOSTA]`
+
+- **P1 — Projeção única:** apenas uma projeção semântica canônica do contrato e um algoritmo de digest versionado; sem espelhos JSON paralelos (fonte única).
+- **P2 — Invalidação automática:** qualquer mudança de semântica, roots, `ARCHITECTURE.md` ou base invalida selo/review/check automaticamente; nunca aceitar carimbo sem revalidar.
+- **P3 — Vínculo de árvore/contexto:** todo carimbo de check/commit/recibo continua vinculado a `treeSha`/`stagedTreeSha`, `headSha`, `baseCommitSha`, digests de contrato/arquitetura/config e conteúdo/modo de dirty entries.
+- **P4 — Revisão proporcional fail-closed:** manter `max(declarado, inferido)`; alto exige reviewer independente configurado + ID + digest SHA-256; carimbo residual inválido/legado/defasado bloqueia; `SKIP` proibido em alto e barrado em sessão de agente.
+- **P5 — Selo humano não automatizável pelo caminho do agente:** dry-run sem efeito colateral; execução real com contrato ativo bloqueada em sessão de agente; humana é a única via canônica de selar (ou mecanismo mais forte aprovado em D2/D8).
+- **P6 — Legados explícitos:** v1/v2 rejeitados com mensagem acionável e fluxo de re-selagem; nunca aceitar silenciosamente; toda migração tem teste.
+- **P7 — CI honesto:** `--ci` continua stateless, baseado em diff de merge-base, declarando `unverified`; recibo CI não pode forjar autoridade humana local nem mapeamento AC inexistente.
+- **P8 — Sem vazamento de segredo:** reviewer externo só registra identidade/digest; nunca persistir chave nem saída bruta; arquivos e caminhos passam pelo kernel de FS seguro.
+
+**Critérios de aprovação do pré-requisito 4:** invariantes P1–P8 formalizados em contrato/testes; prova de que cada elo invalida o seguinte quando alterado; tratamento explícito de legado e do `human_seal.mjs`; matriz de testes de adulteração/replay/staleness aprovada; declaração clara das garantias e não-garantias (local, não criptográfica).
+
+**Critério de aborto:** qualquer simplificação que remova vínculo de digest/tree/base, aceite legado silenciosamente, reduza exigência de reviewer em alto ou permita que agente sele via caminho canônico.
+
+---
+
+## 5. Estado imutável e atômico
+
+### 5.1 O que “imutável” significa neste sistema `[INFERIDO]`
+
+Não é armazenamento WORM nem imutabilidade contra o mesmo usuário. O modelo observado é **endereçamento por conteúdo + revalidação + substituição atômica**: `contract.md` é mutável pelo autor, mas o selo/review/check carregam digests e são revalidados; edição invalida o elo; arquivos de estado são escritos via diretório temporário + `rename`; artefatos antigos/ inválidos falham fechado. O selo é derivado e pode ser limpo em falha (salvo `preserveStamp` em falha de continuidade).
+
+### 5.2 Matriz de mutabilidade dos artefatos
+
+| Artefato | Mutabilidade | Escrita/remoção segura | Invalidação / controle |
+|---|---|---|---|
+| `contract.md` | Editável pelo usuário/agente durante rascunho | `verify-contract` real só sela; não reescreve contrato | Digest semântico muda ⇒ selo/review/check antigos ficam inválidos; continuidade protege AC selados |
+| `brief.md`, `brief-meta.json`, `brief-injected.json`, `workspace_skeleton.json` | Regeneráveis pelo `brief`/observação | Escrita via `writeFileAtomicSafe*`; injeção faz dedupe e é fail-open quanto a injeção (não falla o fluxo) | `sourceSnapshotDigest`; `CHANGED_SINCE_BASELINE`; `clean` remove runtime |
+| `contract-verified.json` | Derivado; grava no sucesso do verify real, limpa em falha (exceto `preserveStamp`) | Escrita atômica via `writeContractVerificationStamp`; remoção segura | Digest semântico, roots, arquitetura, ancestralidade de base; legado v1 rejeitado |
+| `contract-review.json` | Derivado do S4.1 | Escrita atômica via `writeReviewStamp` | Digest semântico; risco efetivo; reviewer/digest em alto; residual invalidado |
+| `last-check.json` | Derivado apenas do `check` estrito; grava em PASS ou limpa em FAIL | Escrita atômica via `writeCheckPassStamp`; remoção segura | `stateDigest` recomputado com contexto atual + `treeSha`; flags relaxantes não gravam |
+| `diff-review.json` | Derivado do S4.2 | Escrita atômica via `recordDiffReviewForCli` | `treeSha` + digest + check v3 fresco; stale/required/invalid |
+| Config/`ARCHITECTURE.md`/manifestos | Protegidos por `protectedPaths`; mudança de arquitetura/deps é gate | Leitura/escrita seguras; hooks/guard | `architectureDigest` no selo/check; `dependency_guard`/`CONTRACT_ARCHITECTURE_VIOLATION`; risco inferido eleva governança a alto |
+| Index/worktree Git | Mutável pelo desenvolvimento | `git_tree` com env sanitizado lê árvores; `verify-staged` compara index | Bracket estrito detecta mudança durante check; `STAGED_*` valida commit |
+| Runtime inteiro | Efêmero; `clean` apaga `.harness/runtime/` | `removeSafePath` verifica symlinks/raiz | Estado local não versionado; removido externamente durante esta sessão |
+
+### 5.3 Kernel de FS seguro e atomicidade `[MEDIDO]`
+
+- **Leitura:** `resolveSafePathInRoot` valida fronteira e rejeita symlink/segmentos; `openSync` usa `O_RDONLY | O_NOFOLLOW | O_NONBLOCK`; `fstatSync` confirma arquivo regular e tamanho; leitura em blocos até `maxBytes + 1` (detecção `TOO_LARGE`); `readSafeJson` converte JSON inválido em `INVALID_JSON`.
+- **Escrita atômica:** `writeFileAtomicSafe`/`writeFileAtomicSafeSync` validam o alvo antes do `mkdir`, depois do `mkdir` e antes do `rename`; criam diretório temporário `mkdtemp` (`.aegis-write-*`) no mesmo diretório do alvo; `writeFile(..., {encoding:'utf8', flush:true})`; `rename` para o alvo; `finally` remove o diretório temporário. Isso evita escrita parcial observável e reduz janela de symlink.
+- **Remoção:** `removeSafePath` rejeita folha/ancestral symlink, diretório não recursivo e raiz do repo; retorna `UNSAFE_PATH`/`MISSING`/`OK`.
+- **Limites:** leitura segura 1 MiB; digest de dirty entries 4 MiB; leitura de skeleton 16 MiB; configs inválidas/symlink falham fechado.
+- **Lacunas `[INFERIDO]/[LACUNA]`:**
+  - Não há lock exclusivo entre processos Aegis concorrentes; dois `check`/`brief`/selos simultâneos podem competir (último `rename` vence; validação fail-closed reduz dano, mas não há serialização).
+  - `flush: true` no arquivo não comprova `fsync` de diretório nem durabilidade a queda de energia; não há teste de crash nesta sessão.
+  - Em crash abrupto, diretórios `.aegis-write-*` podem sobrar (limpeza `finally` não roda); não há varredura de órfãos observada.
+  - O bracket de estado detecta mudança no início/fim do check estrito, não bloqueia alteração durante a leitura de evidências antes do início; a garantia é de consistência observada ao final.
+  - O modelo não impede edição direta de carimbos por mesmo usuário; a integridade é lógica (recomputação), não de armazenamento.
+
+### 5.4 Máquina de estados e freeze do check estrito `[MEDIDO]`
+
+- **Ciclo de estados:** `IDLE` → `BRIEF_READY` → `CONTRACT_DRAFT` → `REVIEW_REQUIRED`/`SEAL_REQUIRED` → `IMPLEMENTING` → `DIFF_REVIEW_REQUIRED` → `READY_TO_COMMIT` (com caminhos de derivação em `trust_state.mjs`, linhas 414–420).
+- **Níveis monotônicos:** `INVALID < STALE < UNVERIFIED < ATTESTED < VERIFIED`; atestações nunca atingem `VERIFIED`; `VERIFIED` exige `check === VERIFIED` e atestações obrigatórias `ATTESTED`/`NOT_REQUIRED`.
+- **Envelope:** `{state, allowedWrites, nextAction}`; `resolveAllowedWrites` limita a `contract.md` + `authorizedPaths` selados (ou `--allow`); `nextAction` traz comando e razão; `status --explain`/`report --explain` mostram derivação; `mode: guard/status` evita `git write-tree` caro; `mode: report` compara `treeSha` com `HEAD^{tree}`.
+- **Check estrito:** só é estrito quando `!ci && !warnOnly && !skipDiff && !targeted && allowPaths.length === 0 && allowOutsidePaths.length === 0`; captura `treeSha` e `stagedTreeSha` inicial/final; falha com `CHECK_STATE_CHANGED`/`CHECK_STATE_UNVERIFIED`; só estrito sincroniza `last-check.json` (grava em sucesso, limpa em falha).
+- **Matriz de modos/flags:**
+
+| Modo/flags | Escopo/diff | Grava/limpa `last-check.json` | Bracket de estado | Observações |
+|---|---|---|---|---|
+| `check` estrito (padrão) | Escopo completo + contrato/testes exigidos | Sim (`syncStrictCheckStamp`) | Sim | Único caminho que produz prova fresca para `verify-staged` |
+| `check --ci` | Diff `merge-base..HEAD`; ignora contrato/selo local; stateless | Não | Não (fluxo CI separado) | Valida recibo se fornecido; declara `unverified`; exit 1 se falhar; com `--warn-only` só falha fatal de `CI_BASE_REF_INVALID` |
+| `check --warn-only` | Igual ao modo base, mas não falha exit por etapas comuns | Não | Não (não estrito) | Ainda falha em `CI_BASE_REF_INVALID` |
+| `check --skip-diff` | Afrouxa escopo Git/contrato; emite aviso se contrato ativo | Não | Não | Usado em `aegis:verify-structure` |
+| `check --targeted` | Executa apenas testes afetados; avisa pulados | Não | Não | Não é prova de suíte completa |
+| `check --allow` / `--allow-outside` | Permite caminhos fora do padrão; avisa | Não | Não | Não estrito; não pode gerar selo |
+| `verify-staged` / `pre-commit` | Consome `last-check.json` + contrato + index | Não | N/A | `STAGED_*`; exige `stagedTreeSha === treeSha` e worktree limpo fora de runtime |
+
+### 5.5 Conclusão do pré-requisito 5
+
+**Status: PARCIAL.** O desenho de atomicidade e revalidação é sólido para o escopo local, mas não é imutabilidade forte nem resolve concorrência/crash/observabilidade de runtime.
+
+**Invariantes propostos `[PROPOSTA]`:**
+- **I1 — Nunca confiar sem revalidar:** qualquer leitor de selo/stamp recomputa digests/contexto e falha fechado em ausência, JSON inválido, legado incompatível ou desvio.
+- **I2 — Escrita atômica e fail-closed:** toda escrita de estado passa por `writeFileAtomicSafe*` com validação anti-symlink; nenhum arquivo parcial é aceito.
+- **I3 — Modo estrito é o único produtor de prova:** nenhuma flag relaxante grava `last-check.json`; estado exigido para commit é o do index exato.
+- **I4 — Detecção de drift:** bracket de estado e revalidação de `stateDigest` cobrem mudanças de worktree/config/arquitetura; teste de concorrência deve ser decidido (lock ou documentação explícita de última escrita).
+- **I5 — Runtime descartável não é fonte de verdade:** baseline, recibos e provas duráveis devem viver fora de `.harness/runtime/` ou ser reproduzíveis por comando.
+- **I6 — Sem overclaim:** documentar que a garantia é contra staleness/erro local, não contra adversário com controle total do FS.
+
+**Critérios de aprovação:** I1–I6 formalizados; decisão sobre lock/serialização; testes de falha no meio de escrita, symlink, JSON corrompido, troca de worktree/index, flags relaxantes, remoção de runtime e concorrência executados; confirmação de que `clean` não apaga prova durável necessária.
+
+**Critério de aborto:** qualquer caminho que aceite stamp sem revalidar, grave selo em modo relaxante, escreva fora do diretório permitido ou perca atomicidade.
+
+---
+
+## 6. Piloto isolado Fase 1
+
+### 6.1 Pré-condições de entrada `[PROPOSTA]`
+
+O piloto só começa quando:
+1. Pré-requisitos 1–5 aprovados (baseline, modelo de ameaça, matriz de paridade formalizada/oráculo congelado, invariantes de proveniência e estado).
+2. Decisões D1–D8 ratificadas (ou explicitamente adiadas com justificativa).
+3. Contrato do próprio piloto redigido e classificado pelo mecanismo atual: se tocar `ARCHITECTURE.md`/`.harness/config`, remover testes, envolver caminho sensível/manifesto ou >10 arquivos, o risco efetivo será **alto** por inferência e exigirá reviewer independente + S4.1; se aplicável, S4.2 do diff.
+4. Suíte atual reproduzida em estado conhecido (falha do relatório explicada/corrigida) e benchmark holdout registrado.
+
+### 6.2 Desenho recomendado do piloto `[PROPOSTA]`
+
+**Objetivo:** provar paridade e invariantes em uma fatia pequena e reversível, **sem alterar o caminho canônico nem o runtime/contrato ativos**. Recomendação: começar pela **fatia pura de semântica do contrato** (`extractContractSemantics`, `computeContractSemanticDigest`, `extractContractRisk`, `evaluateEffectiveContractRisk` e validações puras associadas) em **modo sombra diferencial**, comparando a implementação nova contra a atual sobre o corpus congelado e contratos reais de fixture. O parser/validador é o maior módulo (1.615 L) e o oráculo de digest já existe, o que torna a paridade mensurável; a integração de selos/check/hooks fica para fase posterior após aprovação.
+
+**Requisitos de isolamento:**
+- Entrada/flags não padrão (ex.: env/flag explícita de sombra ou subcomando separado), **default desligado**; `help`/CLI canônica inalterados; nenhum hook/plugin chama o modo piloto.
+- **Read-only** sobre o repositório e sobre `.harness/runtime/`; saída de comparação apenas em diretório temporário explicitamente fornecido ou stdout JSON; jamais gravar selos, `last-check.json` ou alterar `.harness/config/`, `.agents/`, `.opencode/`, `.git/hooks/`.
+- Sem novas dependências, sem rede, sem HTTP, sem shell; subprocessos (se houver) com env sanitizado e timeout; FS via `safe_fs`.
+- Código do piloto pequeno e descartável: sem mover lógica/criar parser paralelo permanente; uma flag/desvio fino no máximo.
+- Medição explícita de: divergências de paridade (decisão/código/risco/digest/caminhos/avisos), tempo de execução por caso (ms), bytes de saída, LoC/arquivos adicionados, e regressões em testes existentes. Tokens/turnos/custo do fluxo real continuam dependendo da instrumentação do pré-requisito 1 e não devem ser inferidos pelo piloto.
+- Kill switch documentado e rollback = reverter a flag/módulo; runtime canônico intacto.
+
+**Matriz mínima de testes do piloto:**
+- corpus diferencial da seção 3.3 (golden JSON);
+- negativos de segurança: symlink/travessia, arquivo grande, JSON corrompido, stamp adulterado/legado, replay após mudança de digest/base/arquitetura;
+- integração leve em repositórios temporários (sem tocar runtime real) se a fatia incluir validação de caminhos/risco;
+- não-regressão dos 17.325 LoC de testes existentes (sem deletar asserções);
+- teste estrutural de orçamento (LoC/arquivos/novos códigos).
+
+### 6.3 Critérios de sucesso, aborto e avanço
+
+| Categoria | Critério |
+|---|---|
+| Sucesso de paridade | 100% de igualdade nos casos de paridade congelados; divergências intencionais só com spec aprovada/versionada |
+| Sucesso de segurança | Nenhum caso proibido aceito; nenhum symlink/escape escrito; nenhum selo/runtime canônico alterado pelo modo piloto |
+| Sucesso de qualidade | Testes existentes sem regressão; novos testes determinísticos; `tsc`/lint/estrutura aplicáveis passam |
+| Sucesso de processo | Carimbos e revisões exigidos pelo próprio Aegis válidos; S4.1 se alto; S4.2 quando houver diff a revisar |
+| Aborto imediato | Qualquer divergência de paridade não explicada; qualquer redução de garantia fail-closed; violação de regra `[hard]` de `ARCHITECTURE.md`; escrita fora do namespace isolado; orçamento estourado sem aprovação; falha não explicada nos testes |
+| Avanço para fase seguinte | Todos os critérios acima satisfeitos + decisão humana explícita registrada; baseline pós-piloto comparado ao baseline congelado |
+
+**Riscos do piloto:** o modo sombra pode divergir por dependências de ambiente (Git/FS/config) e não por semântica — o piloto deve rodar em fixtures herméticos e normalizar caminhos/SHAs; um escopo maior que o recomendado aumenta a superfície de paridade e deve ser fatiado.
+
+---
+
+## 7. Orçamento de complexidade
+
+### 7.1 Baseline medido de complexidade
+
+| Dimensão | Valor medido | Evidência |
+|---|---|---|
+| Produção | 18.003 LoC em 39 arquivos | Tabela 1.1 |
+| Top 5 módulos | 6.295 LoC = 35,0% da produção | `contract_verifier` 1.615; `product_checker` 1.542; `source_evidence` 1.134; `brief_renderer` 1.062; `workspace_skeleton` 942 |
+| Top 10 módulos | 10.371 LoC = 57,6% | + `project_onboarding` 937; `hook_runtime` 860; `workspace_observer` 846; `ast_adapters` 717; `doctor` 716 |
+| Testes/fixtures | 17.325 LoC em 21 arquivos (+ benchmark 134 L) | Tabela 1.2; razão ≈0,96:1 |
+| Símbolos do workspace | 1.411 símbolos | `workspace_skeleton.json` |
+| Schemas ativos/legados | 10 schemas ativos + leitores legados (contrato v1, review v1, check v2) | `protocol_manifest.mjs` e artefatos: `brief_meta.v1`, `workspace_skeleton.v1`, `contract_semantics.v1`, `contract_verified.v2`, `contract_review_stamp.v2`, `check_pass.v3`, `diff_review_stamp.v1`, `report.v1`, `test_report.v1`, `trust_state.v1` |
+| Códigos de erro de contrato | 24 no catálogo | `protocol_manifest.mjs` (além de códigos de check/staged/CI) |
+| Dependências | 5 em `dependencies` + 1 dev | `package.json`; regra `ZERO-RUNTIME-DEPS` proíbe novas deps runtime além das já declaradas |
+| Regras de arquitetura | 7 `[hard]` | `ARCHITECTURE.md` |
+| Tamanho de artefato | `briefBytes: 8044`; skeleton ≈357 KB; snapshot de contrato com 10 arquivos autorizados | runtime lido antes da remoção |
+| Caps estruturais já testados | `product_checker` <1.550 L; `test_discovery_and_cli` <6.800 L; `aegis_cli` casca fina (<650 L) | títulos de teste em `test-report.json`/estrutura |
+
+### 7.2 Análise de complexidade `[INFERIDO]`
+
+- A complexidade está concentrada em poucos módulos que concentram regras e acoplamentos: `contract_verifier` (semântica/validação/selos), `product_checker` (orquestração de gate) e a pilha de discovery/brief. Qualquer redesign que duplique essas responsabilidades cria uma segunda fonte de verdade, violando `DETERMINISTIC-OUTPUTS` (fonte única) e multiplicando a matriz de paridade.
+- A suíte de testes é praticamente do mesmo tamanho que a produção; o custo de manutenção do redesign inclui manter 100% das asserções existentes e somar o corpus de paridade.
+- Restrições `[hard]` limitam soluções estruturais: sem novas dependências runtime, sem build/daemon/banco/RAG, sem estado global mutável, sem shell em subprocessos, saída determinística. Um redesign que proponha nova camada de infraestrutura precisa justificar contra essas regras.
+- O brief/discovery tem orçamentos parciais (8.192 B de evidência, caps por arquivo), mas não há limite global verificado do documento; a ambiguidade D1 afeta tanto complexidade quanto custo de contexto.
+
+### 7.3 Orçamento proposto para ratificação `[PROPOSTA]`
+
+Tetos abaixo são propostas para decisão humana (D4), derivadas do baseline; não são requisitos existentes. O objetivo é evitar que o redesign crie uma segunda implementação permanente sem antes reduzir/substituir a atual.
+
+| Dimensão | Teto/regra proposto | Justificativa/observação |
+|---|---|---|
+| Novas dependências runtime | 0 | Regra `ZERO-RUNTIME-DEPS`; deps existentes são tooling; nada de novas libs |
+| Novos schemas/digests paralelos | 0 em fase de paridade; version bump só consciente | Projeção semântica única; qualquer novo schema exige migração e teste de legado |
+| Novos códigos de erro na fase de paridade | 0 | Modo sombra deve reproduzir códigos existentes; novos códigos só após aprovação e com `fixHint` + teste |
+| Novos módulos de produção (Fase 1) | ≤ 3 arquivos, cada ≤ 650 LoC; total novo ≤ 1.500 LoC | Mantém a fase descartável e abaixo do tamanho dos maiores módulos atuais |
+| Alteração de fiação no core canônico (Fase 1) | ≤ 200 LoC; sem mover lógica | Evita acoplar o piloto ao fluxo canônico/hook/CI |
+| Produção total após substituição | ≤ 18.003 LoC (meta de redução; exceção humana explícita) | Redesign não deve aumentar o total líquido; se aumentar, precisa justificar ganho medido |
+| Maior módulo novo/substituído | ≤ 1.000 LoC (meta); novos módulos ≤ 650 | Módulos atuais chegam a 1.615 L; não criar novos acima do maior legado |
+| Testes | Sem deletar asserções existentes; novos testes obrigatórios para cada regra/AC; rastreabilidade 1:1 | Testes são ~0,96 da produção; o orçamento limita produção, não a segurança |
+| Artefato de brief | Ratificar D1: se teto global for 8 KiB, exige teste de excesso/truncamento; se for evidência, atualizar README | Hoje só a evidência tem limite |
+| Números de complexidade reportados | A cada fase: LoC total, arquivos, maior módulo, schemas, códigos, deps, divergências de paridade | Medição barata (wc -l/contagem) antes de cada contrato/merge |
+
+**Regra de exceção:** estouro de qualquer teto exige redução de escopo ou aprovação humana explícita registrada no contrato/ADRs; não pode ser compensado silenciosamente por “depois refatoramos”.
+
+### 7.4 Conclusão do pré-requisito 7
+
+**Status: BASE MEDIDA; ORÇAMENTO NÃO RATIFICADO.** Os números medidos mostram um sistema já grande (18.003 LoC prod, 17.325 LoC testes) com módulos de governança acima de 1.500 L. Aprovar o redesign sem tetos de crescimento e sem proibir duplicação de parser/schema é abrir espaço para aumento de complexidade e regressão de paridade. Ratificar D4 e o pacote de tetos é pré-condição de contrato.
+
+**Critério de aborto:** se a fase exceder os tetos sem exceção explícita, ou se a solução exigir nova dependência runtime/schema duplicado/segundo parser permanente, o avanço é bloqueado.
+
+---
+
+## 8. Checklist final e ordem de execução
+
+### 8.1 Checklist de aprovação dos 7 pré-requisitos
+
+| # | Pré-requisito | Evidência mínima exigida | Status atual |
+|---|---|---|---|
+| 1 | Baseline medido | Relatório datado com commit real, testes reproduzidos (sem falha inexplicada), benchmark executado e métricas de fluxo (tokens/turnos/retries/compactações/tempo/custo) coletadas | Aberto |
+| 2 | Modelo de ameaça + inventário | Documento de ativos/atores/fronteiras/não-objetivos + matriz ameaça→controle→teste + decisões D2/D8 | Parcial |
+| 3 | Matriz de paridade semântica | Matriz 3.2 aprovada + oráculo/corpus diferencial executável + critério de divergência intencional | Base técnica presente; formalização pendente |
+| 4 | Proveniência/selo | Invariantes P1–P8 formalizados/testados + decisão sobre human seal/reviewer + legado fail-closed + CI honesto | Parcial/forte |
+| 5 | Estado imutável/atômico | Invariantes I1–I6 + teste de concorrência/crash/symlink/rename + decisão sobre lock e runtime durável | Parcial |
+| 6 | Piloto isolado Fase 1 | Pré-requisitos 1–5 + desenho de isolamento, critérios de saída/aborto, contrato classificado e revisado | Não iniciado |
+| 7 | Orçamento de complexidade | D4 e tabela 7.3 ratificadas; baseline de complexidade versionado | Base medida; tetos pendentes |
+
+### 8.2 Ordem prática de execução futura (quando shell estiver disponível)
+
+1. Confirmar ambiente (`git status`, HEAD, Node ≥ 22) e registrar o commit de partida.
+2. Executar suíte atual, benchmark holdout, lint/typecheck e `doctor --json`; explicar a entrada `failed` encontrada em `test-report.json` e preservar resultados fora de `.harness/runtime/`.
+3. Instrumentar/coletar baseline de fluxo real e ratificar D1/D3.
+4. Ratificar D2–D8 e a tabela 7.3.
+5. Redigir o modelo de ameaça formal e a rastreabilidade de controles.
+6. Gerar o oráculo JSON atual e congelar o corpus de paridade (seção 3.3).
+7. Definir e aprovar o contrato do piloto Fase 1 em modo sombra/read-only, com orçamento e critérios de saída/aborto.
+8. Só então implementar a fatia piloto, rodar testes de paridade/segurança, revisar S4.1/S4.2 conforme risco e decidir avanço/rollback com base em evidência.
+
+### 8.3 Registro de não verificado nesta sessão
+
+- Não executados: `npm test`, `tsc`, `eslint`, `npm run aegis:bench:holdout`, `./aegis check/status/doctor/report/brief/verify-contract`, `git status/log/diff`, testes de concorrência/crash/symlink, medições de tempo/tokens/turnos.
+- Não foi possível confirmar: HEAD atual além do SHA registrado no snapshot; conteúdo de `contract.md` após a remoção do runtime; causa da entrada `failed` do relatório de testes; resultados numéricos do benchmark; estado atual de `.harness/runtime/` (ausente ao final da coleta).
+- Nenhum código de produção, teste, contrato ativo ou configuração foi alterado nesta atividade; o único artefato criado é este `simple.md`.
