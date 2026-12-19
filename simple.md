@@ -1105,3 +1105,25 @@ O baseline histórico continua sem contagem estruturada de falhas (dado legado);
 ### 18.3 Próximo passo `[PROPOSTA]`
 
 Conectar `brief`/`AGENTS.md`/prompt de IDE ao `next`/`apply` (instrução curta: ler `next`; responder no schema; parar no selo humano) e então rodar nova coleta D3 em 2–3 demandas fixas exercitando `apply`/`next` + `gateEvents`, comparando com a seção 16 antes de decidir poda.
+
+---
+
+## 19. Brief e AGENTS conectados ao fluxo `next`/`apply` — `[MEDIDO]` — 19/12/2026
+
+> **Branch `[MEDIDO]`:** `feat/flow-guidance` (empilhada sobre `feat/flow-phase2`), worktree `../aegis-contract-json`; `main` intacta. Commit **`68ae36a`** (`feat: guide brief and generated AGENTS through next/apply flow`), 4 arquivos autorizados, +124/−4.
+
+### 19.1 Entregue
+
+- `lib/lib/brief_renderer.mjs`: rodapé extraído para `renderNextStepLine` (usado no caminho normal e no truncado), orientando ler `./aegis next --json`, responder `.harness/runtime/decision.json` em `aegis.contract_semantics.v1` e rodar `./aegis apply`; mantém a ordem canônica revisão proporcional → `record-review PASS` → `verify-contract --dry-run` → selo humano (sem `&&` entre dry-run e selo) e o caminho legado com o esqueleto Markdown.
+- `lib/lib/project_onboarding.mjs`: bloco AGENTS gerado pelo `init` atualizado com a mesma orientação, preservando revisão proporcional, fechamento em lote e instruções de trivialidade.
+- `lib/substrates/test/suites/flow_guidance.mjs` `[novo]` (`AC-1..AC-3`): rodapé do brief com `next`/`apply` e ordem do selo, AGENTS gerado pelo init e aderência entre schema esperado por `next` e rodapé.
+- `AGENTS.md` raiz atualizado no mesmo commit documental desta seção.
+
+### 19.2 Verificação `[MEDIDO]`
+
+- `./aegis check` PASS (5 arquivos de teste, **237 casos PASS**; typecheck 0, eslint/static_checks limpos); `./aegis verify-staged` PASS; `./aegis clean` executado.
+- Suítes relacionadas (`phase4_trust_and_seal`, `phase1_contract_protocol`, `recent_gates`, `brief_global_cap`): 41/41 PASS antes do check completo.
+
+### 19.3 Próximo passo `[PROPOSTA]`
+
+Rodar nova coleta D3 em 2–3 demandas fixas exercitando o fluxo `next`/`apply` + `gateEvents` e comparar com o baseline da seção 16 antes de decidir poda.
