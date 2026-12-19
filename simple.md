@@ -1014,3 +1014,26 @@ Fase 1 KISS entregue e verificada; decisões D1/D3/D4 seguem pendentes de ratifi
 ### 14.3 Próximo passo `[PROPOSTA]`
 
 Ranking melhorado e travado por teste de regressão; decisões D1/D3/D4 seguem pendentes. Candidatos seguintes: medir o fluxo real em 2–3 demandas fixas para embasar D3 e só então avaliar Fase 2 (`Decision`/`apply`/`next`) ou poda.
+
+---
+
+## 15. Decisões D1/D3/D4 ratificadas e D1 implementada — 19/12/2026
+
+> **Branch `[MEDIDO]`:** `feat/brief-global-cap` (empilhada sobre `feat/discovery-evidence-ranking`), worktree `../aegis-contract-json`; `main` intacta. Commit **`f5419e5`** (`feat: enforce 8 KiB global cap on brief.md with deterministic truncation`), 3 arquivos autorizados, +293/−3.
+
+### 15.1 Decisões humanas registradas
+
+- **D1 `[DECIDIDO]`:** o teto de **8 KiB** passa a ser limite global da saída de `brief.md`, com truncamento determinístico e aviso explícito de incerteza; o orçamento de evidência de fonte mantém seu cap próprio (8.192 B, reduzido pelo orçamento global quando necessário).
+- **D3 `[DECIDIDO]`:** protocolo oficial de medição = métricas do dossiê (passos do assistente, chamadas de ferramenta por tipo/erro, falhas de validação, compactações auto/manuais, tokens de entrada/saída/raciocínio/cache com tokenizer declarado, tempo e custo como campo do provedor) + comparação em 2–3 demandas fixas com repetições quando possível; lacunas de retry/tempo ativo permanecem explícitas.
+- **D4 `[DECIDIDO]`:** orçamento a partir do baseline atual (**19.023 L de produção** em `lib/` e **18.212 L de testes** após D1): 0 dependências runtime novas, 0 digests/schemas paralelos sem aprovação, ≤ 3 arquivos novos e ≤ 1.500 L novos por fase (exceção humana explícita), maior módulo novo ≤ 650 L; meta de não aumentar a produção total sem justificativa medida.
+
+### 15.2 D1 entregue `[MEDIDO]`
+
+- `lib/lib/brief_renderer.mjs`: `renderBriefMarkdown` garante saída ≤ 8.192 B UTF-8; se exceder, `buildTruncatedBrief` limita a demanda renderizada a 4.096 B, reserva orçamento para evidência e remove seções opcionais em ordem determinística (`delta do reviewer`, `relações e símbolos`, `topografia`, `varredura estrutural`, `comandos locais`, `destaques e arquitetura`, `cobertura`) com marcador explícito `Brief truncado (teto global de 8.192 B)` listando seções e trechos/linhas omitidos; rodapé e esqueleto são preservados. Briefs que já cabem no teto mantêm a saída anterior.
+- `lib/substrates/test/suites/brief_global_cap.mjs` `[novo]` (`AC-1..AC-3`): brief grande limitado/determinístico com fences balanceados, demanda >4 KiB truncada com aviso, brief pequeno inalterado e topografia opcional omitida com aviso.
+- `lib/substrates/test/test_discovery_and_cli.test.mjs`: import da suíte e allowlist do teste greenfield atualizados.
+- **Verificação `[MEDIDO]`:** `./aegis check` PASS (5 arquivos de teste, **228 casos PASS**; typecheck 0, eslint/static_checks limpos); `./aegis verify-staged` PASS; o brief gerado para a própria demanda ficou em 7.852 B.
+
+### 15.3 Próximo passo `[PROPOSTA]`
+
+Executar o protocolo D3: medir 2–3 demandas fixas no fluxo atual (passos, ferramentas, falhas de validação, compactações, tokens com tokenizer declarado) antes de decidir Fase 2 (`Decision`/`apply`/`next`) ou poda.
