@@ -819,3 +819,51 @@ Tetos abaixo são propostas para decisão humana (D4), derivadas do baseline; n�
 - **`[INFERIDO]`** A proposta de redesign ataca problemas reais e medidos (modelo operando fluxo/cerimônia; contexto/cache/compactações; 71% de bytes desperdiçados no discovery), mas **não é uma versão comparável ainda**: não há código, teste, medição de tokens nem benchmark antes/depois, e ela removeria controles que a Fase 4B acabou de reforçar (S4.1/S4.2/revisão proporcional, selo com TTY, rejeição de legado). O ganho de token é `[ESTIMATIVA]`; a complexidade adicional da nova camada é `[PROPOSTA]` não orçada.
 - **`[INFERIDO]`** Para aprovação, a ordem continua a do dossiê: usar a versão atual (com as 4 fases) como baseline e oráculo de paridade; resolver as decisões D1–D8 e o modelo de ameaça; rodar o piloto isolado da Fase 1 (contrato como dado em modo sombra/read-only) sem remover revisão/selo/legados nem alterar o caminho canônico; medir em tarefas fixas tokens, turnos, retries, compactações, tempo e custo antes de qualquer substituição. Qualquer poda de camadas da Fase 4B exige decisão humana explícita, não apenas inferência de simplificação.
 - **`[LACUNA]`** Comparação antes/depois das 4 fases no benchmark holdout; custo em tokens/turnos da proposta em tarefas reais (e da alternativa “só ajustar brief/roteamento/cerimônia”); tokenizer declarado; tempo humano ativo e retries confiáveis; validação empírica de que a nova camada JSON preserva a semântica do digest e todos os códigos de erro atuais.
+
+> **Nota de atualização (19/12/2026):** a seção 9 foi congelada em `21612d6`/`4e5ecab`. Depois dela o baseline avançou com `d2c6584` (gate S4.2 no Stop hook), `7dd1b01` (teste AC-3 do hook), `e6b2f2c` (timeouts 600/720/900 s + AC-3/AC-4) e `7780d37` (snapshots de exports + AC-4 com assertivo de tempo); os números de 9.1–9.4 não incluem esses commits. A prova do fluxo está na seção 10.
+
+---
+
+## 10. Prova do fluxo pós-4-fases em uso real — 19/12/2026
+
+> **Objetivo:** atender à decisão de 18/12 de provar o sistema após as últimas atualizações antes de implementar o redesign. Tarefa real usada: corrigir a escada de timeouts do `check`/Stop hook para suportar a suíte medida (~309 s) e destravar o gate canônico. HEAD inicial da prova: `7dd1b01`; HEAD final: `7780d37`.
+
+### 10.1 Referências e estado `[MEDIDO]`
+
+| Item | Valor |
+|---|---|
+| Commits do período | `e6b2f2c` (07:58:10, 3 arquivos, +26/−5) e `7780d37` (08:21:35, 4 arquivos, +7/−1) |
+| Árvore do HEAD final | `07b4bc2e7865e3a50f238ef59ddb4029c61c0710` = `treeSha` do `last-check.json` (`check_pass.v3`) |
+| Contrato da prova | `.harness/runtime/contract.md`, 6 arquivos autorizados, 2 cenários (`AC-3`, `AC-4`), risco normal, digest semântico `59568be36c08…` |
+| Selo | `contract-verified.json` v2 às 08:01:24; base `e6b2f2c` |
+| Check final | `[AEGIS][CHECK] PASS` — scope 2 arquivos de produto em `lib/`, diff_guard limpo, typecheck 0 erros, eslint limpo, static_checks limpo, product_tests **5 arquivos / 215 casos PASS**; `last-check.json` às 08:08:42 (`test-report.json` às 08:08:40) |
+| `verify-staged` / `pre-commit` | `[AEGIS][STAGED] PASS` / `[AEGIS][PRE-COMMIT] PASS [STAGED_CHECK_PASS]` |
+| `status` pré-commit | `CONTRACT_VERIFIED` / `READY_TO_COMMIT`; `trust.overall=VERIFIED`, `mechanical.check=VERIFIED`, `contractSeal=ATTESTED`, S4.1/S4.2 `NOT_REQUIRED` (normal) |
+| `report` pós-commit | `VERIFIED`, working tree limpa, “treeSha do último check corresponde à árvore do HEAD atual”, report digest `0b99a3c7394a…`; superfície de API sem alteração contra `e6b2f2c` (diff de testes) |
+| `doctor` | 7 PASS, 1 WARN (`git_pre_commit` ausente em `.git/hooks/pre-commit`), 0 FAIL |
+| Benchmark holdout (HEAD `7dd1b01`; `lib/` inalterado em `e6b2f2c`/`7780d37`) | `Hit@Top=2/8`, `Exact=1/8`, `Prec=25%`, `Rec=19%`, `Waste=71%`, `Silence=3/3`, `Scan=1/1`, `≈197 ms`, observe 248 ms, topo 4.257 B — mesmos números da 0.1 |
+
+### 10.2 O que o fluxo exercitou `[MEDIDO]`
+
+- **Brief:** `./aegis "Elevar a escada..."` → 13.573 B, discovery 60 arquivos; base do brief `e6b2f2c`.
+- **Contrato/dry-run/selo:** primeiro contrato (3 arquivos, digest `fe650cca80ff…`) selado às 00:37; após o check falhar em 4 snapshots de exports, o contrato foi ampliado para 6 arquivos (`test_discovery_and_cli`, `security_and_fs`, `structural_split` + 3 originais), digest `59568be36c08…`, e re-selado às 08:01:24.
+- **Edições:** `testStepTimeoutMs` 225→600 s (exportado), `stopCheckTimeoutMs` 240→720 s, `stopHookTimeoutSeconds` 300→900 s; `AC-3` atualizado com a escada (`600_000`, `+120_000`, `900×1000 > 720_000`); `AC-4` novo (slow CLI 10 s + `timeoutMs: 250` → `CHECK_TIMEOUT` em <2 s); snapshots de exports de `product_checker.mjs` atualizados em 3 testes; assertivo de tempo no `AC-4`.
+- **Falha intermediária real (00:43):** check falhou com 4 testes de snapshot de exports (`security_and_fs` AC-5/AC-5b, `structural_split` AC-3, `test_discovery_and_cli` AC-1) porque `testStepTimeoutMs` entrou na lista exata de exports; `test-report.json` tinha 215 casos, 4 falhas. Corrigido pelo contrato ampliado + atualização dos 4 snapshots.
+- **Cadeia final:** `git add` (4 testes) → `./aegis check` PASS → `verify-staged` PASS → `pre-commit` PASS → `git commit` `7780d37` → `report` VERIFIED.
+
+### 10.3 Achados e defeitos observados `[MEDIDO]`
+
+1. **Timeout insuficiente (corrigido na prova):** a escada anterior (225 s teste / 240 s check no Stop / 300 s hook) era menor que a suíte medida (~309 s); o fix elevou para 600/720/900 s. O check final passou dentro de 600 s (test-report às 08:08:40). `[INFERIDO]` que o timeout antigo derrubaria o check no repo; há indício no `test-report.json` vazio de 23:53, mas não houve reprodução controlada antes do fix.
+2. **`status` pós-commit contradiz `report`:** após `7780d37`, `report` diz `VERIFIED` e confirma `treeSha` do check = árvore do HEAD; `status` diz `state: IMPLEMENTING`, `trust: STALE`, `mechanical.check: STALE`, `nextAction: run_check`, com `headTreeSha: null`, `treeMatchesHead: null`, `usedExpensiveTree: false`. O `last-check.json` guarda `headSha: e6b2f2c` (pré-commit); o caminho rápido do `status` parece comparar `headSha` e não a árvore, pedindo check redundante. `[INFERIDO]`; não investigado no código.
+3. **Casamento `AC-*` só por ID:** o `scenarioTrace` do check/report ligou `AC-3`/`AC-4` a testes homônimos não relacionados em `test_discovery_and_cli.test.mjs` (`AC-3: Regressão... workspace_observer`, `AC-4: Regressão... product_checker`), e não aos testes de timeout em `test_legacy_imports.test.mjs`. Os testes reais passaram (focal e suíte 215), mas o trace registrado é enganoso; IDs `AC-N` repetidos em arquivos alterados podem mascarar o cenário do contrato. `matchesScenarioId` casa apenas o ID; não valida título/semântica.
+4. **S4.2 agora tem gate no Stop hook:** `d2c6584` passou a chamar `evaluatePostCheckDiffReviewGate` em `.agents/aegis_hook.mjs` (Stop), fechando o achado anterior de “sem chamador de produção”; teste `AC-3` atualizado em `7dd1b01`. Nesta prova (risco normal) S4.2 foi `NOT_REQUIRED`; o caminho de risco alto não foi exercitado (`[LACUNA]`).
+5. **Selo e cabeçalho do brief:** `verify-contract` sem `--dry-run` falhou às 07:59 com `CONTRACT_HEAD_MISMATCH` porque o HEAD já era `e6b2f2c` e o brief ainda tinha base `7dd1b01`; a falha removeu o carimbo anterior (`emitVerifyValidationFailure`). Regerar o brief (`base=e6b2f2c`) e re-selar resolveu. Operacional: qualquer commit entre brief e selo invalida o selo.
+6. **`simple.md` fora de `lib/`:** com contrato ativo, `guard-path simple.md` nega `OUTSIDE_PRODUCT_ROOT`; a edição só foi possível após `./aegis clean` (reset oficial), que apaga runtime/stamps.
+7. **`git_pre_commit` não instalado:** `doctor` emite WARN; o `pre-commit` foi executado manualmente (`PASS`) e o commit não passou por hook do Git. Instalação via `./aegis init --yes --git-hook` não foi feita.
+
+### 10.4 Conclusão da prova
+
+- **`[MEDIDO]`** O fluxo pós-4-fases funciona ponta a ponta em uma tarefa real de risco normal: brief → contrato (2 cenários) → dry-run → selo TTY → edição → check completo com suíte (215/215) → verify-staged → pre-commit → commit com `treeSha` idêntico ao `check_pass.v3` → report `VERIFIED`. O gate canônico foi destravado para a suíte real com os timeouts 600/720/900 s.
+- **`[MEDIDO]`** O caminho também expôs defeitos reais: contradição `status` (STALE/IMPLEMENTING) vs `report` (VERIFIED) pós-commit, casamento `AC-*` só por ID com falso trace de cenário, e a fragilidade operacional “commit entre brief e selo invalida o selo”. Nenhum deles impede o fluxo normal, mas devem entrar na fila de correções antes do piloto do redesign (especialmente o `status` pós-commit, que pode induzir a rodar check redundante ou minar a confiança no estado derivado).
+- **`[INFERIDO]`** Para a decisão “provar vs implementar o redesign”: a prova confirma que a versão atual é um baseline executável e permite medir/definir paridade; o redesign continua sem código/medição (`[LACUNA]`). A recomendação da 9.4 permanece: usar este baseline como oráculo, resolver D1–D8 e rodar o piloto sombra; os achados 2 e 3 são argumentos adicionais para não trocar a máquina de estado/AC agora sem testes de paridade.
+- **`[LACUNA]`** Custo/tokens/turnos desta prova não foram extraídos do OpenCode DB nesta rodada; caminho de risco alto com S4.1/S4.2 no Stop hook não foi exercitado; duração exata do check não cronometrada (concluído às 08:08:42; `test-report` 08:08:40); benchmark continua com 8 casos e `lib/` inalterado (sem A/B de redesign); a cópia `../aegis kiss - cópia` segue como branch antigo, não usada.
