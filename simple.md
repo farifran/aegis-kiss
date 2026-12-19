@@ -15,6 +15,36 @@
 
 ---
 
+## 0.0 Atualização medida pós-desbloqueio do shell — 18/12/2026
+
+> **Precedência:** este bloco registra execuções reais feitas depois do snapshot estático e **prevalece sobre as seções seguintes onde houver conflito** (em especial: indisponibilidade de shell, relatório de testes com falha, remoção do runtime, ausência de `human_seal.mjs` e contagens de produção). O corpo original foi preservado como registro do estado/snapshot anterior.
+
+- **Ambiente `[MEDIDO]`:** o bloqueio era um daemon `opencode-pty` antigo (iniciado em 16/12) que sobreviveu ao reinício do app sem acesso a `~/Documents`; após encerrá-lo, o novo daemon (iniciado em 18/12 22:36) passou a acessar o repositório.
+- **Estado Git `[MEDIDO]`:** HEAD `92dfb3dcabdf4ffb65c63f9e2ea3ff0af513a834` (`docs: add simple.md dossier for aegis redesign prerequisites`), worktree limpo (`git status --short` sem saída). O repositório avançou desde o snapshot estático original (`0471a7f`), incluindo `0d58992` (revisão proporcional ao risco) e `e237d69` (human seal/TTY gating).
+- **Testes `[MEDIDO]`:** `npm test` executado com sucesso — **211 testes, 211 `pass`, 0 `fail`, 0 `cancelled`, 0 `skipped`, 0 `todo`**, duração `303555.407834 ms` (~303,6 s). `.harness/runtime/test-report.json` regenerado: 54.596 bytes, 211 entradas `passed`. A entrada `failed` do snapshot anterior (relatório antigo de 154 entradas) não se reproduz; a suíte atual está verde.
+- **Benchmark holdout `[MEDIDO]`:** `npm run aegis:bench:holdout` executado. Cabeçalho: `Aegis KISS lib/: 60 arquivos, observe=238ms, topo=4257B`. Resumo: **Hit@Top=2/8, Exact=1/8, Prec=25%, Rec=19%, Waste=71%, Silence=3/3, Scan=1/1, Ms=200ms**.
+
+| Caso | Status | Tempo | Saída | Lixo | Picks / observação |
+|---|---|---:|---:|---:|---|
+| H1 | PARTIAL | 385 ms | 5.902 B | 0 B | pick `path_guard`; esperado `workspace_observer`, `path_guard` |
+| H2 | MISS | 158 ms | 6.231 B | 0 B | sem picks; esperado `contract_verifier` |
+| H3 | EXACT | 260 ms | 10.506 B | 0 B | pick `project_onboarding` |
+| H4 | CAND-ONLY | 179 ms | 5.850 B | 1.933 B | pick `project_onboarding`; esperado `issue_intake` |
+| H5 | CAND-ONLY | 181 ms | 10.873 B | 6.105 B | pick `protocol_manifest`; esperado `workspace_skeleton`, `product_checker` |
+| H6 | MISS | 178 ms | 13.577 B | 8.056 B | picks `monorepo_context`, `workspace_skeleton`; esperado `ts_resolver` |
+| H7 | MISS | 178 ms | 6.374 B | 1.984 B | pick `workspace_skeleton`; esperado `topography` |
+| H8 | CAND-ONLY | 254 ms | 6.526 B | 2.038 B | pick `workspace_skeleton`; esperado `node_test_reporter`, `product_checker` |
+| H9 | PASS | 144 ms | 0 B | — | silêncio (`silence=true`) |
+| H10 | PASS | 143 ms | 0 B | — | silêncio (`silence=true`) |
+| H11 | PASS | 144 ms | 0 B | — | silêncio (`silence=true`) |
+| H12 | PASS | 195 ms | 0 B | — | scan (`scan=true`) |
+
+- **Runtime regenerado `[MEDIDO]`:** `.harness/runtime/` existe novamente com 5 arquivos (`brief.md`, `brief-meta.json`, `contract.md`, `test-report.json`, `workspace_skeleton.json`). `brief.md` tem **15.288 bytes** e `brief-meta.json` registra `briefBytes: 15288`, `observedTextFileCount: 60`, `discoveryStatus: CANDIDATES`, `excerptedPaths: ["lib/aegis_cli.mjs", "lib/lib/human_seal.mjs"]`, `discoveryReasons: ["evidence_truncated", "scan_limit:too_large"]`. Isso confirma empiricamente o achado de que o teto de 8.192 B é de evidência de fonte, **não** limite global do Markdown do brief.
+- **Código atual `[MEDIDO]`:** `lib/lib/human_seal.mjs` agora existe (389 linhas) e os testes da fase 4B.3a (TTY/confirmação de selo) passaram. Produção atual: **18.400 linhas em 40 arquivos** (`lib/aegis_cli.mjs` + 39 módulos em `lib/lib/`). As referências anteriores a `human_seal.mjs` como ausente ficam superadas.
+- **Lacunas remanescentes do baseline `[LACUNA]`:** continuam sem instrumentação tokens, turnos, retries, compactações, tempo humano e custo do fluxo completo; o benchmark mede apenas discovery (bytes/ms/qualidade), não custo de LLM. O pré-requisito 1 avança de “não atendido” para **parcialmente atendido** até decisão D3 e coleta dessas métricas.
+
+---
+
 ## 0. Resumo executivo
 
 ### 0.1 Veredito dos 7 pré-requisitos
