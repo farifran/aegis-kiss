@@ -1083,3 +1083,25 @@ Usar este baseline para qualquer comparação futura de Fase 2/poda com as mesma
 ### 17.3 Próximo passo `[PROPOSTA]`
 
 O baseline histórico continua sem contagem estruturada de falhas (dado legado); a próxima coleta de fluxo (mesmas demandas fixas ou Fase 2/poda) deve registrar `gateEvents` e comparar com a tabela da seção 16 usando o protocolo D3.
+
+---
+
+## 18. Fase 2 mínima — `next` e `apply` sobre o contrato como dado — `[MEDIDO]` — 19/12/2026
+
+> **Branch `[MEDIDO]`:** `feat/flow-phase2` (empilhada sobre `feat/gate-event-instrumentation`), worktree `../aegis-contract-json`; `main` intacta. Commit **`f773d48`** (`feat: add next state projection and apply command for semantic decision JSON`), 7 arquivos autorizados, +486/−4; `aegis_cli.mjs` mantido em **570 linhas** (< 650) após mover a orquestração para `flow_control.mjs`.
+
+### 18.1 Entregue
+
+- `lib/lib/flow_control.mjs` `[novo]`: projeção pura `aegis.next.v1` (`resolveNextActor`, `buildNextResponse`, `formatNextText`) e orquestração dos comandos; ator derivado somente de `state`/`nextAction` do `trust_state` (`human_seal` em `SEAL_REQUIRED`, `done` em `READY_TO_COMMIT/complete`, `model_input` nos demais), `expected` = `{ schema: 'aegis.contract_semantics.v1', path: '.harness/runtime/decision.json' }` quando o próximo passo pede contrato, `errors[]` normalizado com `code`/`fixHint`/`field`.
+- `lib/aegis_cli.mjs` + `lib/lib/cli_args.mjs`: comandos aditivos `next [--json]` (projeção read-only, sem gravar runtime) e `apply [decision.json] [--json]` (default `.harness/runtime/decision.json`; valida o Decision JSON pelo mesmo `verifyContractMarkdown`/schema semântico da Fase 1; grava `.harness/runtime/contract.json` canônico e `.harness/runtime/contract.md` renderizado via escrita atômica somente após validação bem-sucedida; nunca grava selo; falhas retornam `code`/`fixHint`/diagnósticos com pointer e emitem `[AEGIS][EVENT]` `command: apply`, `gate: contract`).
+- `lib/lib/path_guard.mjs` + `lib/lib/trust_state.mjs`: `.harness/runtime/decision.json` permitido como rascunho transitório (guard-path explícito; `allowedWrites` o inclui quando presente), sem alterar os contratos legados.
+- `lib/substrates/test/suites/flow_phase2.mjs` `[novo]` (`AC-1..AC-3`): projeção de atores/expected/errors sem escrita de runtime, apply válido com contrato canônico + digest + `verify-contract --dry-run`, apply inválido sem sobrescrever contrato + evento de gate, `next` com erros acionáveis (`CONTRACT_OUTSIDE_BOUNDARY` + field) e rascunho `decision.json` permitido.
+
+### 18.2 Verificação `[MEDIDO]`
+
+- `./aegis check` PASS (5 arquivos de teste, **234 casos PASS**; typecheck 0, eslint/static_checks limpos); `./aegis verify-staged` PASS. Uma execução anterior falhou de forma intermitente em `ci_and_report AC-3` sob carga anormal (573 s de suíte); o teste passou isoladamente e a suíte passou no rerun completo.
+- **Baseline de complexidade atualizado:** 19.519 L de produção em `lib/` e 18.578 L de testes.
+
+### 18.3 Próximo passo `[PROPOSTA]`
+
+Conectar `brief`/`AGENTS.md`/prompt de IDE ao `next`/`apply` (instrução curta: ler `next`; responder no schema; parar no selo humano) e então rodar nova coleta D3 em 2–3 demandas fixas exercitando `apply`/`next` + `gateEvents`, comparando com a seção 16 antes de decidir poda.
