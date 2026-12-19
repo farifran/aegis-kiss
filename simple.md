@@ -1253,3 +1253,17 @@ Rodar nova coleta D3 em 2–3 demandas fixas exercitando o fluxo `next`/`apply` 
 - **Correção `[MEDIDO]`:** `lib/lib/trust_state.mjs` passou a exigir `isReportWorktreeClean(repositoryRoot)` (`listCheckWorktreePaths` de `git_tree.mjs` sem caminhos fora de `.harness/runtime/`) no ramo `treeMatchesHead === true`; com drift local ou falha de leitura Git, o fallback fail-closed retorna `check`/`overall` `STALE` e `scenarioTrace: null`.
 - **Testes `[MEDIDO]`:** nova suíte `lib/substrates/test/suites/report_drift.test.mjs` (registrada em `test_discovery_and_cli.test.mjs`): `AC-1` report pós-commit limpo mantém `VERIFIED`/trace; `AC-2` edição local pós-commit vira `STALE` e limpa trace; `AC-3` arquivo não rastreado vira `STALE`/trace nulo e remoção restaura `VERIFIED`. O contrato inicial autorizava só `phase4_trust_and_seal.mjs` e o check bloqueou com `TEST_COVERAGE_OR_INTEGRITY_FAILED` porque `suites/*.mjs` não casa com `*.test.*`; o contrato foi refeito com suíte `.test.mjs` dedicada e re-selado antes da implementação.
 - **Escopo preservado `[MEDIDO]`:** modos `status`/`guard`, schema `aegis.report.v1` e formato de `last-check.json` inalterados; nenhuma poda do redesign; caminho legado e `next`/`apply` seguem preservados.
+
+---
+
+## 26. Correção do `status`/`guard` pós-commit (achado 10.3 #2) — `[MEDIDO]` — 19/12/2026
+
+> **Branch `[MEDIDO]`:** `fix/status-postcommit-freshness`, commit `21e4d75`; contrato selado (`aegis.contract_semantics.v1`, digest `d0ff91b0b7b730f73282802dd9a2d1c59ca37cbcd1817bca15c945a2d6bfb5e5`), risco normal; `./aegis check` PASS (6 arquivos de teste, **246 casos PASS**) e `./aegis verify-staged` PASS.
+
+### 26.1 Achado e correção `[MEDIDO]`
+
+- **Achado reproduzido `[MEDIDO]`:** após check selado e commit limpo, `report` retornava `VERIFIED`/`treeMatchesHead: true`, mas `status`/`guard`/`next` ficavam `IMPLEMENTING`/`STALE`/`run_check` com `headTreeSha: null`; o caminho barato comparava `headSha` pré-commit do carimbo e pedia check redundante.
+- **Correção `[MEDIDO]`:** `lib/lib/check_stamp.mjs` ganhou fallback pós-commit fail-closed em `readFreshCheckPassStamp`: `stateDigest` SHA-256 hex, `treeSha` igual a `HEAD^{tree}`, working tree limpo fora de `.harness/runtime/`, digests atuais de contrato/arquitetura iguais aos do carimbo e `baseCommitSha` compatível com o selo; qualquer falha/leitura inválida mantém o carimbo defasado. `lib/lib/trust_state.mjs` preenche `headTreeSha`/`treeMatchesHead` no caminho barato apenas com carimbo fresco, mantendo `usedExpensiveTree: false`, e converge para `READY_TO_COMMIT`/`complete` (ator `done` no `next`) sem novo check; pré-commit continua `verify_staged`.
+- **Limpeza content-aware `[MEDIDO]`:** `isReportWorktreeClean`/fallback usam `git --no-optional-locks status --porcelain -z -uall` filtrado de `.harness/runtime/`, evitando falso `STALE` por mtime novo em arquivo restaurado com conteúdo idêntico; falha de Git é fail-closed e não escreve objetos/index.
+- **Testes `[MEDIDO]`:** `lib/substrates/test/suites/report_drift.test.mjs` ganhou regressões de `status`/`guard`/`next` para pós-commit limpo (AC-1), drift local pós-commit + restauração (AC-2) e pré-commit/`verify-staged`/commit (AC-3); os 3 cenários anteriores de `report` permanecem verdes.
+- **Aviso do gate:** `Módulo(s) executável(is) alterado(s) sem referência nos testes modificados: lib/lib/check_stamp.mjs` (coberto indiretamente via `trust_state`; não bloqueante).
