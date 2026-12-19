@@ -95,7 +95,7 @@
 
 ### 0.1.3 Análise dos testes e do benchmark
 
-**Testes `[MEDIDO]`:** 211/211 passaram em 303,6 s (≈5,06 min; ~1,44 s/teste em média), suíte serial (`--test-concurrency=1`) com forte uso de subprocessos/Git. No HEAD `4e5ecab`, produção tem **18.266 linhas em 40 arquivos** (era 18.400/40 no registro da 0.0) e testes/fixtures têm **17.561 linhas em 21 arquivos** (razão ≈0,96:1). A entrada `failed` do relatório antigo de 154 entradas não se reproduz; os 211 `pass` atuais são o resultado vigente. Risco `[INFERIDO]`: `product_checker.mjs` usa `testStepTimeoutMs = 225_000` (225 s) para a etapa de testes; uma execução completa de `npm test` medida aqui levou 303,6 s. `./aegis check` não foi executado nesta medição, mas o timeout é menor que a duração observada e deve ser verificado antes do piloto.
+**Testes `[MEDIDO]`:** 211/211 passaram em 303,6 s em `92dfb3d` (execução de 22:43; ≈5,06 min; ~1,44 s/teste em média), suíte serial (`--test-concurrency=1`) com forte uso de subprocessos/Git. No HEAD `4e5ecab` (código de produto igual ao de `21612d6`), a verificação de 23:09 registrou **214/214 pass** em **309,1 s** em cópia temporária (`git archive` de `4e5ecab`); `4e5ecab` acrescentou os 3 testes `4B.3b AC-1..AC-3`, superando os 211 de `92dfb3d`. Produção no HEAD `4e5ecab`/`21612d6`: **18.266 linhas em 40 arquivos** (era 18.400/40 no registro da 0.0) e testes/fixtures: **17.561 linhas em 21 arquivos** (razão ≈0,96:1). A entrada `failed` do relatório antigo de 154 entradas não se reproduz. Risco `[INFERIDO]`: `product_checker.mjs` usa `testStepTimeoutMs = 225_000` (225 s) para a etapa de testes; as execuções completas medidas levaram 303,6 s e 309,1 s. `./aegis check` não foi executado nesta medição, mas o timeout é menor que a duração observada e deve ser verificado antes do piloto.
 
 **Benchmark holdout `[MEDIDO]`:** 60 arquivos; 8 casos direcionados, 3 de silêncio e 1 de scan.
 
@@ -117,7 +117,7 @@
 
 | Afirmação histórica (seção) | Estado vigente após medição | Evidência |
 |---|---|---|
-| “Suíte não pode ser declarada verde; relatório com 1 failed” (0.2 #5, 1.2, 1.5) | **Superado:** 211/211 passam; relatório antigo de 154 entradas é histórico | `npm test`, 303,6 s |
+| “Suíte não pode ser declarada verde; relatório com 1 failed” (0.2 #5, 1.2, 1.5) | **Superado:** 214/214 passam no HEAD `4e5ecab` (211/211 em `92dfb3d`); relatório antigo de 154 entradas é histórico | `npm test`, 309,1 s no `4e5ecab`; 303,6 s no `92dfb3d` |
 | “Benchmark não executado” (1.2, 1.5) | **Superado:** executado e reconfirmado em `--json` | 0.0 e 0.1.3 |
 | “Sem tokens/turnos/compactações/custo medidos” (1.5) | **Parcialmente superado:** medidos via OpenCode DB com definições e limites acima | 0.1.1–0.1.2 |
 | “Retries e tempo humano sem telemetria” (1.5) | **Permanece `[LACUNA]`:** só proxies de erro/falha e lacuna entre mensagens | 0.1.2 |
@@ -758,3 +758,64 @@ Tetos abaixo são propostas para decisão humana (D4), derivadas do baseline; n�
 - Não executados: `npm test`, `tsc`, `eslint`, `npm run aegis:bench:holdout`, `./aegis check/status/doctor/report/brief/verify-contract`, `git status/log/diff`, testes de concorrência/crash/symlink, medições de tempo/tokens/turnos.
 - Não foi possível confirmar: HEAD atual além do SHA registrado no snapshot; conteúdo de `contract.md` após a remoção do runtime; causa da entrada `failed` do relatório de testes; resultados numéricos do benchmark; estado atual de `.harness/runtime/` (ausente ao final da coleta).
 - Nenhum código de produção, teste, contrato ativo ou configuração foi alterado nesta atividade; o único artefato criado é este `simple.md`.
+
+---
+
+## 9. Comparação: versão anterior (pós-correções das 4 fases) vs proposta de redesign
+
+> **Escopo e precedência:** esta seção complementa as seções 0.0/0.1 e registra a comparação pedida em 18/12/2026. “Versão anterior com as correções das 4 fases” = código de produto após as Fases 1–4 (`87b3bde`…`4e5ecab`), inalterado em `21612d6` (HEAD; `git diff 4e5ecab..HEAD -- lib` vazio, árvore limpa). A “versão nova” comparada é a **proposta de redesign** discutida em 18/12 (inverter a fronteira sistema/modelo; `TaskRequest`/`Decision`/`Contract`/`Evidence` em JSON; sistema conduz fluxo; ~4 verbos; poda de cerimônia/revisão), que **não está implementada** (`[MEDIDO]`: sem `TaskRequest`/`decision.json`/`contract.json`/`evidence.json` em `lib/`, sem commit/contrato/teste de redesign). Para cobrir também a leitura “antes vs depois das 4 fases”, a 9.2 mede o delta entre `66addbf` (último commit antes da Fase 1) e `4e5ecab`.
+
+### 9.1 Referências comparadas
+
+| Referência | Commit/estado | Natureza | Evidência |
+|---|---|---|---|
+| Pré-4-fases | `66addbf` (17/12 11:21) | Último commit antes da Fase 1 | `git log` |
+| Pós-4-fases = “versão anterior” | `4e5ecab` (18/12 22:50); HEAD documental `21612d6` | Código de produto vigente; só docs/`simple.md` mudaram depois | `git diff 4e5ecab..HEAD -- lib` vazio |
+| Proposta de redesign | Debate de 18/12 (sessão atual) | Não implementada; sem artefatos/commits | `git grep` vazio para `TaskRequest`/`decision.json`/`contract.json`/`evidence.json` |
+
+### 9.2 Delta medido das 4 fases (`66addbf` → `4e5ecab`)
+
+| Dimensão `[MEDIDO]` | Antes (`66addbf`) | Depois (`4e5ecab`/`21612d6`) | Delta |
+|---|---:|---:|---:|
+| Produção (`lib/aegis_cli.mjs` + `lib/lib/*.mjs`) | 34 arquivos / 14.823 linhas | 40 arquivos / 18.266 linhas | **+6 arquivos / +3.443 linhas (+23,2%)** |
+| Testes/fixtures (`lib/substrates/test/**/*.mjs`) | 17 arquivos / 15.374 linhas | 21 arquivos / 17.561 linhas | **+4 arquivos / +2.187 linhas (+14,2%)** |
+| Suítes de fase | 0 | 4 suítes / 2.089 linhas (`phase1` 441, `phase2` 320, `phase3` 371, `phase4` 957) | +2.089 linhas |
+| CLI (`aegis_cli.mjs`) | 637 linhas | 500 linhas | −137 linhas |
+| Diff geral do período | — | — | 37 arquivos, +7.078/−774 (inclui docs/plugin/.gitignore) |
+| Help: comandos principais (sem atalhos/help) | 10 | 12 (+`pre-commit`, `doctor`) | +2 comandos |
+| Testes executados | 211/211 em `92dfb3d` (303,6 s, 22:43) | 214/214 em `4e5ecab` (309,1 s, verificação 23:09) | +3 testes (`4B.3b AC-1..AC-3`) |
+
+- **Módulos de produção novos nas 4 fases `[MEDIDO]`:** `protocol_manifest.mjs` (264 L), `git_tree.mjs` (320), `doctor.mjs` (716), `trust_state.mjs` (597), `diff_review.mjs` (453), `human_seal.mjs` (389) = **2.739 linhas**; módulos existentes somam +704 L líquidos (destaque: `contract_verifier.mjs` 1.242→1.615, +373; `check_stamp.mjs` 309→432, +123; `check_report.mjs` 526→641, +115; `cli_args.mjs` 252→315, +63; `product_checker.mjs` 1.491→1.542, +51).
+- **O que cada fase entregou `[MEDIDO]` (commits):**
+  - **Fase 1** (`87b3bde`): `protocol_manifest.mjs`, digest semântico canônico e validação de contrato PT/EN; suíte `phase1_contract_protocol` (441 L).
+  - **Fase 2** (`7302b44`): `git_tree.mjs` com plumbing real do Git para `treeSha`, `check_pass.v3` e bracket de estado; suíte `phase2_git_tree` (320 L).
+  - **Fase 3** (`0bd7d71`, `ed89fee`): `doctor.mjs`, `pre-commit` seguro, adaptadores/plugin OpenCode; suíte `phase3_ops_and_adapters` (371 L).
+  - **Fase 4A** (`876fc39`): `trust_state.mjs`, rótulos `VERIFIED`/`ATTESTED`, `nextAction`/`allowedWrites`, `--explain`.
+  - **Fase 4B** (`0471a7f`, `0d58992`, `e237d69`, `4e5ecab`): `diff_review.mjs`/S4.2 ligado a `treeSha`, revisão proporcional (normal dispensa S4.1; alto exige reviewer independente), `human_seal.mjs` com TTY + `[s/N]` e bloqueio de agente, delegação de `verify-contract`; suíte `phase4_trust_and_seal` chega a 957 L.
+- **Benchmark `[MEDIDO]`/`[LACUNA]`:** o arquivo `benchmarks/discovery/holdout_aegis.mjs` não mudou no período (`git diff 66addbf..4e5ecab -- benchmarks` vazio), mas não há resultado do benchmark em `66addbf` registrado para comparar antes/depois; os números vigentes são os da 0.1.3.
+
+### 9.3 Versão pós-4-fases vs proposta de redesign
+
+| Dimensão | Versão atual pós-4-fases `[MEDIDO]` | Proposta de redesign `[PROPOSTA]`/`[ESTIMATIVA]` | Leitura e risco |
+|---|---|---|---|
+| Fonte de verdade do contrato | `contract.md` em Markdown; projeção semântica canônica + SHA-256 versionado (`aegis.contract_semantics.v1`); validação por parser/regras | `contract.json` canônico gerado pelo sistema; `contract.md` só renderização; validação por schema + evidência | Muda a fonte e o parser; exige schema/versão novos, leitura legada explícita (D6/P6) e oráculo de paridade congelado (pré-requisito 3) antes de substituir |
+| Dono do fluxo e estado | Modelo opera CLI e escreve prosa; sistema valida e deriva estado (`trust_state`: 8 estados, `nextAction`, `allowedWrites`, `--explain`) | Sistema conduz fluxo (`status`/`next --json` com próximo passo legal + schema); modelo devolve `Decision` JSON; ~4 verbos (`brief`/`start`, `apply`, `seal`, `check`) | Ataca o diagnóstico central (modelo como operador); porém `nextAction` atual já é um passo nessa direção; ganho de turnos não medido |
+| Revisão e selo | Selo humano com TTY + `[s/N]` (local, procedural, `LOCAL_NON_DRIFT`); S4.1 proporcional ao risco; S4.2 como carimbo CLI ligado a `treeSha`/check v3; `record-review` | Mantém selo humano como única autoridade; **remove** cerimônia S4.1/S4.2, `record-review`, carimbos de revisão e compatibilidade com schemas legados v1/v2/v3 | Conflito potencial com a Fase 4B recém-implementada; remoção exige decisão humana explícita (D2/D8), modelo de ameaça (pré-requisito 2) e paridade (pré-requisito 3); não pode ser assumida como ganho grátis |
+| Gate mecânico e Git | `check` estrito com escopo, `diff_guard`, `dependency_guard`, tsc/eslint/AST, testes `AC-*`, bracket e `treeSha` oficial (`check_pass.v3`); `verify-staged`/`pre-commit`/CI stateless | Preserva kernel de segurança (FS seguro, subprocesso sanitizado, escopo, git tree, digests), gate mecânico e `Evidence` (diff, AC↔teste, lint/typecheck) | Há convergência no que preservar; a proposta precisa provar paridade de decisões/códigos e não duplicar gate; risco de timeout de 225 s da suíte (~309 s medidos) continua valendo |
+| Discovery/brief e contexto | Brief de 15.288 B; evidência de fonte capada em 8 KiB (D1 aberta); holdout `Exact=1/8`, `Waste=71,31%`, `@200 ms`; fluxo recente com 18,4 passos e 40,2 ferramentas/turno, 95,5% de cache hit e 3,56 compactações/sessão | `TaskRequest` enxuto com teto explícito (~2–3 mil tokens, estimativa), evidência selecionada, uma `Decision` + no máximo uma correção de schema, handoff limpo pós-selo; estimativas de −30% a −50% no bloco inicial, −50% a −70% no pré-selo e 10–30% no total | Ataca o custo dominante medido (contexto/cache/compactações), mas os percentuais são `[ESTIMATIVA]`, não medição; o ponto fraco atual do benchmark é ranking/desperdício, não latência; exige D1/D3 e tarefas fixas antes/depois |
+| Complexidade e orçamento | 18.266 L prod/40 arquivos, 17.561 L testes/21, 10 schemas ativos + legados, 24 códigos de contrato, maior módulo 1.615 L; 4 fases custaram +3.443 L prod / +2.187 L testes | Meta ilustrativa: ≤8 módulos no núcleo, ≤4 verbos, 3 artefatos, zero parser de Markdown de contrato; nova camada (schema + validador + máquina de estados + renderer) também precisa caber no orçamento | O redesign deve mostrar redução líquida após substituir, não apenas somar camada; tetos precisam ser ratificados (D4/pré-requisito 7); as 4 fases já aumentaram a base em 23% |
+| Segurança e autoridade | Local não criptográfico; selo/reviewer por ID+digest; bloqueio de agente por env; sem lock entre processos; runtime volátil | Sistema valida forma/evidência, humano sela; validação de schema não valida semântica/qualidade do AC nem escopo real (risco de lavagem de autoridade) | A proposta só é defensável com modelo de ameaça formal, testes adversariais e invariantes de proveniência/estado (pré-requisitos 2, 4 e 5); o selo continua tendo o mesmo limite de autoridade local |
+| Custo/benefício medido | 4 fases têm testes verdes (214/214) e corrigem classes de defeito, mas o benchmark de discovery não foi rerodado antes/depois; fluxo atual medido em 0.1 | Redesign não tem código, testes, benchmark nem comparação A/B de tokens; ganhos de token são hipóteses | Não há evidência para afirmar que o redesign é mais barato/confiável que a versão corrigida; falta a alternativa “só ajustar roteamento/brief/cerimônia” medida (D3) |
+
+**O que a proposta preservaria, mudaria e removeria `[PROPOSTA]`:**
+
+- **Preservar:** snapshot determinístico e Discovery, evidência AST/imports/símbolos, contrato como compromisso verificável, gate mecânico com `AC ↔ teste`, selo humano, kernel `safe_fs`/subprocesso/digests e regras `[hard]` de `ARCHITECTURE.md`.
+- **Mudar:** contrato canônico JSON com Markdown renderizado; fluxo conduzido pelo sistema com `next`/schema; redução de comandos para ~4 verbos; estado consolidado.
+- **Remover (conflitos a decidir):** cerimônia S4.1/S4.2, `record-review`, carimbos de revisão e compatibilidade com legados v1/v2/v3; transformar `report`, `guard-path`, `verify-staged`, `pre-commit`, `doctor` e `audit` em views/wrappers finos ou adaptadores opcionais. Cada remoção precisa de decisão humana (D6/D8), matriz de paridade e teste de não-regressão.
+
+### 9.4 Conclusão da comparação
+
+- **`[MEDIDO]`** A “versão anterior com as correções das 4 fases” é um estado implementado e verificado: 40 arquivos/18.266 L de produção, 21/17.561 L de testes, 214/214 testes verdes em `4e5ecab`, suítes específicas de fase (2.089 L) e controles novos de protocolo de contrato, `treeSha`, `doctor`/`pre-commit`, `trust_state` e selo/TTY/S4.2. As 4 fases custaram **+3.443 L de produção (+23,2%)** e **+2.187 L de testes (+14,2%)** sobre `66addbf`.
+- **`[INFERIDO]`** A proposta de redesign ataca problemas reais e medidos (modelo operando fluxo/cerimônia; contexto/cache/compactações; 71% de bytes desperdiçados no discovery), mas **não é uma versão comparável ainda**: não há código, teste, medição de tokens nem benchmark antes/depois, e ela removeria controles que a Fase 4B acabou de reforçar (S4.1/S4.2/revisão proporcional, selo com TTY, rejeição de legado). O ganho de token é `[ESTIMATIVA]`; a complexidade adicional da nova camada é `[PROPOSTA]` não orçada.
+- **`[INFERIDO]`** Para aprovação, a ordem continua a do dossiê: usar a versão atual (com as 4 fases) como baseline e oráculo de paridade; resolver as decisões D1–D8 e o modelo de ameaça; rodar o piloto isolado da Fase 1 (contrato como dado em modo sombra/read-only) sem remover revisão/selo/legados nem alterar o caminho canônico; medir em tarefas fixas tokens, turnos, retries, compactações, tempo e custo antes de qualquer substituição. Qualquer poda de camadas da Fase 4B exige decisão humana explícita, não apenas inferência de simplificação.
+- **`[LACUNA]`** Comparação antes/depois das 4 fases no benchmark holdout; custo em tokens/turnos da proposta em tarefas reais (e da alternativa “só ajustar brief/roteamento/cerimônia”); tokenizer declarado; tempo humano ativo e retries confiáveis; validação empírica de que a nova camada JSON preserva a semântica do digest e todos os códigos de erro atuais.
