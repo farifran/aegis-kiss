@@ -958,3 +958,27 @@ Abortar/reavaliar a Fase 1 se qualquer um ocorrer: divergência de digest/decis�
 ### 12.2 Próximo passo `[PROPOSTA]`
 
 Fechar a Fase 0 com o corpus/oráculo de paridade de contrato (inputs + golden JSON fora de `.harness/runtime/`, dentro de `lib/` para respeitar `sourceRoots`) e registrar as decisões D1/D3/D4; em seguida redigir o contrato da Fase 1 no fluxo normal (revisão proporcional, `verify-contract --dry-run` e selo humano).
+
+---
+
+## 13. Execução — Fase 0 (corpus) e Fase 1 KISS concluídas — 19/12/2026
+
+> **Branch/worktree `[MEDIDO]`:** `refactor/contract-canonical-json` em `../aegis-contract-json`; `main` intacta em `8d81090`; runtime limpo com `./aegis clean` após o ciclo.
+
+### 13.1 Fase 0 — corpus congelado `[MEDIDO]`
+
+- **Commit `a46f30e`** (`test: freeze contract parity corpus and characterization suite`): `lib/substrates/test/fixtures/contract_parity.json` (18 casos: positivos, cosméticos, risco declarado/inferido e 11 rejeições) + `lib/substrates/test/suites/contract_parity.mjs` (AC-1..AC-3) + import em `test_discovery_and_cli.test.mjs`.
+- **Verificação:** `./aegis check` PASS com **218 casos** de suíte; `verify-staged` PASS.
+
+### 13.2 Fase 1 KISS — contrato como dado `[MEDIDO]`
+
+- **Commit `bab67dc`** (`feat: add canonical contract.json validation and deterministic contract.md rendering`), 8 arquivos autorizados, +837/−21:
+  - `lib/lib/contract_json.mjs` [novo] (417 L): schema estrito derivado de `aegis.contract_semantics.v1` (`schema`, `scope`, `authorizedFiles[{path,isNew}]`, `outOfScope`, `decisions`, `risk`, `scenarios[{id,title,given,when,then}]`), validação com erros por campo/JSON pointer reusando `CONTRACT_INVALID`, `CONTRACT_EMPTY_FILES`, `CONTRACT_INSUFFICIENT_SCENARIOS`, `CONTRACT_MISSING_SCENARIO_IDS` e `CONTRACT_INVALID_RISK`; renderer determinístico com header read-only e mapa linha→ponteiro; leitura canônica com precedência fail-closed do JSON sobre o Markdown legado.
+  - Integração sem comando novo: `contract_verifier.mjs` aceita JSON (inclusive via caminho `contract.md` irmão), anota diagnósticos com JSON pointer mantendo `code` e `fixHint` existentes e usa o mesmo digest semântico; `human_seal.mjs` grava `contract.md` renderizado após validação (inclusive `--dry-run`, sem gravar selo) e mantém selo TTY/`contract_verified.v2`; `path_guard.mjs` permite o rascunho `contract.json`; `trust_state.mjs` inclui `contract.json` em `allowedWrites` quando presente; `workspace_observer.mjs` expõe `contractJsonPath`.
+  - Nova suíte `lib/substrates/test/suites/contract_json.mjs` (AC-1..AC-4): paridade com o oráculo Markdown (6 casos válidos/cosméticos/risco), rejeições com pointer/campo, precedência JSON vs legado + selo real, determinismo/ordem/edição manual do render e rejeição de campos derivados/desconhecidos.
+- **Verificação `[MEDIDO]`:** `./aegis check` **PASS** (5 arquivos de teste, **222 casos PASS**; typecheck 0, eslint limpo, static_checks limpo); `./aegis verify-staged` **PASS**; aviso não bloqueante do gate sobre `human_seal.mjs`/`trust_state.mjs` sem referência direta nos testes modificados.
+- **Orçamento `[MEDIDO]`:** 1 arquivo de produção novo (417 L ≤ 650), 1 arquivo de teste novo (287 L), 0 dependências runtime novas, 0 códigos de erro novos, 0 comandos novos; Markdown legado permanece somente como adaptador de leitura.
+
+### 13.3 Próximo passo `[PROPOSTA]`
+
+Fase 1 KISS entregue e verificada; decisões D1/D3/D4 seguem pendentes de ratificação. Antes de qualquer Fase 2 (Decision/apply/next) ou poda, medir 2–3 demandas fixas (passos, ferramentas, falhas de validação, compactações, tokens com tokenizer declarado) e corrigir o ranking de evidência do discovery (`Exact=1/8`, `Waste=71%`).
