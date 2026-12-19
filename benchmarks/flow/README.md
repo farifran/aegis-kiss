@@ -27,3 +27,5 @@ Opções: `--session <id>` sobrescreve a sessão do plano; `--db <path>` sobresc
 `phase2_tasks.json`/`phase2_metrics.json` registram a segunda coleta (instrumentação gateEvents, Fase 2 mínima e orientação brief/AGENTS), agora com contagem de `gateEvents`; as tarefas são diferentes do baseline e não formam A/B controlado.
 
 `run_mechanical_ab.mjs` define 3 fixtures reproduzíveis (`tax-negative`, `slug-normalize`, `csv-escape`) e mede o overhead mecânico legado vs `next`/`apply` (brief, artefatos, códigos/fixHint/field pointer, gateEvents, estado de `next`). `mechanical_ab.json` é a saída congelada. Para A/B ao vivo (tokens/passos do modelo), materialize uma fixture com `node benchmarks/flow/run_mechanical_ab.mjs --materialize <taskId> <dir>` e colete as janelas de sessão com `measure_session.mjs`.
+
+`live_ab_tasks.json`/`live_ab_metrics.json` registram o A/B ao vivo inicial nas 3 fixtures (6 subagentes frescos, 1 por tarefa/modo, parada no `dry-run PASS` antes do selo/implementação). O plano suporta `sessionId` por tarefa; o resultado mede passos/ferramentas/tokens/gateEvents por sessão, mas não é um A/B estatístico (1 repetição, variação de redação do modelo).

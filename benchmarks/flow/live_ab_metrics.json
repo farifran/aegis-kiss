@@ -1,0 +1,442 @@
+{
+  "schema": "aegis.flow_metrics.v1",
+  "generatedBy": "benchmarks/flow/measure_session.mjs",
+  "source": {
+    "db": "/Users/rafaelfarias/.local/share/opencode/opencode.db",
+    "session": null,
+    "plan": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json/benchmarks/flow/live_ab_tasks.json",
+    "planSchema": "aegis.flow_plan.v1"
+  },
+  "tasks": [
+    {
+      "id": "tax-negative_legacy",
+      "label": "A/B ao vivo: tax-negative (legado Markdown)",
+      "sessionId": "ses_d70520442ffeyS8wcQPnhlgo0n",
+      "session": {
+        "id": "ses_d70520442ffeyS8wcQPnhlgo0n",
+        "title": "A/B live legacy tax",
+        "directory": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json"
+      },
+      "commits": [],
+      "briefBytes": 2315,
+      "window": {
+        "fromMs": 1797706880226,
+        "toMs": 1797706910564,
+        "configuredMs": 30338
+      },
+      "messages": {
+        "userTurns": 1,
+        "assistantSteps": 6,
+        "compactions": 0,
+        "byType": {
+          "user": 1,
+          "assistant": 6,
+          "idle": 1
+        }
+      },
+      "toolCalls": {
+        "total": 11,
+        "failed": 0,
+        "byName": {
+          "shell": 6,
+          "read": 4,
+          "write": 1
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 4,
+        "failures": 0,
+        "bySubcommand": {
+          "brief": 1,
+          "other": 1,
+          "next": 1,
+          "verify-contract": 1
+        }
+      },
+      "gateEvents": {
+        "total": 0,
+        "byCommand": {},
+        "byGate": {},
+        "byCode": {}
+      },
+      "tokens": {
+        "input": 8921,
+        "output": 1272,
+        "reasoning": 1535,
+        "cacheRead": 66560,
+        "cacheWrite": 0,
+        "total": 78288
+      },
+      "costUsd": 0.00257762,
+      "timing": {
+        "firstMessageMs": 1797706880226,
+        "lastMessageMs": 1797706910564,
+        "observedWallMs": 30338,
+        "modelMs": 30277,
+        "toolBusyMs": 9360
+      }
+    },
+    {
+      "id": "tax-negative_data",
+      "label": "A/B ao vivo: tax-negative (next/apply)",
+      "sessionId": "ses_d70520442ffd7tWufXLCxRHhww",
+      "session": {
+        "id": "ses_d70520442ffd7tWufXLCxRHhww",
+        "title": "A/B live data tax",
+        "directory": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json"
+      },
+      "commits": [],
+      "briefBytes": 2315,
+      "window": {
+        "fromMs": 1797706880201,
+        "toMs": 1797706926089,
+        "configuredMs": 45888
+      },
+      "messages": {
+        "userTurns": 1,
+        "assistantSteps": 11,
+        "compactions": 0,
+        "byType": {
+          "user": 1,
+          "assistant": 11,
+          "idle": 1
+        }
+      },
+      "toolCalls": {
+        "total": 15,
+        "failed": 2,
+        "byName": {
+          "shell": 7,
+          "read": 4,
+          "glob": 1,
+          "write": 1,
+          "edit": 2
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 7,
+        "failures": 2,
+        "bySubcommand": {
+          "brief": 1,
+          "next": 2,
+          "apply": 3,
+          "verify-contract": 1
+        }
+      },
+      "gateEvents": {
+        "total": 2,
+        "byCommand": {
+          "apply": 2
+        },
+        "byGate": {
+          "contract": 2
+        },
+        "byCode": {
+          "CONTRACT_INVALID": 2
+        }
+      },
+      "tokens": {
+        "input": 18488,
+        "output": 2185,
+        "reasoning": 1602,
+        "cacheRead": 131328,
+        "cacheWrite": 0,
+        "total": 153603
+      },
+      "costUsd": 0.0043515,
+      "timing": {
+        "firstMessageMs": 1797706880201,
+        "lastMessageMs": 1797706926089,
+        "observedWallMs": 45888,
+        "modelMs": 45759,
+        "toolBusyMs": 13397
+      }
+    },
+    {
+      "id": "slug-normalize_legacy",
+      "label": "A/B ao vivo: slug-normalize (legado Markdown)",
+      "sessionId": "ses_d70520440ffdYmUNJ71driZgOf",
+      "session": {
+        "id": "ses_d70520440ffdYmUNJ71driZgOf",
+        "title": "A/B live legacy slug",
+        "directory": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json"
+      },
+      "commits": [],
+      "briefBytes": 2291,
+      "window": {
+        "fromMs": 1797706880214,
+        "toMs": 1797706917656,
+        "configuredMs": 37442
+      },
+      "messages": {
+        "userTurns": 1,
+        "assistantSteps": 5,
+        "compactions": 0,
+        "byType": {
+          "user": 1,
+          "assistant": 5,
+          "idle": 1
+        }
+      },
+      "toolCalls": {
+        "total": 8,
+        "failed": 0,
+        "byName": {
+          "shell": 3,
+          "read": 4,
+          "write": 1
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 2,
+        "failures": 0,
+        "bySubcommand": {
+          "brief": 1,
+          "verify-contract": 1
+        }
+      },
+      "gateEvents": {
+        "total": 0,
+        "byCommand": {},
+        "byGate": {},
+        "byCode": {}
+      },
+      "tokens": {
+        "input": 15565,
+        "output": 1155,
+        "reasoning": 2454,
+        "cacheRead": 44928,
+        "cacheWrite": 0,
+        "total": 64102
+      },
+      "costUsd": 0.00370794,
+      "timing": {
+        "firstMessageMs": 1797706880214,
+        "lastMessageMs": 1797706917656,
+        "observedWallMs": 37442,
+        "modelMs": 37388,
+        "toolBusyMs": 7333
+      }
+    },
+    {
+      "id": "slug-normalize_data",
+      "label": "A/B ao vivo: slug-normalize (next/apply)",
+      "sessionId": "ses_d70520438ffeH4ozZhBah741TC",
+      "session": {
+        "id": "ses_d70520438ffeH4ozZhBah741TC",
+        "title": "A/B live data slug",
+        "directory": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json"
+      },
+      "commits": [],
+      "briefBytes": 2291,
+      "window": {
+        "fromMs": 1797706880186,
+        "toMs": 1797706924403,
+        "configuredMs": 44217
+      },
+      "messages": {
+        "userTurns": 1,
+        "assistantSteps": 10,
+        "compactions": 0,
+        "byType": {
+          "user": 1,
+          "assistant": 10,
+          "idle": 1
+        }
+      },
+      "toolCalls": {
+        "total": 17,
+        "failed": 3,
+        "byName": {
+          "shell": 9,
+          "read": 6,
+          "write": 2
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 7,
+        "failures": 2,
+        "bySubcommand": {
+          "brief": 1,
+          "next": 2,
+          "apply": 3,
+          "verify-contract": 1
+        }
+      },
+      "gateEvents": {
+        "total": 2,
+        "byCommand": {
+          "apply": 2
+        },
+        "byGate": {
+          "contract": 2
+        },
+        "byCode": {
+          "CONTRACT_INVALID": 2
+        }
+      },
+      "tokens": {
+        "input": 25979,
+        "output": 2623,
+        "reasoning": 1489,
+        "cacheRead": 113920,
+        "cacheWrite": 0,
+        "total": 144011
+      },
+      "costUsd": 0.00536464,
+      "timing": {
+        "firstMessageMs": 1797706880186,
+        "lastMessageMs": 1797706924403,
+        "observedWallMs": 44217,
+        "modelMs": 44099,
+        "toolBusyMs": 19188
+      }
+    },
+    {
+      "id": "csv-escape_legacy",
+      "label": "A/B ao vivo: csv-escape (legado Markdown)",
+      "sessionId": "ses_d70520437ffekgdKQz998cm0jN",
+      "session": {
+        "id": "ses_d70520437ffekgdKQz998cm0jN",
+        "title": "A/B live legacy csv",
+        "directory": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json"
+      },
+      "commits": [],
+      "briefBytes": 2273,
+      "window": {
+        "fromMs": 1797706880152,
+        "toMs": 1797706932105,
+        "configuredMs": 51953
+      },
+      "messages": {
+        "userTurns": 1,
+        "assistantSteps": 7,
+        "compactions": 0,
+        "byType": {
+          "user": 1,
+          "assistant": 7,
+          "idle": 1
+        }
+      },
+      "toolCalls": {
+        "total": 7,
+        "failed": 0,
+        "byName": {
+          "shell": 6,
+          "write": 1
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 3,
+        "failures": 0,
+        "bySubcommand": {
+          "brief": 1,
+          "next": 1,
+          "verify-contract": 1
+        }
+      },
+      "gateEvents": {
+        "total": 0,
+        "byCommand": {},
+        "byGate": {},
+        "byCode": {}
+      },
+      "tokens": {
+        "input": 15905,
+        "output": 1320,
+        "reasoning": 3003,
+        "cacheRead": 71808,
+        "cacheWrite": 0,
+        "total": 92036
+      },
+      "costUsd": 0.00415597,
+      "timing": {
+        "firstMessageMs": 1797706880152,
+        "lastMessageMs": 1797706932105,
+        "observedWallMs": 51953,
+        "modelMs": 51867,
+        "toolBusyMs": 7803
+      }
+    },
+    {
+      "id": "csv-escape_data",
+      "label": "A/B ao vivo: csv-escape (next/apply)",
+      "sessionId": "ses_d70520436ffebtGQGjF7QQh4wK",
+      "session": {
+        "id": "ses_d70520436ffebtGQGjF7QQh4wK",
+        "title": "A/B live data csv",
+        "directory": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json"
+      },
+      "commits": [],
+      "briefBytes": 2273,
+      "window": {
+        "fromMs": 1797706880174,
+        "toMs": 1797706914614,
+        "configuredMs": 34440
+      },
+      "messages": {
+        "userTurns": 1,
+        "assistantSteps": 11,
+        "compactions": 0,
+        "byType": {
+          "user": 1,
+          "assistant": 11,
+          "idle": 1
+        }
+      },
+      "toolCalls": {
+        "total": 16,
+        "failed": 2,
+        "byName": {
+          "shell": 6,
+          "read": 7,
+          "write": 2,
+          "edit": 1
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 5,
+        "failures": 2,
+        "bySubcommand": {
+          "brief": 1,
+          "apply": 3,
+          "verify-contract": 1
+        }
+      },
+      "gateEvents": {
+        "total": 2,
+        "byCommand": {
+          "apply": 2
+        },
+        "byGate": {
+          "contract": 2
+        },
+        "byCode": {
+          "CONTRACT_INVALID": 2
+        }
+      },
+      "tokens": {
+        "input": 13058,
+        "output": 2262,
+        "reasoning": 807,
+        "cacheRead": 124672,
+        "cacheWrite": 0,
+        "total": 140799
+      },
+      "costUsd": 0.00333928,
+      "timing": {
+        "firstMessageMs": 1797706880174,
+        "lastMessageMs": 1797706914614,
+        "observedWallMs": 34440,
+        "modelMs": 34319,
+        "toolBusyMs": 14240
+      }
+    }
+  ]
+}

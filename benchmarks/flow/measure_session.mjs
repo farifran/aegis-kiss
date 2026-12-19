@@ -92,10 +92,11 @@ function addAssistantMetrics(totals, message) {
 
 function classifyAegisInvocation(command) {
   if (typeof command !== 'string' || command.length === 0) return null;
-  const match = command.match(/(?:^|[\s;&|])(?:\.\/aegis|bash\s+\.\/aegis|node\s+lib\/aegis_cli\.mjs)\s+(brief|verify-contract|check|verify-staged|record-review|guard-path|status|clean|init|pre-commit|report|doctor|audit)\b/u);
+  const cli = String.raw`(?:\.\/aegis|bash\s+\.\/aegis|node\s+\S*aegis_cli\.mjs|\S*aegis_cli\.mjs)`;
+  const match = command.match(new RegExp(`(?:^|[\\s;&|])${cli}\\s+(brief|apply|next|verify-contract|check|verify-staged|record-review|guard-path|status|clean|init|pre-commit|report|doctor|audit)\\b`, 'u'));
   if (match) return match[1];
-  if (/(?:^|[\s;&|])(?:\.\/aegis|bash\s+\.\/aegis)\s+["']/u.test(command)) return 'brief';
-  if (/(?:^|[\s;&|])(?:\.\/aegis|bash\s+\.\/aegis|node\s+lib\/aegis_cli\.mjs)(?:\s|$)/u.test(command)) return 'other';
+  if (new RegExp(`(?:^|[\\s;&|])(?:\\.\\/aegis|bash\\s+\\.\\/aegis)\\s+["']`, 'u').test(command)) return 'brief';
+  if (new RegExp(`(?:^|[\\s;&|])${cli}(?:\\s|$)`, 'u').test(command)) return 'other';
   return null;
 }
 
@@ -148,6 +149,7 @@ function buildTaskMetrics(db, sessionId, task) {
   if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || toMs < fromMs) {
     throw new Error(`invalid_task_window:${task.id ?? 'unknown'}`);
   }
+  const session = querySession(db, sessionId);
   const messages = readWindowMessages(db, sessionId, fromMs, toMs);
   const messageTypes = {};
   const totals = {
@@ -174,6 +176,8 @@ function buildTaskMetrics(db, sessionId, task) {
   return {
     id: task.id,
     label: task.label ?? task.id,
+    sessionId,
+    session,
     commits: Array.isArray(task.commits) ? task.commits : [],
     briefBytes: Number.isInteger(task.briefBytes) ? task.briefBytes : null,
     window: { fromMs, toMs, configuredMs: toMs - fromMs },
@@ -203,13 +207,14 @@ function main() {
   const args = parseCliArgs(process.argv.slice(2));
   const planPath = resolve(args.plan);
   const plan = readPlan(planPath);
-  const sessionId = args.session ?? plan.sessionId;
-  if (typeof sessionId !== 'string' || sessionId.length === 0) throw new Error('missing_session');
+  const sessionId = args.session ?? plan.sessionId ?? null;
+  const hasTaskSessions = plan.tasks.every((task) => typeof task.sessionId === 'string' && task.sessionId.length > 0);
+  if ((typeof sessionId !== 'string' || sessionId.length === 0) && !hasTaskSessions) throw new Error('missing_session');
   const dbPath = resolve(args.db ?? defaultDbPath());
   const db = new DatabaseSync(dbPath, { readOnly: true });
   try {
-    const session = querySession(db, sessionId);
-    const tasks = plan.tasks.map((task) => buildTaskMetrics(db, sessionId, task));
+    const session = typeof sessionId === 'string' ? querySession(db, sessionId) : null;
+    const tasks = plan.tasks.map((task) => buildTaskMetrics(db, args.session ?? task.sessionId ?? sessionId, task));
     const output = {
       schema: 'aegis.flow_metrics.v1',
       generatedBy: 'benchmarks/flow/measure_session.mjs',

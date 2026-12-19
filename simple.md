@@ -1164,3 +1164,29 @@ Rodar nova coleta D3 em 2–3 demandas fixas exercitando o fluxo `next`/`apply` 
 - **`[MEDIDO]`** Ambos os fluxos produziram o **mesmo digest semântico** e o mesmo código de falha; em dados o `apply` adiciona field pointer estruturado e grava `contract.json` + `contract.md` canônicos; legado só grava `contract.md`. Dados exige **1 comando adicional** (`apply` + `verify-contract --dry-run` vs só `verify-contract --dry-run`) e o artefato JSON é ~25–30% maior em bytes que o Markdown equivalente; brief é idêntico porque a Fase 1/2 ainda não alterou a seleção.
 - **`[INFERIDO]`** O A/B mecânico não mostra economia de bytes; o ganho esperado de dados é menos retrabalho por erro de campo e menos turnos até o selo. Isso só pode ser medido em **A/B ao vivo** com as fixtures materializadas (`--materialize <task> <dir>`) em sessões frescas, mesmo modelo, legacy vs `next`/`apply`, coletando `gateEvents` + passos/tokens/compactações via `measure_session.mjs`.
 - **`[PROPOSTA]`** Executar esse A/B ao vivo nas 3 fixtures antes de qualquer decisão de poda; até lá, preservar as garantias e não iniciar Fase 3.
+
+---
+
+## 22. A/B ao vivo inicial nas fixtures — `[MEDIDO]` — 19/12/2026
+
+> **Branch `[MEDIDO]`:** `chore/ab-fixtures`; plano `benchmarks/flow/live_ab_tasks.json`, saída `benchmarks/flow/live_ab_metrics.json`, 6 subagentes frescos (um por tarefa/modo) instruídos a gerar brief + contrato/Decision + validação até `dry-run PASS`, parando antes do selo humano e da implementação. Fixtures em `/tmp/aegis-ab-live` (mesmos arquivos/demandas do A/B mecânico). **1 repetição por célula; variação de redação do modelo.**
+
+### 22.1 Números por modo `[MEDIDO]`
+
+| Tarefa | Modo | Passos | Ferramentas | Falhas ferramenta | Input | Output | Raciocínio | Cache read | Custo | GateEvents | Wall |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|
+| `tax-negative` | legado | 6 | 11 | 0 | 8.921 | 1.272 | 1.535 | 66.560 | $0,00258 | 0 | 30,3 s |
+| `tax-negative` | dados | 11 | 15 | 2 | 18.488 | 2.185 | 1.602 | 131.328 | $0,00435 | 2× `CONTRACT_INVALID` (`apply`) | 45,9 s |
+| `slug-normalize` | legado | 5 | 8 | 0 | 15.565 | 1.155 | 2.454 | 44.928 | $0,00371 | 0 | 37,4 s |
+| `slug-normalize` | dados | 10 | 17 | 3 | 25.979 | 2.623 | 1.489 | 113.920 | $0,00536 | 2× `CONTRACT_INVALID` (`apply`) | 44,2 s |
+| `csv-escape` | legado | 7 | 7 | 0 | 15.905 | 1.320 | 3.003 | 71.808 | $0,00416 | 0 | 52,0 s |
+| `csv-escape` | dados | 11 | 16 | 2 | 13.058 | 2.262 | 807 | 124.672 | $0,00334 | 2× `CONTRACT_INVALID` (`apply`) | 34,4 s |
+| **Total** | **legado** | **18** | **26** | **0** | **40.391** | **3.747** | **6.992** | **183.296** | **$0,01044** | **0** | — |
+| **Total** | **dados** | **32** | **48** | **7** | **57.525** | **7.070** | **3.898** | **369.920** | **$0,01306** | **6** | — |
+
+### 22.2 Achados `[MEDIDO]`/`[INFERIDO]`
+
+- **`[MEDIDO]`** Nesta amostra o fluxo de **dados foi pior** no overhead pré-selo: +14 passos (+78%), +22 ferramentas (+85%), +43% de input, +47% de cache read e +25% de custo; todos os 3 subagentes de dados tiveram **2 falhas `CONTRACT_INVALID` no `apply`** (2× `scope deve ser lista`, depois `authorizedFiles` com campo extra `reason`), enquanto o legado passou de primeira por ter o esqueleto Markdown no brief. O `gateEvents` estruturado capturou exatamente essas 6 falhas.
+- **`[INFERIDO]`** A causa provável não é o formato JSON em si, mas a **ausência de schema/esqueleto do Decision no brief/next**: o legado mostra o template Markdown, o fluxo de dados só informa o nome do schema `aegis.contract_semantics.v1`; o modelo adivinha campos e só descobre os nomes/formatos via erro de validação. Sem essa peça, a promessa de “menos retrabalho” não se realiza.
+- **`[INFERIDO]`** Amostra N=1 por célula, tarefas pequenas (brief ~2,3 KB, contratos ~620–890 B) e redação variável do modelo: os digests finais diferem entre modos e não há significância estatística; o resultado é diagnóstico direcional, não veredito final.
+- **Decisão:** **não iniciar poda (Fase 3) agora**. Próximo passo recomendado: expor um **schema/esqueleto compacto do Decision** no `next --json` (e/ou brief) — apenas campos que o modelo preenche, sem derivados — e repetir este A/B ao vivo nas mesmas 3 fixtures; só depois decidir poda ou manter o caminho legado como preferencial.
