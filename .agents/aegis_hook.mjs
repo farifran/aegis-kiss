@@ -2,11 +2,11 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 import process from 'node:process';
 import { injectBrief } from '../lib/lib/brief_injection.mjs';
-import { aegisCommand } from '../lib/lib/command_name.mjs';
 import { evaluateEffectiveContractRisk, readSafeContractText } from '../lib/lib/contract_verifier.mjs';
 import {
   buildPreCompactContext,
   detectHookDialect,
+  evaluatePostCheckDiffReviewGate,
   evaluatePreSealReviewGate,
   evaluateShellSafety,
   extractHookPromptText,
@@ -134,13 +134,12 @@ const editToolNames = new Set([
 ]);
 const opencodeReviewerCmdPattern = /\bopencode\b[\s\S]*--agent(?:=|\s+)['"]?reviewer\b/u;
 
-function inspectTurnReviewState(transcriptPath, repoRoot, sourceRoots) {
+function inspectTurnReviewState(transcriptPath, repoRoot) {
   if (typeof transcriptPath !== 'string' || !transcriptPath.trim() || !existsSync(transcriptPath)) return null;
   try {
     const rawLines = readFileSync(transcriptPath, 'utf8').trim().split('\n');
     let ranReviewer = false;
     let editedContract = false;
-    let editedProduct = false;
     for (let i = rawLines.length - 1; i >= 0; i -= 1) {
       let entry;
       try { entry = JSON.parse(rawLines[i]); } catch { continue; }
@@ -155,11 +154,10 @@ function inspectTurnReviewState(transcriptPath, repoRoot, sourceRoots) {
           if (typeof target !== 'string' || !target.trim()) continue;
           const rel = normalizeRepoRelativePath(repoRoot, target);
           if (rel === '.harness/runtime/contract.md') editedContract = true;
-          else if (rel && isInsideProductRoots(rel, sourceRoots)) editedProduct = true;
         }
       }
     }
-    return { ranReviewer, editedContract, editedProduct };
+    return { ranReviewer, editedContract };
   } catch {
     return null;
   }
@@ -174,16 +172,12 @@ function maybeRequireOpencodeReview(p, stage, ctx, precomputedState = undefined)
   const { risk, error } = evaluateEffectiveContractRisk({ markdown: contractRead.text, repositoryRoot: ctx.repoRoot });
   if (risk !== 'high' && !error) return null;
   const state = precomputedState === undefined
-    ? inspectTurnReviewState(p?.transcriptPath, ctx.repoRoot, resolveSourceRoots(ctx.repoRoot))
+    ? inspectTurnReviewState(p?.transcriptPath, ctx.repoRoot)
     : precomputedState;
   if (!state || state.ranReviewer) return null;
   if (stage === 'S4.1' && state.editedContract) {
     const fixHint = 'Siga a skill opencode-reviewer e execute a auditoria S4.1 (~/.opencode/bin/opencode run --agent reviewer --archived --auto ...) antes de pedir o selo humano.';
     return `[AEGIS][REVIEW] [OPENCODE_REVIEW_REQUIRED] Contrato de risco alto criado/editado pré-selo sem auditoria S4.1 de reviewer independente neste turno. | Ação: ${fixHint}`;
-  }
-  if (stage === 'S4.2' && state.editedProduct) {
-    const fixHint = `Siga a skill opencode-reviewer e execute a auditoria S4.2 (~/.opencode/bin/opencode run --agent reviewer --archived --auto ...) sobre o git diff e testes (reexecute ${aegisCommand} check se ajustar algo).`;
-    return `[AEGIS][REVIEW] [OPENCODE_DIFF_REVIEW_REQUIRED] Código alterado sob contrato selado de risco alto sem auditoria S4.2 de reviewer independente neste turno. | Ação: ${fixHint}`;
   }
   return null;
 }
@@ -195,12 +189,25 @@ function evaluatePreSealStopReason(p, ctx) {
     reviewStampPath: ctx.paths.reviewStampPath,
   });
   if (reviewGate.ok) return null;
-  const turnState = inspectTurnReviewState(p?.transcriptPath, ctx.repoRoot, resolveSourceRoots(ctx.repoRoot));
+  const turnState = inspectTurnReviewState(p?.transcriptPath, ctx.repoRoot);
   if (turnState) {
     return maybeRequireOpencodeReview(p, 'S4.1', ctx, turnState);
   }
   const code = reviewGate.code ?? 'INDEPENDENT_REVIEW_REQUIRED';
   return `[AEGIS][REVIEW] [${code}] ${reviewGate.reason}${reviewGate.fixHint ? ` | Ação: ${reviewGate.fixHint}` : ''}`;
+}
+
+function evaluatePostCheckStopReason(ctx) {
+  const gate = evaluatePostCheckDiffReviewGate({
+    repositoryRoot: ctx.repoRoot,
+    contractPath: ctx.paths.contractMdPath,
+    contractVerifiedPath: ctx.paths.contractVerifiedPath,
+    lastCheckPath: ctx.paths.lastCheckPath,
+    diffReviewStampPath: ctx.paths.diffReviewStampPath,
+  });
+  if (gate.ok) return null;
+  const code = gate.code ?? 'DIFF_REVIEW_REQUIRED';
+  return `[AEGIS][REVIEW] [${code}] ${gate.reason}${gate.fixHint ? ` | Ação: ${gate.fixHint}` : ''}`;
 }
 
 function handleStop(p, ctx) {
@@ -223,7 +230,7 @@ function handleStop(p, ctx) {
     contractVerifiedPath: ctx.paths.contractVerifiedPath,
     stampPath: ctx.paths.lastCheckPath,
   })) {
-    return emit(formatStopResponse(ctx.dialect, { reason: maybeRequireOpencodeReview(p, 'S4.2', ctx) }));
+    return emit(formatStopResponse(ctx.dialect, { reason: evaluatePostCheckStopReason(ctx) }));
   }
   const checkRes = runStopCheck({
     repositoryRoot: ctx.repoRoot,
@@ -233,7 +240,7 @@ function handleStop(p, ctx) {
   if (!checkRes.ok) {
     return emit(formatStopResponse(ctx.dialect, { reason: checkRes.reason }));
   }
-  return emit(formatStopResponse(ctx.dialect, { reason: maybeRequireOpencodeReview(p, 'S4.2', ctx) }));
+  return emit(formatStopResponse(ctx.dialect, { reason: evaluatePostCheckStopReason(ctx) }));
 }
 
 function handleUserPromptSubmit(p, ctx) {
