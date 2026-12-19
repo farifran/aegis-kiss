@@ -1,0 +1,231 @@
+{
+  "schema": "aegis.flow_metrics.v1",
+  "generatedBy": "benchmarks/flow/measure_session.mjs",
+  "source": {
+    "db": "/Users/rafaelfarias/.local/share/opencode/opencode.db",
+    "session": {
+      "id": "ses_d73a8001cffdnaUqyqeB9S09cT",
+      "title": "Aegis com fluxo guiado por dados",
+      "directory": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json"
+    },
+    "plan": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json/benchmarks/flow/phase2_tasks.json",
+    "planSchema": "aegis.flow_plan.v1"
+  },
+  "tasks": [
+    {
+      "id": "gate_event_instrumentation",
+      "label": "Instrumentação de gateEvents estruturados para falhas de validação",
+      "commits": [
+        "b74408c",
+        "36e7479"
+      ],
+      "briefBytes": 7861,
+      "window": {
+        "fromMs": 1797696583908,
+        "toMs": 1797698211630,
+        "configuredMs": 1627722
+      },
+      "messages": {
+        "userTurns": 2,
+        "assistantSteps": 28,
+        "compactions": 0,
+        "byType": {
+          "user": 2,
+          "assistant": 28,
+          "idle": 3,
+          "synthetic": 1
+        }
+      },
+      "toolCalls": {
+        "total": 46,
+        "failed": 1,
+        "byName": {
+          "shell": 21,
+          "write": 3,
+          "edit": 22
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 5,
+        "failures": 0,
+        "bySubcommand": {
+          "brief": 1,
+          "verify-contract": 1,
+          "check": 1,
+          "verify-staged": 1,
+          "clean": 1
+        }
+      },
+      "gateEvents": {
+        "total": 0,
+        "byCommand": {},
+        "byGate": {},
+        "byCode": {}
+      },
+      "tokens": {
+        "input": 49594,
+        "output": 17440,
+        "reasoning": 12451,
+        "cacheRead": 16422144,
+        "cacheWrite": 0,
+        "total": 16501629
+      },
+      "costUsd": 0.0597121,
+      "timing": {
+        "firstMessageMs": 1797696583908,
+        "lastMessageMs": 1797697352058,
+        "observedWallMs": 768150,
+        "modelMs": 309212,
+        "toolBusyMs": 189484
+      }
+    },
+    {
+      "id": "phase2_next_apply",
+      "label": "Fase 2 mínima: next como projeção do trust_state e apply de Decision JSON",
+      "commits": [
+        "f773d48",
+        "a9e5285"
+      ],
+      "briefBytes": 7851,
+      "window": {
+        "fromMs": 1797698211631,
+        "toMs": 1797702840582,
+        "configuredMs": 4628951
+      },
+      "messages": {
+        "userTurns": 3,
+        "assistantSteps": 52,
+        "compactions": 0,
+        "byType": {
+          "user": 3,
+          "assistant": 52,
+          "idle": 6,
+          "synthetic": 3
+        }
+      },
+      "toolCalls": {
+        "total": 66,
+        "failed": 3,
+        "byName": {
+          "shell": 39,
+          "question": 1,
+          "write": 3,
+          "edit": 23
+        }
+      },
+      "questions": 1,
+      "aegis": {
+        "invocations": 11,
+        "failures": 1,
+        "bySubcommand": {
+          "brief": 1,
+          "verify-contract": 4,
+          "status": 1,
+          "check": 3,
+          "verify-staged": 1,
+          "clean": 1
+        }
+      },
+      "gateEvents": {
+        "total": 3,
+        "byCommand": {
+          "verify-contract": 1,
+          "check": 2
+        },
+        "byGate": {
+          "contract": 1,
+          "check": 2
+        },
+        "byCode": {
+          "CONTRACT_MISSING_FILE_REF": 1,
+          "TESTS_FAILED": 2
+        }
+      },
+      "tokens": {
+        "input": 77312,
+        "output": 22801,
+        "reasoning": 31236,
+        "cacheRead": 33459840,
+        "cacheWrite": 0,
+        "total": 33591189
+      },
+      "costUsd": 0.11551879,
+      "timing": {
+        "firstMessageMs": 1797698211631,
+        "lastMessageMs": 1797701510844,
+        "observedWallMs": 3299213,
+        "modelMs": 1499710,
+        "toolBusyMs": 1094513
+      }
+    },
+    {
+      "id": "flow_guidance_brief_agents",
+      "label": "Orientação next/apply no brief e no AGENTS gerado pelo init",
+      "commits": [
+        "68ae36a",
+        "1f70b63"
+      ],
+      "briefBytes": 7872,
+      "window": {
+        "fromMs": 1797702840583,
+        "toMs": 1797703982082,
+        "configuredMs": 1141499
+      },
+      "messages": {
+        "userTurns": 2,
+        "assistantSteps": 25,
+        "compactions": 0,
+        "byType": {
+          "user": 2,
+          "assistant": 25,
+          "idle": 3,
+          "synthetic": 1,
+          "system": 1
+        }
+      },
+      "toolCalls": {
+        "total": 32,
+        "failed": 0,
+        "byName": {
+          "shell": 21,
+          "write": 2,
+          "edit": 9
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 4,
+        "failures": 0,
+        "bySubcommand": {
+          "brief": 1,
+          "verify-contract": 1,
+          "check": 1,
+          "verify-staged": 1
+        }
+      },
+      "gateEvents": {
+        "total": 0,
+        "byCommand": {},
+        "byGate": {},
+        "byCode": {}
+      },
+      "tokens": {
+        "input": 37207,
+        "output": 8641,
+        "reasoning": 8336,
+        "cacheRead": 17489792,
+        "cacheWrite": 0,
+        "total": 17543976
+      },
+      "costUsd": 0.05458932,
+      "timing": {
+        "firstMessageMs": 1797702840583,
+        "lastMessageMs": 1797703555593,
+        "observedWallMs": 715010,
+        "modelMs": 236125,
+        "toolBusyMs": 108092
+      }
+    }
+  ]
+}

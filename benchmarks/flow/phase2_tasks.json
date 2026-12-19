@@ -1,0 +1,33 @@
+{
+  "schema": "aegis.flow_plan.v1",
+  "sessionId": "ses_d73a8001cffdnaUqyqeB9S09cT",
+  "tasks": [
+    {
+      "id": "gate_event_instrumentation",
+      "label": "Instrumentação de gateEvents estruturados para falhas de validação",
+      "fromMs": 1797696583908,
+      "toMs": 1797698211630,
+      "briefBytes": 7861,
+      "commits": ["b74408c", "36e7479"],
+      "note": "Primeira coleta após instrumentação; inclui selo humano e falhas estruturadas no transcript."
+    },
+    {
+      "id": "phase2_next_apply",
+      "label": "Fase 2 mínima: next como projeção do trust_state e apply de Decision JSON",
+      "fromMs": 1797698211631,
+      "toMs": 1797702840582,
+      "briefBytes": 7851,
+      "commits": ["f773d48", "a9e5285"],
+      "note": "Inclui dois turnos de selo e uma falha de check por tamanho de aegis_cli, corrigida por refatoração."
+    },
+    {
+      "id": "flow_guidance_brief_agents",
+      "label": "Orientação next/apply no brief e no AGENTS gerado pelo init",
+      "fromMs": 1797702840583,
+      "toMs": 1797703982082,
+      "briefBytes": 7872,
+      "commits": ["68ae36a", "1f70b63"],
+      "note": "Inclui selo humano; demanda guiada pelo fluxo atualizado."
+    }
+  ]
+}

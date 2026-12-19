@@ -1127,3 +1127,22 @@ Conectar `brief`/`AGENTS.md`/prompt de IDE ao `next`/`apply` (instrução curta:
 ### 19.3 Próximo passo `[PROPOSTA]`
 
 Rodar nova coleta D3 em 2–3 demandas fixas exercitando o fluxo `next`/`apply` + `gateEvents` e comparar com o baseline da seção 16 antes de decidir poda.
+
+---
+
+## 20. Segunda coleta D3 — pós-instrumentação e Fase 2 mínima — `[MEDIDO]` — 19/12/2026
+
+> **Branch `[MEDIDO]`:** `chore/flow-phase2-metrics`; plano congelado `benchmarks/flow/phase2_tasks.json` e saída `benchmarks/flow/phase2_metrics.json` gerados pelo mesmo `measure_session.mjs` (sessão `ses_d73a8001cffdnaUqyqeB9S09cT`).
+
+### 20.1 Números por tarefa `[MEDIDO]`
+
+| Tarefa | Brief (B) | Passos | Ferramentas (falhas) | Turnos | Compact. | Input | Output | Raciocínio | Cache read | Custo | GateEvents | Wall |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|
+| Instrumentação gateEvents | 7.861 | 28 | 46 / 1 | 2 | 0 | 49.594 | 17.440 | 12.451 | 16,42 M | $0,0597 | 0 | 768 s |
+| Fase 2 mínima (`next`/`apply`) | 7.851 | 52 | 66 / 3 | 3 | 0 | 77.312 | 22.801 | 31.236 | 33,46 M | $0,1155 | **3** (`verify-contract`: 1 `CONTRACT_MISSING_FILE_REF`; `check`: 2 `TESTS_FAILED`) | 3.299 s |
+| Brief/AGENTS → `next`/`apply` | 7.872 | 25 | 32 / 0 | 2 | 0 | 37.207 | 8.641 | 8.336 | 17,49 M | $0,0546 | 0 | 715 s |
+
+- **`[MEDIDO]`** A instrumentação funcionou: a coleta da Fase 2 extraiu 3 `gateEvents` estruturados das falhas reais (typo de contrato e dois checks falhos), ausentes quando os gates passaram. `gateEvents` não existia no baseline histórico (seção 16) e agora é contável.
+- **`[MEDIDO]`** Todos os briefs ficaram abaixo do teto global (7.851–7.872 B; baseline tinha 15.177/12.683 B nas duas primeiras tarefas). O Wall da Fase 2 inclui ~77 min de parede com pausa/espera humana; não é tempo ativo.
+- **`[INFERIDO]`** Esta coleta é de **demandas diferentes** das da seção 16 (tarefas menores, sem experimentos extensos de ranking) e não constitui A/B controlado; os números menores de passos/tokens não podem ser atribuídos só à Fase 2. Para decisão de poda, ainda falta um A/B com as mesmas tarefas ou fixtures reproduzíveis nos dois fluxos.
+- **Próximo passo `[PROPOSTA]`:** definir 2–3 demandas reproduzíveis (fixtures/tarefas de mesmo escopo) para A/B do fluxo legado vs `next`/`apply`, usando `gateEvents` + tokens/passos; só então decidir Fase 3 (poda).

@@ -23,3 +23,5 @@ Opções: `--session <id>` sobrescreve a sessão do plano; `--db <path>` sobresc
 ## Baseline incluído
 
 `baseline_tasks.json` fixa três demandas reais executadas em 19/12/2026 no worktree `aegis-contract-json` (sessão `ses_d73a8001cffdnaUqyqeB9S09cT`), com commits de referência e `briefBytes` observados. `baseline_metrics.json` é a saída congelada do script.
+
+`phase2_tasks.json`/`phase2_metrics.json` registram a segunda coleta (instrumentação gateEvents, Fase 2 mínima e orientação brief/AGENTS), agora com contagem de `gateEvents`; as tarefas são diferentes do baseline e não formam A/B controlado.
