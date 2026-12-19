@@ -1240,3 +1240,16 @@ Rodar nova coleta D3 em 2–3 demandas fixas exercitando o fluxo `next`/`apply` 
 - **`[MEDIDO]`** Ainda assim, no pré-selo de tarefas médias os dados ficaram **piores em overhead**: +30% passos, +16% ferramentas, +18% input, +103% raciocínio, +43% cache read e +32% custo médio; `invoice-total` dados teve menos input bruto em uma média mas mais passos/raciocínio/custo. O legado venceu em ambos os cenários.
 - **`[INFERIDO]`** A hipótese de que “schema faltante era a causa principal” foi confirmada para as falhas de validação, mas **não** se traduziu em menos turnos/tokens: o fluxo de dados adiciona `next`/`apply` + cópia do template + render canônico, e em tarefas pequenas/médias esse custo fixo supera o ganho. O ganho de dados, se existir, deve aparecer em contratos maiores/com mais retrabalho ou com host que limpe o contexto pós-selo — não demonstrado aqui.
 - **Decisão:** **não podar e não trocar o fluxo padrão**; manter o caminho legado como preferencial e `next`/`apply` como caminho opt-in, sem iniciar Fase 3. Se quiser insistir em dados, o próximo passo seria medir também implementação pós-selo (exige selo humano/TTY) e tarefas com contratos maiores; caso contrário, congelar o redesign neste patamar e focar em ganhos independentes (brief/discovery/qualidade do gate).
+
+---
+
+## 25. Correção fail-closed do `report` em drift local pós-commit — `[MEDIDO]` — 19/12/2026
+
+> **Branch `[MEDIDO]`:** `fix/report-drift-freshness`, commit `5c7092b`; contrato selado (`aegis.contract_semantics.v1`, digest `642f8548c7952b612d38b0c08971863852e4e5834d646a91fb43ab49a8cd2ff9`), risco normal; `./aegis check` PASS (6 arquivos de teste, **243 casos PASS**) e `./aegis verify-staged` PASS.
+
+### 25.1 Achado e correção `[MEDIDO]`
+
+- **Achado reproduzido `[MEDIDO]`:** após check selado e commit em HEAD, editar `src/calc.mjs` sem commit deixava `./aegis report --json` com `workingTreeClean: false`, mas `trust.mechanical.check: VERIFIED`, `trust.overall: VERIFIED` e `scenarioTrace` antigo preservado. O ramo pós-commit de `evaluateReportCheckComponent` comparava `last-check.treeSha` com `HEAD^{tree}` e digests de contrato/arquitetura, mas ignorava alterações locais no working tree.
+- **Correção `[MEDIDO]`:** `lib/lib/trust_state.mjs` passou a exigir `isReportWorktreeClean(repositoryRoot)` (`listCheckWorktreePaths` de `git_tree.mjs` sem caminhos fora de `.harness/runtime/`) no ramo `treeMatchesHead === true`; com drift local ou falha de leitura Git, o fallback fail-closed retorna `check`/`overall` `STALE` e `scenarioTrace: null`.
+- **Testes `[MEDIDO]`:** nova suíte `lib/substrates/test/suites/report_drift.test.mjs` (registrada em `test_discovery_and_cli.test.mjs`): `AC-1` report pós-commit limpo mantém `VERIFIED`/trace; `AC-2` edição local pós-commit vira `STALE` e limpa trace; `AC-3` arquivo não rastreado vira `STALE`/trace nulo e remoção restaura `VERIFIED`. O contrato inicial autorizava só `phase4_trust_and_seal.mjs` e o check bloqueou com `TEST_COVERAGE_OR_INTEGRITY_FAILED` porque `suites/*.mjs` não casa com `*.test.*`; o contrato foi refeito com suíte `.test.mjs` dedicada e re-selado antes da implementação.
+- **Escopo preservado `[MEDIDO]`:** modos `status`/`guard`, schema `aegis.report.v1` e formato de `last-check.json` inalterados; nenhuma poda do redesign; caminho legado e `next`/`apply` seguem preservados.
