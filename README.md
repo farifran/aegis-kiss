@@ -38,8 +38,8 @@ Quando o alvo já é conhecido ou a tarefa é trivial, **o Aegis se retira**: o 
 Foco de linguagens: **TypeScript/JavaScript e Python** com parser oficial e degradação explícita nas demais.
 
 1. **Antes da IA pensar (`./aegis brief`):** analisa o código via TypeScript Compiler API / Python `ast`, injeta 100% das regras compactas de [`ARCHITECTURE.md`](ARCHITECTURE.md), fixa `baseCommitSha` e gera `.harness/runtime/brief.md` numerado (teto 8 KB, 1–2 arquivos de maior confiança, imports diretos de 1 salto com `tsconfig` `paths`, chamadores semânticos, testes relacionados, comandos/setup locais e mapa topográfico sob silêncio léxico).
-2. **Antes de codar (`./aegis verify-contract`):** valida mecanicamente `.harness/runtime/contract.md` (seções obrigatórias, fronteira de produto, regras `[hard]` de `ARCHITECTURE.md`, zero pendências, `path:Ln-Lm` + símbolos reais e cenários `Dado / Quando / Então` com ID único `AC-1..N`). A IA valida rascunhos com `--dry-run` (suporta `--json` com `code` + `fixHint`); o humano sela rodando `./aegis verify-contract` no terminal, gravando `contract-verified.json` ancorado em `baseCommitSha`, `AC-*` e digest de `ARCHITECTURE.md` (remover `AC-N` exige `- Aposenta AC-N: <motivo>` em `## Decisões`).
-3. **Depois da implementação (`./aegis check`):** valida escopo git ancorado em `baseCommitSha` (bloqueia alterações fora da fronteira, `amend`/`rebase`, symlinks, renames e exclusão de testes alheios), `DEPENDENCY-FREEZE`, `diff_guard` AST (bloqueia supressões cegas), `tsc --noEmit`, `eslint` universal ou `lintCommand` + `eslint_diff` nas linhas novas, checagens estáticas (imports não declarados + segredos) e suíte de testes estruturada (bloqueia `.only`, `skip`/`todo`, testes ocos, tautologias e exige 1 teste folha aprovado distinto por `AC-1..N`), gravando `last-check.json` com mapa `AC → teste` exposto no `status` enquanto fresco.
+2. **Antes de codar (`./aegis verify-contract`):** valida mecanicamente `.harness/runtime/contract.md` (seções obrigatórias, fronteira de produto, regras `[hard]` de `ARCHITECTURE.md`, zero pendências, paths/símbolos AST reais — sem congelar faixas de linha — e cenários `Dado / Quando / Então` com ID único `AC-1..N`). A IA valida rascunhos com `--dry-run` (em `--json`, inclui `code`, `fixHint` e envelope `{ state, allowedWrites, nextAction }`); o humano sela rodando `./aegis verify-contract` diretamente em um terminal interativo (TTY + confirmação `[s/N]`), gravando `contract-verified.json` v2 ancorado no `contractSemanticDigest`, `baseCommitSha`, `AC-*` e digest de `ARCHITECTURE.md` (remover `AC-N` exige `- Aposenta AC-N: <motivo>` em `## Decisões`). Em risco `normal`, `record-review PASS` é dispensado (`NOT_REQUIRED`); em risco `alto`, exige reviewer independente (`S4.1`).
+3. **Depois da implementação (`./aegis check`):** valida escopo git ancorado em `baseCommitSha` (bloqueia alterações fora da fronteira, `amend`/`rebase`, symlinks, renames e exclusão de testes alheios), `DEPENDENCY-FREEZE`, `diff_guard` AST (bloqueia supressões cegas), `tsc --noEmit`, `eslint` universal ou `lintCommand` + `eslint_diff` nas linhas novas, checagens estáticas (imports não declarados + segredos) e suíte de testes estruturada (bloqueia `.only`, `skip`/`todo`, testes ocos, tautologias e exige 1 teste folha aprovado distinto por `AC-1..N`), usando bracket pré/pós com `treeSha` oficial do Git em diretório de objetos temporário e gravando `last-check.json` v3 (`scenarioTrace` + `treeSha`). Em risco `alto`, registre a auditoria S4.2 do diff com `./aegis record-review --stage S4.2 PASS --reviewer <id> --review-digest <sha256>`.
 
 ---
 
@@ -62,14 +62,14 @@ Foco de linguagens: **TypeScript/JavaScript e Python** com parser oficial e degr
 ./aegis --issue 42                                      # ou arquivo local .md
 
 # 2. A IA lê brief.md, pergunta só lacunas materiais/conflitos, escreve contract.md (~1 página),
-#    faz revisão proporcional (normal: auto-revisão; alto/ambíguo: reviewer independente) e valida:
-./aegis verify-contract --dry-run && ./aegis record-review PASS
+#    faz revisão proporcional (normal: auto-revisão; alto: reviewer independente + record-review PASS) e valida:
+./aegis verify-contract --dry-run
 
-# 3. Selo humano no terminal (nunca auto-carimbado pela IA; destrava guard-path):
+# 3. Selo humano no terminal interativo (TTY + confirmação [s/N]; nunca auto-carimbado pela IA):
 ./aegis verify-contract
 # Dica: após selar, rode /compact (ou nova conversa lendo contract.md) para limpar o contexto.
 
-# 4. Após implementar testes + código, feche num comando:
+# 4. Após implementar testes + código, feche num comando (em risco alto, registre S4.2 antes do commit):
 git add -- <autorizados> && ./aegis check && ./aegis verify-staged
 ```
 
@@ -83,17 +83,17 @@ git add -- <autorizados> && ./aegis check && ./aegis verify-staged
 ./aegis init --dry-run --json            # Inspeciona o repo (0 tokens) e emite plano + questions
 ./aegis init --yes [--git-hook]          # Gera project.json, ARCHITECTURE.md, bloco AGENTS.md e shim da IDE
 ./aegis brief "<demanda>" [--json]       # Gera .harness/runtime/brief.md (atalho: ./aegis "<demanda>")
-./aegis verify-contract [--dry-run] [--json]  # Valida rascunho ou grava selo humano (code + fixHint no --json)
-./aegis record-review PASS|SKIP [--reviewer id --review-digest sha256]  # Carimbo S4.1
-./aegis check [--json]                   # Gate mecânico completo (escopo, diff-guard, tsc, lint, AST, testes)
+./aegis verify-contract [--dry-run] [--json]  # Valida rascunho ou sela no terminal (TTY + [s/N]; envelope HATEOAS no --json)
+./aegis record-review PASS|SKIP [--stage S4.1|S4.2] [--reviewer id --review-digest sha256] [--json]  # Atestado S4.1 (contrato) ou S4.2 (diff/treeSha)
+./aegis check [--json]                   # Gate mecânico completo (escopo, diff-guard, tsc, lint, AST, testes, treeSha)
 ./aegis check --allow src/a.ts           # Modo rápido (bug trivial) sem exigir contract.md
 ./aegis check --allow-outside arquivo    # Exceção humana explícita fora da fronteira de produto
 ./aegis check --targeted                 # Roda só testes afetados pelo diff (declara pulados; não grava carimbo)
 ./aegis verify-staged [--json]           # Confere se o index staged corresponde exatamente ao último check PASS
 ./aegis pre-commit [--json]              # Gate seguro para .git/hooks/pre-commit (libera sem contrato ativo)
-./aegis report [--json]                  # Resumo auditável pós-commit (HEAD + carimbos locais)
+./aegis report [--json|--markdown|--explain]  # Resumo pós-commit (VERIFIED mecânico vs ATTESTED local; Opção A / LOCAL_NON_DRIFT)
 ./aegis guard-path <alvo> [--json]       # Exit 0 só se a IA puder editar o caminho (hooks PreToolUse)
-./aegis status [--audit]                 # Estado atual, scenarioTrace fresco, diagnósticos e auditoria opcional
+./aegis status [--audit|--explain]       # Estado derivado, confiança VERIFIED/ATTESTED, árvore --explain e diagnósticos
 ./aegis doctor [--json]                  # Valida ambiente, .gitignore, adaptadores e hooks (0 tokens)
 ./aegis clean                            # Limpa .harness/runtime/ (preserva produto e .harness/config/)
 ./aegis help                             # Lista completa de comandos e flags (fonte da verdade)
@@ -128,7 +128,7 @@ Exemplo no **Antigravity** ([`.agents/hooks.json`](.agents/hooks.json) + [`.agen
 }
 ```
 
-- **Modelo de ameaça:** `guard-path` (`PreToolUse`) é o controle **preventivo**; `check` (`Stop` / `verify-staged` / `git pre-commit`) é o controle **detetivo** contra edições via shell, commits antecipados e regressões de teste.
+- **Modelo de ameaça (Opção A — `LOCAL_NON_DRIFT`):** `guard-path` (`PreToolUse`) é o controle **preventivo**; `check` (`Stop` / `verify-staged` / `git pre-commit`) é o controle **detetivo** contra edições via shell, commits antecipados e regressões de teste. Provas mecânicas (`check` com `treeSha`) são rotuladas `VERIFIED`; selo humano (TTY + `[s/N]`) e revisões `S4.1`/`S4.2` são rotulados explicitamente como `ATTESTED` (escopo `LOCAL_NON_DRIFT`, sem fingir prova adversarial — que pertence ao CI + aprovação no PR).
 - **Git pre-commit opcional (`.git/hooks/pre-commit`):** `if [ -f .harness/runtime/contract.md ]; then exec ./aegis pre-commit; fi` *(prevenção local contra esquecimento; não bloqueia commits sem contrato ativo nem `--allow`; autoridade adversarial fica no CI).*
 - **Raízes e Python:** autodetecta `src/`, `app/`, `lib/` (ou `AEGIS_SRC_DIRS=...`). Python usa `ast` da stdlib (`python3`, sem `typescript` nem deps novas) e comandos declarados em `.harness/config/project.json` (`testCommand`, `lintCommand`, `typecheckCommand`; `null` desabilita explicitamente).
 - **Portabilidade de Lint:** omita `lintCommand` para rodar [`eslint.config.js`](eslint.config.js) universal sobre 100% das raízes; defina `lintCommand` em projetos *brownfield* para manter seu linter legado + `eslint_diff` apenas nas linhas novas; defina `lintCommand: null` para desabilitar.

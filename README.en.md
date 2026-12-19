@@ -41,13 +41,16 @@ the `init` preview and `status` diagnostics — never an automatic update.
 ```bash
 aegis brief "<demand>"          # compact brief in .harness/runtime/brief.md
 # write .harness/runtime/contract.md, review proportionally to risk:
-aegis verify-contract --dry-run && aegis record-review PASS
-aegis verify-contract           # human seal, in the terminal
-aegis check                     # full mechanical gate; writes the pass stamp
-aegis verify-staged             # staged index == last approved check
+# (normal: self-review; high: independent reviewer + aegis record-review PASS --reviewer <id> --review-digest <sha256>)
+aegis verify-contract --dry-run # validates draft (no seal written)
+aegis verify-contract           # human seal in an interactive terminal (TTY + [s/N])
+aegis check                     # full mechanical gate; writes treeSha-bound pass stamp
+# high risk only: aegis record-review --stage S4.2 PASS --reviewer <id> --review-digest <sha256>
+aegis verify-staged             # staged index == last approved check treeSha
 aegis pre-commit                # safe git pre-commit gate (allows non-contract commits)
+aegis status [--explain]        # derived state, VERIFIED vs ATTESTED trust tree
 aegis doctor                    # read-only health check for env, adapters, and hooks
-aegis report                    # post-commit audit summary (HEAD + stamps)
+aegis report [--explain]        # post-commit audit summary (Option A / LOCAL_NON_DRIFT)
 ```
 
 `aegis check --targeted` runs only tests affected by the diff and declares
@@ -56,9 +59,10 @@ committing. Trivial, well-specified changes can skip the contract with
 `aegis check --allow <files>`.
 
 High-risk contracts require an independent reviewer identity plus a review
-digest. Without an IDE subagent, `tools/external-reviewer.mjs` (optional,
+digest for both S4.1 (`record-review PASS`) and post-check S4.2 (`record-review --stage S4.2 PASS`, bound to the verified `treeSha`). Normal-risk contracts skip mandatory `record-review PASS`. Without an IDE subagent, `tools/external-reviewer.mjs` (optional,
 outside the core) queries any OpenAI-compatible endpoint, including local
 Ollama, and prints only `{reviewerId, verdict, reviewDigest}`.
+Trust surfaces distinguish mechanical proofs (`VERIFIED`) from human/review attestations (`ATTESTED`) under Option A (`LOCAL_NON_DRIFT`), leaving adversarial enforcement to CI + PR review.
 See [docs/contrato-risco-alto.md](docs/contrato-risco-alto.md) for adversarial
 and mutation-style guidance when writing high-risk scenarios.
 
