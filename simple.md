@@ -1037,3 +1037,25 @@ Ranking melhorado e travado por teste de regressão; decisões D1/D3/D4 seguem p
 ### 15.3 Próximo passo `[PROPOSTA]`
 
 Executar o protocolo D3: medir 2–3 demandas fixas no fluxo atual (passos, ferramentas, falhas de validação, compactações, tokens com tokenizer declarado) antes de decidir Fase 2 (`Decision`/`apply`/`next`) ou poda.
+
+---
+
+## 16. Baseline de fluxo D3 — `[MEDIDO]` — 19/12/2026
+
+> **Ferramenta `[MEDIDO]`:** `benchmarks/flow/measure_session.mjs` (Node ESM + `node:sqlite` read-only, zero dependências novas), plano congelado `benchmarks/flow/baseline_tasks.json` (3 demandas reais, sessão `ses_d73a8001cffdnaUqyqeB9S09cT`, worktree `aegis-contract-json`) e saída `benchmarks/flow/baseline_metrics.json`. Protocolo documentado em `benchmarks/flow/README.md`.
+
+### 16.1 Números por tarefa `[MEDIDO]`
+
+| Tarefa | Brief (B) | Passos assistente | Ferramentas (total / falhas) | Turnos usuário (selo) | Compactações | Tokens input | Output | Raciocínio | Cache read | Custo provedor | Wall (proxy) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Fase 1 KISS (contract.json/render) | 15.177 | 64 | 98 / 1 | 2 | 0 | 145.431 | 35.135 | 44.645 | 16.966.784 | $0,0965 | ~20m06s |
+| Ranking do discovery | 12.683 | 70 | 88 / 1 | 2 | 0 | 141.402 | 25.861 | 47.057 | 28.412.672 | $0,1202 | ~34m35s |
+| D1 teto global do brief | 7.852 | 37 | 48 / 2 | 3 | 0 | 62.897 | 16.109 | 21.348 | 18.361.472 | $0,0696 | ~22m44s |
+
+- **Ferramentas `[MEDIDO]`:** dominadas por `shell` (59, 67 e 30 chamadas), `edit` (36, 17 e 15) e `write` (3, 3 e 2); `question` apareceu em 2 das 3 tarefas. `aegis` comandos detectados por tarefa: 5, 7 e 6 invocações.
+- **Leitura `[INFERIDO]`:** custo de entrada é ~99% cache read; saída+raciocínio somam 79,8 mil / 72,9 mil / 37,5 mil tokens; o preâmbulo/negociação e a exploração via shell continuam dominando o custo não-cache; nenhuma compactação ocorreu nessas janelas, mas o cache read por tarefa (17–28 M) mostra o peso do contexto acumulado. D1 reduziu o brief de 15,2 KB/12,7 KB para 7,9 KB na terceira tarefa, mas a amostra é pequena e heterogênea (não é A/B).
+- **Lacunas `[LACUNA]`:** falhas de validação em prosa (`[AEGIS][CHECK] FAIL` etc.) não são estruturadas no transcript e ficam contadas só por exit/status de ferramenta; tempo ativo de modelo/humano e tokens de artefato por tokenizer declarado ainda dependem de instrumentação dedicada; `observedWallMs` inclui espera humana/ociosidade.
+
+### 16.2 Próximo passo `[PROPOSTA]`
+
+Usar este baseline para qualquer comparação futura de Fase 2/poda com as mesmas demandas fixas (ou equivalentes), mesmo modelo e registro de SHA/janela; antes de novas camadas, instrumentar de forma estruturada as falhas de validação do Aegis (evento por comando/gate) para fechar a lacuna de contagem.

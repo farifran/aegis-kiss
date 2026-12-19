@@ -1,0 +1,25 @@
+# Flow Metrics (D3)
+
+Medição read-only do fluxo real via banco local do OpenCode (`~/.local/share/opencode/opencode.db`), usando `node:sqlite` (zero dependências novas).
+
+## Uso
+
+```bash
+node benchmarks/flow/measure_session.mjs \
+  --plan benchmarks/flow/baseline_tasks.json \
+  --out benchmarks/flow/baseline_metrics.json
+```
+
+Opções: `--session <id>` sobrescreve a sessão do plano; `--db <path>` sobrescreve o banco; sem `--out` imprime JSON.
+
+## Protocolo
+
+- Janela de tarefa = do primeiro turno do usuário até o instante anterior ao próximo turno de usuário; turnos humanos de selo entram na janela e são contabilizados em `messages.userTurns`.
+- Tokens e custo vêm dos campos do provedor por mensagem (`tokens.input/output/reasoning/cache`, `cost`). Tokens de artefato não são estimados por bytes; `briefBytes` é registrado em bytes.
+- `toolCalls.failed` usa o exit/status estruturado da ferramenta; falhas de validação em prosa (ex.: `[AEGIS][CHECK] FAIL`) não são deriváveis com segurança do transcript e ficam como lacuna explícita de instrumentação.
+- `observedWallMs` é relógio de parede entre primeira e última mensagem da janela; inclui espera humana e ociosidade, não é tempo ativo do modelo.
+- Comparações futuras (Fase 2/poda) devem reutilizar as mesmas demandas fixas (ou tarefas equivalentes) com o mesmo modelo e registrar janela, SHA base e tamanho do brief.
+
+## Baseline incluído
+
+`baseline_tasks.json` fixa três demandas reais executadas em 19/12/2026 no worktree `aegis-contract-json` (sessão `ses_d73a8001cffdnaUqyqeB9S09cT`), com commits de referência e `briefBytes` observados. `baseline_metrics.json` é a saída congelada do script.
