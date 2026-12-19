@@ -982,3 +982,35 @@ Fechar a Fase 0 com o corpus/oráculo de paridade de contrato (inputs + golden J
 ### 13.3 Próximo passo `[PROPOSTA]`
 
 Fase 1 KISS entregue e verificada; decisões D1/D3/D4 seguem pendentes de ratificação. Antes de qualquer Fase 2 (Decision/apply/next) ou poda, medir 2–3 demandas fixas (passos, ferramentas, falhas de validação, compactações, tokens com tokenizer declarado) e corrigir o ranking de evidência do discovery (`Exact=1/8`, `Waste=71%`).
+
+---
+
+## 14. Ranking de evidência do discovery — `[MEDIDO]` — 19/12/2026
+
+> **Branch `[MEDIDO]`:** `feat/discovery-evidence-ranking` (empilhada sobre `refactor/contract-canonical-json`), worktree `../aegis-contract-json`; `main` intacta. Commit **`5b0f23c`** (`feat: improve discovery evidence ranking with bilingual lexicon and generic-term filtering`), 4 arquivos autorizados, +151/−4.
+
+### 14.1 Mudanças entregues
+
+- `lib/lib/discovery_lexicon.mjs` `[novo]`: mapa explícito de sinônimos PT → termos técnicos EN usados no ranking; módulo próprio excluído da seleção de candidatos (`discovery_lexicon.mjs` nunca vira evidência).
+- `lib/lib/source_evidence.mjs`: stopwords genéricas de desenvolvimento adicionadas (`arquivo`, `caminho`, `contexto`, `string`, `diff`, `test`, `limite`, etc.); registro de sinônimos do léxico na consulta; definição exata de símbolo interno aceita para `FUNCTION`/`CLASS` (sem deixar tipo/interface não exportada sequestrar demanda vaga); seleção do segundo candidato mais estrita (`max(5.0, topScore*0.55)`).
+- `lib/substrates/test/suites/discovery_ranking.mjs` `[novo]` (`AC-1..AC-3`): fixture hermética com alvo/distratores/léxico, silêncio e scan preservados, e regressão do benchmark holdout.
+- `lib/substrates/test/test_discovery_and_cli.test.mjs`: import da suíte e allowlist do teste greenfield atualizados.
+
+### 14.2 Resultado medido `[MEDIDO]`
+
+| Métrica holdout | Baseline (seções 0.1/10.1) | Depois (`5b0f23c`) |
+|---|---:|---:|
+| Hit@Top | 2/8 | **6/8** |
+| Exact | 1/8 | **3/8** |
+| Precisão | 25% | **62%** (62,5%) |
+| Recall | 19% | **56%** (56,25%) |
+| Waste | 71% | **38%** (38,3%) |
+| Silence | 3/3 | **3/3** |
+| Scan | 1/1 | **1/1** |
+
+- **Verificação `[MEDIDO]`:** `./aegis check` PASS (5 arquivos de teste, **225 casos PASS**; typecheck 0, eslint/static_checks limpos); `./aegis verify-staged` PASS; aviso não bloqueante do gate sobre `discovery_lexicon.mjs` sem referência direta nos testes modificados.
+- **Preservação de regressões `[MEDIDO]`:** bloco top-level do `test_discovery_and_cli` passou (descoberta por comentário, silêncio vago, `PerformanceState` não exportado, PT comment-only e probe do holdout continuam corretos). O peso de comentário foi mantido para não quebrar descoberta por comentário; a seleção mais estrita do segundo candidato e o filtro de stopwords reduziram ruído.
+
+### 14.3 Próximo passo `[PROPOSTA]`
+
+Ranking melhorado e travado por teste de regressão; decisões D1/D3/D4 seguem pendentes. Candidatos seguintes: medir o fluxo real em 2–3 demandas fixas para embasar D3 e só então avaliar Fase 2 (`Decision`/`apply`/`next`) ou poda.
