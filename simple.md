@@ -1146,3 +1146,21 @@ Rodar nova coleta D3 em 2–3 demandas fixas exercitando o fluxo `next`/`apply` 
 - **`[MEDIDO]`** Todos os briefs ficaram abaixo do teto global (7.851–7.872 B; baseline tinha 15.177/12.683 B nas duas primeiras tarefas). O Wall da Fase 2 inclui ~77 min de parede com pausa/espera humana; não é tempo ativo.
 - **`[INFERIDO]`** Esta coleta é de **demandas diferentes** das da seção 16 (tarefas menores, sem experimentos extensos de ranking) e não constitui A/B controlado; os números menores de passos/tokens não podem ser atribuídos só à Fase 2. Para decisão de poda, ainda falta um A/B com as mesmas tarefas ou fixtures reproduzíveis nos dois fluxos.
 - **Próximo passo `[PROPOSTA]`:** definir 2–3 demandas reproduzíveis (fixtures/tarefas de mesmo escopo) para A/B do fluxo legado vs `next`/`apply`, usando `gateEvents` + tokens/passos; só então decidir Fase 3 (poda).
+
+---
+
+## 21. Fixtures reproduzíveis e A/B mecânico legado vs next/apply — `[MEDIDO]` — 19/12/2026
+
+> **Branch `[MEDIDO]`:** `chore/ab-fixtures`; ferramenta `benchmarks/flow/run_mechanical_ab.mjs`, fixtures `tax-negative`, `slug-normalize`, `csv-escape`, saída crua `benchmarks/flow/mechanical_ab.json`.
+
+### 21.1 Resultado mecânico `[MEDIDO]`
+
+| Tarefa | Brief (B) | Legado: contrato (B) | Dados: decision/contract/contract.md (B) | Código inválido (legado = dados) | Field pointer | gateEvents | Estado/ator pós-válido | Comandos (legado → dados) |
+|---|---:|---:|---:|---|---|---|---|---:|
+| `tax-negative` | 2.315 | 631 | 851 / 851 / 631 | `CONTRACT_OUTSIDE_BOUNDARY` | dados `/authorizedFiles/0/path`; legado `null` | 1 por modo | `SEAL_REQUIRED` / `human_seal` | 4 → 5 |
+| `slug-normalize` | 2.291 | 672 | 892 / 892 / 672 | `CONTRACT_OUTSIDE_BOUNDARY` | dados `/authorizedFiles/0/path`; legado `null` | 1 por modo | `SEAL_REQUIRED` / `human_seal` | 4 → 5 |
+| `csv-escape` | 2.273 | 620 | 840 / 840 / 620 | `CONTRACT_OUTSIDE_BOUNDARY` | dados `/authorizedFiles/0/path`; legado `null` | 1 por modo | `SEAL_REQUIRED` / `human_seal` | 4 → 5 |
+
+- **`[MEDIDO]`** Ambos os fluxos produziram o **mesmo digest semântico** e o mesmo código de falha; em dados o `apply` adiciona field pointer estruturado e grava `contract.json` + `contract.md` canônicos; legado só grava `contract.md`. Dados exige **1 comando adicional** (`apply` + `verify-contract --dry-run` vs só `verify-contract --dry-run`) e o artefato JSON é ~25–30% maior em bytes que o Markdown equivalente; brief é idêntico porque a Fase 1/2 ainda não alterou a seleção.
+- **`[INFERIDO]`** O A/B mecânico não mostra economia de bytes; o ganho esperado de dados é menos retrabalho por erro de campo e menos turnos até o selo. Isso só pode ser medido em **A/B ao vivo** com as fixtures materializadas (`--materialize <task> <dir>`) em sessões frescas, mesmo modelo, legacy vs `next`/`apply`, coletando `gateEvents` + passos/tokens/compactações via `measure_session.mjs`.
+- **`[PROPOSTA]`** Executar esse A/B ao vivo nas 3 fixtures antes de qualquer decisão de poda; até lá, preservar as garantias e não iniciar Fase 3.

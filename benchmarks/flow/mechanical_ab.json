@@ -1,0 +1,215 @@
+{
+  "schema": "aegis.ab_mechanical.v1",
+  "generatedBy": "benchmarks/flow/run_mechanical_ab.mjs",
+  "deterministicScope": "briefBytes, artifactBytes, CLI codes/fixHint/fieldPointer, gateEvents, next state; model tokens/steps require live sessions",
+  "liveProtocol": {
+    "materialize": "node benchmarks/flow/run_mechanical_ab.mjs --materialize <taskId> <dir>",
+    "measure": "node benchmarks/flow/measure_session.mjs --plan <live-plan.json> --out <metrics.json>"
+  },
+  "tasks": [
+    {
+      "id": "tax-negative",
+      "demand": "Ajustar calculateTax em src/calc.mjs para retornar 0 em valores negativos ou não finitos e cobrir os cenários em src/calc.test.mjs",
+      "modes": {
+        "legacy": {
+          "briefBytes": 2315,
+          "artifactBytes": {
+            "contractMd": 631
+          },
+          "invalid": {
+            "status": 1,
+            "code": "CONTRACT_OUTSIDE_BOUNDARY",
+            "hasFixHint": true,
+            "fieldPointer": null,
+            "gateEvents": [
+              {
+                "command": "verify-contract",
+                "gate": "contract",
+                "code": "CONTRACT_OUTSIDE_BOUNDARY"
+              }
+            ]
+          },
+          "valid": {
+            "status": 0,
+            "code": "CONTRACT_DRY_RUN_PASS",
+            "semanticDigest": "b1d9d7fc4a4312a8a383aeb0b43f391b45e6f8fb95c8f686f4a198b5847aded1"
+          },
+          "next": {
+            "state": "SEAL_REQUIRED",
+            "actor": "human_seal"
+          },
+          "commandCount": 4
+        },
+        "data": {
+          "briefBytes": 2315,
+          "artifactBytes": {
+            "decisionJson": 851,
+            "contractJson": 851,
+            "contractMd": 631
+          },
+          "invalid": {
+            "status": 1,
+            "code": "CONTRACT_OUTSIDE_BOUNDARY",
+            "hasFixHint": true,
+            "fieldPointer": "/authorizedFiles/0/path",
+            "gateEvents": [
+              {
+                "command": "apply",
+                "gate": "contract",
+                "code": "CONTRACT_OUTSIDE_BOUNDARY"
+              }
+            ]
+          },
+          "valid": {
+            "status": 0,
+            "code": "CONTRACT_APPLIED",
+            "semanticDigest": "b1d9d7fc4a4312a8a383aeb0b43f391b45e6f8fb95c8f686f4a198b5847aded1",
+            "verifyStatus": 0,
+            "verifyCode": "CONTRACT_DRY_RUN_PASS"
+          },
+          "next": {
+            "state": "SEAL_REQUIRED",
+            "actor": "human_seal"
+          },
+          "commandCount": 5
+        }
+      }
+    },
+    {
+      "id": "slug-normalize",
+      "demand": "Adicionar normalizeSlug em src/slug.mjs para aparar espaços, remover acentos e converter para minúsculas, cobrindo em src/slug.test.mjs",
+      "modes": {
+        "legacy": {
+          "briefBytes": 2291,
+          "artifactBytes": {
+            "contractMd": 672
+          },
+          "invalid": {
+            "status": 1,
+            "code": "CONTRACT_OUTSIDE_BOUNDARY",
+            "hasFixHint": true,
+            "fieldPointer": null,
+            "gateEvents": [
+              {
+                "command": "verify-contract",
+                "gate": "contract",
+                "code": "CONTRACT_OUTSIDE_BOUNDARY"
+              }
+            ]
+          },
+          "valid": {
+            "status": 0,
+            "code": "CONTRACT_DRY_RUN_PASS",
+            "semanticDigest": "aa3a633dda13db390a1f435b6da75973b8171dade65af1192805540621e62c2a"
+          },
+          "next": {
+            "state": "SEAL_REQUIRED",
+            "actor": "human_seal"
+          },
+          "commandCount": 4
+        },
+        "data": {
+          "briefBytes": 2291,
+          "artifactBytes": {
+            "decisionJson": 892,
+            "contractJson": 892,
+            "contractMd": 672
+          },
+          "invalid": {
+            "status": 1,
+            "code": "CONTRACT_OUTSIDE_BOUNDARY",
+            "hasFixHint": true,
+            "fieldPointer": "/authorizedFiles/0/path",
+            "gateEvents": [
+              {
+                "command": "apply",
+                "gate": "contract",
+                "code": "CONTRACT_OUTSIDE_BOUNDARY"
+              }
+            ]
+          },
+          "valid": {
+            "status": 0,
+            "code": "CONTRACT_APPLIED",
+            "semanticDigest": "aa3a633dda13db390a1f435b6da75973b8171dade65af1192805540621e62c2a",
+            "verifyStatus": 0,
+            "verifyCode": "CONTRACT_DRY_RUN_PASS"
+          },
+          "next": {
+            "state": "SEAL_REQUIRED",
+            "actor": "human_seal"
+          },
+          "commandCount": 5
+        }
+      }
+    },
+    {
+      "id": "csv-escape",
+      "demand": "Corrigir escapeCsvCell em src/csv.mjs para duplicar aspas e envolver células com vírgula em aspas, cobrindo em src/csv.test.mjs",
+      "modes": {
+        "legacy": {
+          "briefBytes": 2273,
+          "artifactBytes": {
+            "contractMd": 620
+          },
+          "invalid": {
+            "status": 1,
+            "code": "CONTRACT_OUTSIDE_BOUNDARY",
+            "hasFixHint": true,
+            "fieldPointer": null,
+            "gateEvents": [
+              {
+                "command": "verify-contract",
+                "gate": "contract",
+                "code": "CONTRACT_OUTSIDE_BOUNDARY"
+              }
+            ]
+          },
+          "valid": {
+            "status": 0,
+            "code": "CONTRACT_DRY_RUN_PASS",
+            "semanticDigest": "68682728efd9cfb3ec16e0f45fa91a1ec6955f39e1798a20d214227958cf3990"
+          },
+          "next": {
+            "state": "SEAL_REQUIRED",
+            "actor": "human_seal"
+          },
+          "commandCount": 4
+        },
+        "data": {
+          "briefBytes": 2273,
+          "artifactBytes": {
+            "decisionJson": 840,
+            "contractJson": 840,
+            "contractMd": 620
+          },
+          "invalid": {
+            "status": 1,
+            "code": "CONTRACT_OUTSIDE_BOUNDARY",
+            "hasFixHint": true,
+            "fieldPointer": "/authorizedFiles/0/path",
+            "gateEvents": [
+              {
+                "command": "apply",
+                "gate": "contract",
+                "code": "CONTRACT_OUTSIDE_BOUNDARY"
+              }
+            ]
+          },
+          "valid": {
+            "status": 0,
+            "code": "CONTRACT_APPLIED",
+            "semanticDigest": "68682728efd9cfb3ec16e0f45fa91a1ec6955f39e1798a20d214227958cf3990",
+            "verifyStatus": 0,
+            "verifyCode": "CONTRACT_DRY_RUN_PASS"
+          },
+          "next": {
+            "state": "SEAL_REQUIRED",
+            "actor": "human_seal"
+          },
+          "commandCount": 5
+        }
+      }
+    }
+  ]
+}

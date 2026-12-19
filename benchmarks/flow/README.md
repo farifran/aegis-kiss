@@ -25,3 +25,5 @@ Opções: `--session <id>` sobrescreve a sessão do plano; `--db <path>` sobresc
 `baseline_tasks.json` fixa três demandas reais executadas em 19/12/2026 no worktree `aegis-contract-json` (sessão `ses_d73a8001cffdnaUqyqeB9S09cT`), com commits de referência e `briefBytes` observados. `baseline_metrics.json` é a saída congelada do script.
 
 `phase2_tasks.json`/`phase2_metrics.json` registram a segunda coleta (instrumentação gateEvents, Fase 2 mínima e orientação brief/AGENTS), agora com contagem de `gateEvents`; as tarefas são diferentes do baseline e não formam A/B controlado.
+
+`run_mechanical_ab.mjs` define 3 fixtures reproduzíveis (`tax-negative`, `slug-normalize`, `csv-escape`) e mede o overhead mecânico legado vs `next`/`apply` (brief, artefatos, códigos/fixHint/field pointer, gateEvents, estado de `next`). `mechanical_ab.json` é a saída congelada. Para A/B ao vivo (tokens/passos do modelo), materialize uma fixture com `node benchmarks/flow/run_mechanical_ab.mjs --materialize <taskId> <dir>` e colete as janelas de sessão com `measure_session.mjs`.
