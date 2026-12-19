@@ -45,6 +45,101 @@
 
 ---
 
+## 0.1 Medições do fluxo e análise dos resultados — 18/12/2026 (snapshot 22:58:58)
+
+> **Precedência:** esta seção complementa a 0.0 e **prevalece sobre ela e sobre o corpo histórico (seções 0–8) onde houver conflito**. Ela registra (a) a análise das execuções de teste/benchmark da 0.0, (b) as métricas de fluxo que faltavam — tokens, turnos, retries (proxies), compactações, tempo e custo — e (c) o que continua `[LACUNA]`.
+>
+> **Proveniência `[MEDIDO]`:** testes e benchmark executados nesta máquina (resultados da 0.0; benchmark reconfirmado em `--json`: `hitAnyTop=2`, `hitAllTop=1`, `hitAnyCand=5`, `wastedRate=0.7131`, `avgMs=200.3`). Métricas de fluxo extraídas em modo somente-leitura de `~/.local/share/opencode/opencode.db` (`file:...?mode=ro`), tabelas `session_v2`, `session_message` e `session_part`, filtrando `directory LIKE '%aegis kiss%'` e `time_created <= 2026-12-18 22:58:58`. O snapshot tem **85 sessões** (58 raízes + 27 subagentes filhos; 83 com atividade) e **9 sessões com atividade criadas a partir de 16/12** (inclui a sessão atual `ses_d745da406ffdxBGf6ZRmE8DBlb` e sessões ainda ativas/concorrentes no corte). Como há sessões ativas, os totais são **fotografia pontual e limite inferior** do que veio depois; não são telemetria interna do CLI Aegis.
+>
+> **Definições usadas:** *turno* = mensagem `user`; *passo do assistente* = mensagem `assistant`; *ferramenta* = parte `tool`; *compactação* = mensagem `compaction`; *tempo de modelo* = soma de `time.created → completed` das mensagens `assistant`; *tempo de ferramenta* = soma de `time.created → completed` dos parts `tool` (inclui paralelismo e pode sobrepor); *lacuna humana* = intervalo entre uma mensagem `user` e o último evento concluído (assistant/tool) anterior na mesma sessão — **proxy que inclui ociosidade/offline e sessões concorrentes, não é tempo humano ativo de revisão**. Tokens e custo são os campos gravados em `session_v2` (`cost`, `tokens_input/output/reasoning/cache_read/cache_write`).
+
+### 0.1.1 Tokens, custo e atividade
+
+| Métrica `[MEDIDO]` | 85 sessões do repo | 9 sessões recentes (≥16/12, com atividade) | Sessão atual (22:58:58, em andamento) |
+|---|---:|---:|---:|
+| Mensagens de usuário (turnos) | 292 | 63 | 7 |
+| Passos do assistente | 4.000 | 1.158 | 124 |
+| Chamadas de ferramenta | 6.094 (6.030 ok, 63 erro, 1 rodando) | 2.534 (2.525 ok, 8 erro, 1 rodando) | 429 (425 ok, 3 erro, 1 rodando) |
+| Compactações | 52 (37 auto, 15 manual) | 32 (29 auto, 3 manual) | 6 (todas auto) |
+| Tokens de entrada | 22.728.581 | 8.948.882 | 1.010.986 |
+| Tokens de saída | 2.142.690 | 593.977 | 108.276 |
+| Tokens de raciocínio | 2.656.253 | 1.366.500 | 135.160 |
+| Cache read | 428.762.300 | 191.432.672 | 11.167.872 |
+| Cache write | 223.494 | 3.710 | 0 |
+| Cache hit (`cacheR/(input+cacheR)`) | 95,0% | 95,5% | 91,7% |
+| Saída/entrada | 9,4% | 6,6% | 10,7% |
+| Raciocínio/saída | 124,0% | 230,1% | 124,8% |
+| Custo registrado no OpenCode | US$ 2,782744 | US$ 0,747259 | US$ 0,0000606 |
+
+- **Escala por turno `[MEDIDO]`:** nas 85 sessões, 13,7 passos do assistente e 20,9 ferramentas por mensagem de usuário, 7.338 tokens de saída e 1,47 milhão de cache read por turno; nas 9 recentes, 18,4 passos, 40,2 ferramentas, 9.428 tokens de saída e 3,04 milhões de cache read por turno. A sessão atual acumula 124 passos, 429 ferramentas, 6 compactações e 1,01 milhão de tokens de entrada novos em ~109 min (21:10:03 → 22:58:58), com apenas 7 mensagens de usuário.
+- **Concentração `[MEDIDO]`:** duas sessões recentes (16/12 02:04 “Loop de melhorias simples e KISS” — 14 compactações, 772 ferramentas, 3.144.125 tokens de entrada; 17/12 13:12 “Sistema determinístico de governança de códigos” — 9 compactações, 992 ferramentas, 3.634.594 tokens de entrada no corte) somam **75,7% dos tokens de entrada** e **88,0% do cache read** do coorte recente. A sessão de 17/12 ainda estava ativa e cresceu após o corte.
+- **Ferramentas na sessão atual `[MEDIDO]`:** `read` 275, `shell` 73, `grep` 47, `glob` 26, `execute` 3, `edit` 2, `write` 1, `skill` 1, `question` 1. Os 3 erros de ferramenta são leituras de arquivos ausentes (`human_seal.mjs`, `.harness/runtime/contract.md`, diretório `.harness/runtime`), não falhas de gate.
+- **Subagentes `[MEDIDO]`:** 27 sessões filhas (22 `reviewer`, 5 `explore`) consumiram 2.571.971 tokens de entrada, 194.455 de saída, 401.348 de raciocínio e 28.263.236 de cache read = 11,3% da entrada, 9,1% da saída, 15,1% do raciocínio e 6,6% do cache read do total das 85 sessões; custo registrado US$ 0. Revisão/auditoria independente tem custo de contexto relevante mesmo sem custo monetário registrado.
+
+### 0.1.2 Tempo, retries e compactações
+
+| Métrica `[MEDIDO]` | 85 sessões | 9 recentes | Atual |
+|---|---:|---:|---:|
+| Tempo de modelo somado | 71.329.726 ms (19,8 h) | 20.906.099 ms (5,8 h) | 3.171.504 ms (52,9 min) |
+| Tempo de ferramenta somado | 32.403.137 ms (9,0 h) | 8.685.174 ms (2,4 h) | 1.905.863 ms (31,8 min) |
+| Soma dos spans de sessão | 537.261.926 ms (149,2 h) | 193.588.746 ms (53,8 h) | 6.535.323 ms (109 min) |
+| Lacuna humana (proxy) | 461.127.813 ms (128,1 h) | 171.929.353 ms (47,8 h) | 3.247.966 ms (54,1 min) |
+| Erros de ferramenta | 63/6.094 = 1,03% | 8/2.534 = 0,32% | 3/429 = 0,70% |
+| Saídas de shell não zero / conhecidas | 72/1.794 = 4,01% | 66/1.248 = 5,29% | 17/71 = 23,94% |
+| `finish=error` do assistente | 5 | 3 | 0 |
+
+- **Compactações `[MEDIDO]`:** 3,56 por sessão nas 9 recentes (32/9) contra 0,63 por sessão produtiva nas 85 (52/83). A sessão atual tem 6 compactações automáticas em ~109 min (uma a cada ~18 min em média), sinal de pressão de contexto em execução longa. Os modelos+ferramentas+latência não se somam como decomposição do span: tempo de ferramenta pode sobrepor chamadas paralelas e a lacuna humana é tempo de espera entre turnos.
+- **Tempo ativo por passo `[MEDIDO]`:** nas recentes, 20,9 mi ms / 1.158 passos ≈ 18,1 s por passo do assistente e 8,7 mi ms / 2.534 ferramentas ≈ 3,4 s por ferramenta; na atual, ~25,6 s/passo e ~4,4 s/ferramenta. Em ordem de grandeza, são ~5,5 min de tempo de modelo por mensagem de usuário nas sessões recentes (tempo agregado dividido pelos 63 turnos; não é atribuição causal por turno).
+- **Lacuna humana `[MEDIDO]` (proxy):** nas 9 recentes, 54 intervalos somam 47,8 h, mediana 8,5 min, média 53,1 min, máximo 11,0 h; apenas 35,2% têm <5 min. Boa parte é pernoite/ociosidade: a sessão de 17/12 tem 31,1 h de lacunas em 24 intervalos (máximo 11,0 h). Na sessão atual, 6 intervalos somam 54,1 min (mediana 10,3 min, máximo 14,2 min). `[INFERIDO]` há atenção humana esparsa e intercalada; `[LACUNA]` o tempo ativo de revisão/selo/check não é separável do tempo ocioso com este banco.
+- **Retries `[LACUNA]`:** não há campo/contador estruturado de retries de API/modelo no OpenCode DB (a coluna `resume_attempts` é 0 nas 85 sessões e mede retomada de sessão, não retry de chamada; o log `opencode.log` tem 13 linhas com “retry”, antigas e sem correlação por sessão). Proxies: erros de ferramenta baixos (0,32% recente), saídas de shell não zero (5,29% recente; 23,94% na atual, incluindo falhas esperadas como `grep` sem match e comandos de verificação) e 3 `finish=error` recentes que são erros terminais de provedor (2 de autenticação em 16/12 01:57, 1 de limite free em 17/12 19:00; 5 no total das 85). Esses números indicam atrito pontual, **não** taxa de retry.
+
+### 0.1.3 Análise dos testes e do benchmark
+
+**Testes `[MEDIDO]`:** 211/211 passaram em 303,6 s (≈5,06 min; ~1,44 s/teste em média), suíte serial (`--test-concurrency=1`) com forte uso de subprocessos/Git. No HEAD `4e5ecab`, produção tem **18.266 linhas em 40 arquivos** (era 18.400/40 no registro da 0.0) e testes/fixtures têm **17.561 linhas em 21 arquivos** (razão ≈0,96:1). A entrada `failed` do relatório antigo de 154 entradas não se reproduz; os 211 `pass` atuais são o resultado vigente. Risco `[INFERIDO]`: `product_checker.mjs` usa `testStepTimeoutMs = 225_000` (225 s) para a etapa de testes; uma execução completa de `npm test` medida aqui levou 303,6 s. `./aegis check` não foi executado nesta medição, mas o timeout é menor que a duração observada e deve ser verificado antes do piloto.
+
+**Benchmark holdout `[MEDIDO]`:** 60 arquivos; 8 casos direcionados, 3 de silêncio e 1 de scan.
+
+- **Cobertura/velocidade:** `topoCover=8/8` (todos os arquivos esperados aparecem na topografia completa), `targetedCandidates=7/8`, `targetedIncomplete=0`, `avgMs=200,3 ms`, topografia `4.257 B`.
+- **Seleção:** `hitAnyTop=2/8`, `hitAllTop=1/8`, `hitAnyCand=5/8`, `meanPrec=25%`, `meanRec=18,75%`, `totalCodeBytes=28.209`, `totalWastedBytes=20.116` (`wastedRate=71,31%`). Por caso: H3 EXACT; H1 PARTIAL; H4, H5 e H8 CAND-ONLY; H2, H6 e H7 MISS. Maiores desperdícios: H6 8.056 B de 13.577 B, H5 6.105/10.873, H7 1.984/6.374, H8 2.038/6.526, H4 1.933/5.850.
+- **Conservadorismo:** `silenceOk=3/3` com `silenceNoiseBytes=0`; `scanOk=1/1`.
+- **Leitura `[INFERIDO]`:** o gargalo do discovery não é achar arquivos nem latência (200 ms é desprezível frente a ~18 s por passo de modelo), e sim **ranker/seleção e orçamento de evidência**: 71% dos bytes de código injetados são não esperados e em 3/8 casos o arquivo esperado nem aparece entre picks+next. Silêncio e scan estão corretos na amostra. O benchmark não mede tokens/turnos/retries/compactações e tem apenas 8 casos direcionados sintéticos; não prova precisão em uso real.
+
+### 0.1.4 Síntese analítica para o redesign
+
+1. **O custo do fluxo está no contexto repetido, não no discovery.** Cache read representa ~95% do volume de entrada; nas recentes são 18,4 passos e 40,2 ferramentas por turno, 3,56 compactações/sessão e 230% de tokens de raciocínio sobre saída; a sessão atual já tem 6 compactações em 109 min. `[INFERIDO]` Reduzir idas/voltas, contexto injetado e recompactações tende a render mais que micro-otimizar um brief de 200 ms. O brief de 15.288 B (0.0) e os 71% de bytes desperdiçados no holdout são vetores concretos, mas não se pode converter bytes em tokens sem tokenizer declarado.
+2. **Qualidade de seleção do brief é o ponto fraco medido.** Cobertura topográfica 8/8, porém Exact 1/8 e Waste 71%; o redesign deve atacar ranking e orçamento de evidência com corpus maior, preservando o comportamento de silêncio/scan. Latência não é o problema principal.
+3. **Testes verdes não eliminam risco operacional.** 211 passam, mas em ~5 min por execução; há risco `[INFERIDO]` de o timeout de 225 s do gate de testes ser insuficiente, e o runtime voltou a desaparecer (presente às 22:42 com `briefBytes=15.288`; ausente às 22:58). O baseline precisa ser persistido fora de `.harness/runtime/` e o timeout verificado.
+4. **Retries e tempo humano não são mensuráveis com esta fonte.** Erros de ferramenta são raros (0,32% recente), mas saídas não zero de shell são 5,3% recente/23,9% atual e há erros de provedor; nada disso é contagem de retry. Lacunas humanas somam 47,8 h nas 9 recentes, mas incluem pernoite/ociosidade e sessões concorrentes; não usar como “tempo de revisão”. Permanecem `[LACUNA]` até instrumentação explícita (D3).
+5. **Custo registrado não é comparável a preço pago.** A sessão atual, em modelo gratuito, registra US$ 0,0000606 para >12 milhões de tokens de contexto (incluindo cache); o agregado de US$ 2,782744 reflete mix de modelos/períodos. Para D3, registrar tokens por modelo e custo apenas como campo do provedor, sem extrapolar.
+6. **A amostra não é ensaio controlado.** As 85 sessões são de desenvolvimento neste repositório, com tarefas, modelos e sessões concorrentes heterogêneos; servem de diagnóstico direcional e proposta de métrica, não de baseline estatístico congelado.
+
+### 0.1.5 O que esta medição supera e o status do pré-requisito 1
+
+| Afirmação histórica (seção) | Estado vigente após medição | Evidência |
+|---|---|---|
+| “Suíte não pode ser declarada verde; relatório com 1 failed” (0.2 #5, 1.2, 1.5) | **Superado:** 211/211 passam; relatório antigo de 154 entradas é histórico | `npm test`, 303,6 s |
+| “Benchmark não executado” (1.2, 1.5) | **Superado:** executado e reconfirmado em `--json` | 0.0 e 0.1.3 |
+| “Sem tokens/turnos/compactações/custo medidos” (1.5) | **Parcialmente superado:** medidos via OpenCode DB com definições e limites acima | 0.1.1–0.1.2 |
+| “Retries e tempo humano sem telemetria” (1.5) | **Permanece `[LACUNA]`:** só proxies de erro/falha e lacuna entre mensagens | 0.1.2 |
+| “`human_seal.mjs` ausente” (0.2 #2/#4, 2.6, 4.3) | **Superado:** existe com 389 linhas; HEAD `4e5ecab` extraiu lógica de verify-contract | `wc -l`, `git log` |
+| “Teto 8 KB do brief” (1.6) | **Confirmado:** 8 KiB limita evidência de fonte, não o brief total (`briefBytes=15.288` às 22:42); D1 segue aberta | 0.0 e runtime |
+| “Runtime removido/volátil” (1.4, 5.3) | **Reconfirmado:** presente às 22:42, ausente às 22:58 | `ls .harness/runtime` |
+| Produção 18.003 L/39 arquivos; testes 17.325 L/21 (1.1, 1.2, 7.1) | Valores do snapshot estático; no HEAD `4e5ecab` medido: produção 18.266 L/40 arquivos; testes 17.561 L/21 arquivos | `wc -l` |
+
+**Status vigente do pré-requisito 1:** **PARCIAL — medido com limites** (avança de “NÃO ATENDIDO” do corpo histórico e de “parcialmente atendido” da 0.0). Existem agora testes verdes, benchmark executado, baseline de tokens/turnos/compactações/custo e proxies de tempo/erros; faltam ratificar D1 e D3, definir métricas/amostra oficiais, obter contagem confiável de retries e tempo humano ativo, e persistir o baseline fora do runtime. Ainda não é suficiente para aprovar o piloto.
+
+**Proposta de métricas para D3 `[PROPOSTA]`:**
+
+1. Congelar o baseline em arquivo versionado fora de `.harness/runtime/` (ex.: `benchmarks/` ou anexo neste dossiê) com commit SHA, data/hora, cutoff, modelo e lista de sessões; guardar o JSON bruto e o comando de extração.
+2. Contrato de métricas: turnos de usuário, passos do assistente, chamadas de ferramenta por tipo/erro, compactações (auto/manual), tokens de entrada/saída/raciocínio/cache read/cache write separados, custo como campo do provedor, tempo de modelo/ferramenta e “lacuna entre interações” explicitamente rotulada como proxy (não tempo ativo).
+3. Retry: exigir instrumentação explícita (ou derivar apenas de eventos estruturados de erro/retry); não usar `exit != 0` nem erro de ferramenta como taxa de retry. Separar `resume_attempts` (0 nas 85 sessões deste snapshot) de retries de API.
+4. Tempo humano: coletar em tarefa controlada com início/fim de revisão declarados ou telemetria de foco; até então reportar lacunas como limite superior, com mediana e p90, excluindo intervalos ociosos/concorrentes quando detectáveis.
+5. Comparação antes/depois: usar tarefas representativas fixas e mesmo modelo, idealmente com repetições; holdout ampliado (mais casos; precisão/recall/waste) para discovery + métricas de fluxo do IDE para o resto; nunca comparar sessões históricas heterogêneas como se fossem A/B.
+
+**Lacunas remanescentes `[LACUNA]`:** contagem real de retries de API/modelo/ferramenta; tempo humano ativo de revisão/selo/check separado de ociosidade; taxa de falso positivo/negativo de gates e discovery em uso real; custo em modelo pago; variância/intervalo de confiança do benchmark (8 casos direcionados); comportamento de `./aegis check` sob o timeout de 225 s.
+
+---
+
 ## 0. Resumo executivo
 
 ### 0.1 Veredito dos 7 pré-requisitos
