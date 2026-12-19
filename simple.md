@@ -867,3 +867,74 @@ Tetos abaixo são propostas para decisão humana (D4), derivadas do baseline; n�
 - **`[MEDIDO]`** O caminho também expôs defeitos reais: contradição `status` (STALE/IMPLEMENTING) vs `report` (VERIFIED) pós-commit, casamento `AC-*` só por ID com falso trace de cenário, e a fragilidade operacional “commit entre brief e selo invalida o selo”. Nenhum deles impede o fluxo normal, mas devem entrar na fila de correções antes do piloto do redesign (especialmente o `status` pós-commit, que pode induzir a rodar check redundante ou minar a confiança no estado derivado).
 - **`[INFERIDO]`** Para a decisão “provar vs implementar o redesign”: a prova confirma que a versão atual é um baseline executável e permite medir/definir paridade; o redesign continua sem código/medição (`[LACUNA]`). A recomendação da 9.4 permanece: usar este baseline como oráculo, resolver D1–D8 e rodar o piloto sombra; os achados 2 e 3 são argumentos adicionais para não trocar a máquina de estado/AC agora sem testes de paridade.
 - **`[LACUNA]`** Custo/tokens/turnos desta prova não foram extraídos do OpenCode DB nesta rodada; caminho de risco alto com S4.1/S4.2 no Stop hook não foi exercitado; duração exata do check não cronometrada (concluído às 08:08:42; `test-report` 08:08:40); benchmark continua com 8 casos e `lib/` inalterado (sem A/B de redesign); a cópia `../aegis kiss - cópia` segue como branch antigo, não usada.
+
+---
+
+## 11. Plano de ação acordado — caminho KISS incremental — 19/12/2026
+
+> **Escopo e precedência:** este plano substitui as ordens práticas anteriores da seção 8.2 e da seção 9.4 para a execução do redesign. Referência de partida: HEAD `c1cd7f3` (worktree limpo; `lib/` inalterado desde `7780d37`, com a prova da seção 10 válida como baseline executável). Nada deste plano foi implementado ainda; os artefatos `contract.json`/`Decision` e a nova camada de fluxo continuam `[PROPOSTA]`.
+
+### 11.1 Decisão de desenho
+
+- **Caminho escolhido:** Fase 1 KISS — tornar o contrato um dado canônico (`contract.json`) com validação e renderização determinística (`contract.md` somente leitura), **reusando** o núcleo já existente: projeção `extractContractSemantics`/`aegis.contract_semantics.v1`, `computeContractSemanticDigest`, validação de caminhos/símbolos/arquitetura/risco/continuidade, selo humano, `check`, `verify-staged`, `report`, recibos CI e `trust_state`.
+- **Por que não é retrabalho:** o schema, o validador, o renderer e o digest construídos aqui são o **núcleo definitivo** do objetivo. Camadas posteriores, se aprovadas, são aditivas: `Decision` usa o mesmo payload semântico; `apply` é apenas a fachada de validação/compilação sobre o mesmo `contract.json`; `next`/estado é projeção do `trust_state` existente; `context.json`/`evidence.json` evoluem os artefatos atuais. O único descartável é o adaptador de leitura do `contract.md` legado, com critério de remoção planejado.
+- **Por que não ir direto ao desenho completo:** o desenho completo ainda tem hipóteses não medidas (redução de turnos depende do host; seleção de evidência tem `Exact=1/8` e `Waste=71%`; remoção de revisão/garantias não foi decidida em D8) e mexeria simultaneamente em fonte de verdade, estado, CLI, compatibilidade e poda. A fatia KISS entrega valor mesmo se as fases seguintes nunca ocorrerem e preserva o baseline como oráculo de paridade.
+- **Fora de escopo da Fase 1 (não fazer agora):** novos comandos (`apply`, `next`, `status` novo), `Decision`/`context.json`/`evidence.json`, máquina de estados paralela, consolidação de carimbos, remoção de S4.1/S4.2/`record-review`, remoção de legados v1/v2/v3, mudança de `report`/`guard-path`/`verify-staged`/`pre-commit`/`doctor`/`audit`, validação por biblioteca de JSON Schema, ou qualquer alteração em `ARCHITECTURE.md`/`.harness/`.
+- **Invariantes preservados:** P1–P8 e I1–I6 da seção 4.4/5.5; `[hard]` de `ARCHITECTURE.md`; selo como única autoridade humana; `max(risco declarado, inferido)`; continuidade de `AC-*`; `architectureDigest`; bracket/treeSha do `check` estrito; legado rejeitado explicitamente ou migrado por re-selagem.
+
+### 11.2 Isolamento e branch
+
+1. Criar worktree/branch a partir do HEAD atual, sem tocar no checkout principal:
+   ```bash
+   git worktree add ../aegis-contract-json -b refactor/contract-canonical-json c1cd7f3
+   ```
+   Alternativa simples (se preferir trabalhar no mesmo diretório): `git switch -c refactor/contract-canonical-json c1cd7f3`.
+2. Manter `main`/checkout principal intacto como oráculo e rollback; não integrar a branch ao fluxo canônico até todos os critérios de aceite da Fase 1 passarem.
+3. Commits pequenos por checkpoint verde; runtime/`.harness/runtime/` nunca versionado; `simple.md`/docs fora do diff de produto; rollback = descartar a branch/worktree.
+4. Não alterar caminhos protegidos (`package.json`, lockfiles, configs, `.agents/`, `.harness/`) salvo contrato próprio e aprovação humana.
+
+### 11.3 Fase 0 — congelar baseline e oráculo (na branch, somente leitura sobre o sistema atual)
+
+1. Confirmar ambiente e estado: Node ≥ 22, HEAD `c1cd7f3`, `git status` limpo; registrar commit/data no topo do registro de execução.
+2. Reexecutar na branch/worktree: suíte (`npm test`, inclui o timeout já corrigido para a suíte real), typecheck, lint, `./aegis check` aplicável e `npm run aegis:bench:holdout`; guardar resultados versionados fora de `.harness/runtime/`.
+3. Congelar o **corpus de paridade de contrato** derivado da seção 3.3: contratos representativos (PT/EN, caminhos dentro/fora de fronteira, `[novo]`, símbolos reais/inexistentes, regras `[hard]`/`[default]`, risco normal/alto/inferido, continuidade/aposentadoria de AC, selos e legados), com golden JSON `{entrada, accepted, code, fixHint, risk, authorizedPaths, scenarioIds, warnings, contractSemanticDigest}`. Caminho sugerido `benchmarks/contract_parity/` (fora do runtime).
+4. Ratificar/registrar as decisões humanas pendentes que afetam o plano: **D1** (teto global do brief vs teto de evidência), **D3** (métricas oficiais e amostra) e **D4** (orçamento); D2/D6/D8 permanecem **não acionadas** porque a Fase 1 não altera selo, revisão ou legados.
+5. Triar os achados da seção 10.3 como itens separados (não bloqueiam o schema, mas antecedem a Fase 2): corrigir a contradição `status` pós-commit vs `report` (#2) e o casamento `AC-*` só por ID/falso trace (#3), cada um com seu próprio contrato/selo no fluxo normal.
+
+### 11.4 Fase 1 — contrato como dado (fatia vertical mínima)
+
+1. **Schema do `contract.json`:** derivar de `aegis.contract_semantics.v1` (bump mínimo só se faltar campo), contendo apenas dados semânticos de entrada — escopo, arquivos autorizados (`path`/`novo`), fora do escopo, decisões, risco declarado e cenários `AC-*` (`id`, `title`, `given`, `when`, `then`). Campos derivados (`authorizedPaths`, risco efetivo, `scenarioIds`, `architectureDigest`, digests, carimbos) **nunca** são aceitos como verdade do modelo; são recomputados pelo sistema.
+2. **Adaptador de entrada JSON:** parse estrito, validação de campos e das regras existentes (fronteira, caminho obrigatório/`[novo]`, símbolo/arquivo, marcadores, regras de arquitetura, risco, continuidade), convergindo para a **mesma** projeção e o **mesmo** `contractSemanticDigest` que o Markdown equivalente. Erros retornam `code` + `fixHint` acionáveis com o campo/JSON pointer; reusar códigos existentes, evitando novos códigos sem aprovação.
+3. **Renderer `contract.md`:** gerar Markdown determinístico a partir do `contract.json` (mesma semântica, ordem estável, sem relógio/FS), marcado como renderização somente leitura; **nunca** reler `contract.md` gerado como fonte de verdade (sem round-trip). O selo humano deve exibir/confirmar o conteúdo renderizado e o digest correspondente.
+4. **Integração sem novo comando:** `verify-contract --dry-run` e `verify-contract` real (TTY + `[s/N]` via `human_seal.mjs`) aceitam `contract.json` como entrada canônica; o selo continua gravando `aegis.contract_verified.v2` com o mesmo digest e vínculos. Precedência explícita e fail-closed: havendo `contract.json`, ele é a fonte e `contract.md` é só render; o `contract.md` legado só é aceito como adaptador de leitura quando não há `contract.json` (ciclos antigos/em voo). `check`, `verify-staged`, `report`, CI e `trust_state` continuam lendo os mesmos digests/carimbos, sem mudança de contrato de gate.
+5. **Adaptador legado:** manter `extractContractSemantics` de Markdown exclusivamente como leitura legada convergindo para a mesma projeção; nenhuma escrita nova em Markdown como fonte. Remoção do leitor legado fica para depois da migração e de um ciclo sem contratos ativos legados, com teste de rejeição explícita.
+6. **Orçamento proposto (pendente de ratificação D4):** 0 dependências runtime novas; reusar schema/digest existentes (sem digest paralelo); ≤ 3 arquivos novos, cada ≤ 650 LoC e total novo ≤ 1.500 LoC; fiação no núcleo ≤ 200 LoC; sem alterar `lib/lib/protocol_manifest.mjs` além do mínimo de fiação ou mover lógica para novas camadas; testes novos para cada regra/AC com rastreabilidade.
+
+### 11.5 Critérios de aceite da Fase 1
+
+- **Paridade 100%** contra o oráculo congelado nos campos de decisão: `accepted`/rejeição, `code`, `fixHint`, `risk` efetivo, `authorizedPaths`, `scenarioIds`, `warnings` e `contractSemanticDigest`, para contratos JSON e Markdown semanticamente equivalentes.
+- **Validação de dados robusta:** casos negativos de campo ausente/inválido, caminho fora da fronteira, `[novo]` incorreto, símbolo inexistente, AC duplicado, regra `[hard]` violada, risco inválido, legado adulterado/stale e precedência JSON vs Markdown — todos falham fechado com `code` + `fixHint` úteis (e campo quando JSON).
+- **Determinismo:** mesmo `contract.json` ⇒ `contract.md` byte a byte e digest estáveis; nenhuma dependência de ordem de FS/relógio; `contract.md` gerado não é parseado de volta.
+- **Fluxo preservado:** selo TTY existente grava `contract_verified.v2` válido para o mesmo digest; `check` estrito, `verify-staged`, `pre-commit`, `report`, `trust_state` e CI mantêm comportamento/paridade; S4.1/S4.2 e legados continuam como antes.
+- **Suíte verde e segurança:** testes atuais + novos testes de paridade/negativos passam; lint/typecheck/check sem regressão; zero dependências runtime novas; orçamento e caminhos protegidos respeitados.
+- **Kill switch/rollback:** como tudo está na branch/worktree, reverter = não integrar/descartar a branch; se a integração for feita em etapa posterior, manter o caminho legado de leitura e um ponto único de troca para rollback sem tocar nos carimbos já existentes.
+
+### 11.6 Fases posteriores — condicionais, não aprovadas por este plano
+
+Só iniciar qualquer item abaixo após a Fase 1 estar aceita e uma medição com 2–3 demandas fixas (mesmo modelo, repetições quando possível, tokens com tokenizer declarado e/ou contadores do host, passos do assistente, chamadas de ferramenta, falhas de validação, compactações e tempo) mostrar onde está o custo remanescente:
+
+1. **`Decision` + `apply`:** reutilizar o mesmo payload semântico do `contract.json` (sem segundo schema/validador); `apply` valida e compila para o mesmo contrato; só adicionar se reduzir passos/erros de fato.
+2. **`next`/`status` dirigido:** expor o próximo passo legal como projeção do `trust_state` existente (não criar segunda máquina de estados); corrigir antes os achados 10.3 #2/#3.
+3. **`context.json`/`evidence.json` e handoff:** evoluir `brief --json`/`check --json` e o checkpoint pós-selo somente se o host suportar sessão limpa/compactação e a medição provar o ganho; manter teto explícito e divulgação progressiva.
+4. **Poda de superfície/garantias:** remoção de S4.1/S4.2/`record-review`/legados, wrappers de comandos e consolidação de estado são decisões de produto separadas, cada uma com aprovação humana explícita (D6/D8), modelo de ameaça, matriz de paridade e testes de não-regressão. Não são consequência automática da Fase 1.
+5. **Ganho independente do brief:** corrigir ranking/seleção de evidência (`Exact=1/8`, `Waste=71%`) e implementar/decidir o teto global D1 continua sendo o ataque mais direto ao desperdício de contexto medido; pode ser feito em paralelo se não conflitar com a Fase 1.
+
+### 11.7 Critérios de aborto
+
+Abortar/reavaliar a Fase 1 se qualquer um ocorrer: divergência de digest/decisão/código/risco não explicada contra o oráculo; necessidade de criar validador/digest/estado paralelo para fazer o JSON funcionar; regressão em selo/check/verify-staged/segurança; introdução de dependência runtime; estouro do orçamento sem aprovação; ou qualquer alteração de garantia (revisão/legado/selo) contrabandeada para o escopo.
+
+### 11.8 Lacunas e status do plano
+
+- **`[PROPOSTA]`** Este plano; nenhum código/teste/contrato alterado ainda.
+- **`[LACUNA]`** Baseline de tokens/turnos/compactações por tarefa fixa e tokenizer declarado; suporte do host a sessão limpa/`next`; custo real da camada `Decision`/estado; validação empírica de que o corpus de paridade cobre todos os usos reais do contrato.
+- **Próximo passo imediato:** criar a branch/worktree, rodar a Fase 0 (baseline + corpus/oráculo + decisões D1/D3/D4) e só então redigir o contrato da própria Fase 1 no fluxo normal.
