@@ -1,0 +1,59 @@
+{
+  "schema": "aegis.flow_plan.v1",
+  "tasks": [
+    {
+      "id": "tax-negative_legacy",
+      "label": "A/B2 ao vivo: tax-negative (legado Markdown)",
+      "sessionId": "ses_d7013556bffexJsY4DJTRaq4VA",
+      "fromMs": 1797710987708,
+      "toMs": 1797711015174,
+      "briefBytes": 2315,
+      "note": "Segunda rodada após decisionSchema; para no dry-run PASS."
+    },
+    {
+      "id": "tax-negative_data",
+      "label": "A/B2 ao vivo: tax-negative (next/apply com decisionSchema)",
+      "sessionId": "ses_d7013556bffd6biG6mv4htBXzj",
+      "fromMs": 1797710987731,
+      "toMs": 1797711015328,
+      "briefBytes": 2315,
+      "note": "Segunda rodada após decisionSchema; para no dry-run PASS."
+    },
+    {
+      "id": "slug-normalize_legacy",
+      "label": "A/B2 ao vivo: slug-normalize (legado Markdown)",
+      "sessionId": "ses_d70135569ffeRTR1K6bgow8Nls",
+      "fromMs": 1797710987720,
+      "toMs": 1797711024243,
+      "briefBytes": 2291,
+      "note": "Segunda rodada após decisionSchema; para no dry-run PASS."
+    },
+    {
+      "id": "slug-normalize_data",
+      "label": "A/B2 ao vivo: slug-normalize (next/apply com decisionSchema)",
+      "sessionId": "ses_d70135562ffeMoY4Oj6CizUvvm",
+      "fromMs": 1797710987766,
+      "toMs": 1797711021111,
+      "briefBytes": 2291,
+      "note": "Segunda rodada após decisionSchema; para no dry-run PASS."
+    },
+    {
+      "id": "csv-escape_legacy",
+      "label": "A/B2 ao vivo: csv-escape (legado Markdown)",
+      "sessionId": "ses_d70135562ffdBeBjVITXtZSUtk",
+      "fromMs": 1797710987755,
+      "toMs": 1797711022163,
+      "briefBytes": 2273,
+      "note": "Segunda rodada após decisionSchema; para no dry-run PASS."
+    },
+    {
+      "id": "csv-escape_data",
+      "label": "A/B2 ao vivo: csv-escape (next/apply com decisionSchema)",
+      "sessionId": "ses_d70135561ffe3HaqHQ9GtnQaw6",
+      "fromMs": 1797710987744,
+      "toMs": 1797711021950,
+      "briefBytes": 2273,
+      "note": "Segunda rodada após decisionSchema; para no dry-run PASS."
+    }
+  ]
+}

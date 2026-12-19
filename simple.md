@@ -1190,3 +1190,31 @@ Rodar nova coleta D3 em 2–3 demandas fixas exercitando o fluxo `next`/`apply` 
 - **`[INFERIDO]`** A causa provável não é o formato JSON em si, mas a **ausência de schema/esqueleto do Decision no brief/next**: o legado mostra o template Markdown, o fluxo de dados só informa o nome do schema `aegis.contract_semantics.v1`; o modelo adivinha campos e só descobre os nomes/formatos via erro de validação. Sem essa peça, a promessa de “menos retrabalho” não se realiza.
 - **`[INFERIDO]`** Amostra N=1 por célula, tarefas pequenas (brief ~2,3 KB, contratos ~620–890 B) e redação variável do modelo: os digests finais diferem entre modos e não há significância estatística; o resultado é diagnóstico direcional, não veredito final.
 - **Decisão:** **não iniciar poda (Fase 3) agora**. Próximo passo recomendado: expor um **schema/esqueleto compacto do Decision** no `next --json` (e/ou brief) — apenas campos que o modelo preenche, sem derivados — e repetir este A/B ao vivo nas mesmas 3 fixtures; só depois decidir poda ou manter o caminho legado como preferencial.
+
+---
+
+## 23. Schema compacto do Decision no `next` e segundo A/B ao vivo — `[MEDIDO]` — 19/12/2026
+
+> **Commit `[MEDIDO]`:** `5ff11cd` (branch `feat/decision-schema-guidance`, 3 arquivos, +172/−2), `./aegis check` PASS com **240 casos**. A segunda rodada ao vivo usou `benchmarks/flow/live_ab2_tasks.json`/`live_ab2_metrics.json` (6 novos subagentes, mesmas fixtures, novos IDs de sessão, parada antes do selo/implementação).
+
+### 23.1 Schema entregue `[MEDIDO]`
+
+- `lib/lib/flow_control.mjs`: `next --json` passou a expor `decisionSchema: { template, rules }` quando o próximo passo pede contrato (`expected` não nulo), com o template contendo exatamente `schema`, `scope`, `authorizedFiles` (`path`/`isNew`), `outOfScope`, `decisions`, `risk` e `scenarios` (`id`/`title`/`given`/`when`/`then`), e regras explícitas contra campos extras/derivados; `decisionSchema` é `null` fora de pedido de contrato; `expected` continua o mesmo e `next` não grava runtime.
+- `lib/substrates/test/suites/flow_decision_schema.mjs` `[novo]` (`AC-1..AC-3`): template/regras/determinismo, Decision derivado do template aplicando com `CONTRACT_APPLIED`, campo extra rejeitado com pointer `/authorizedFiles/0/reason`, `decisionSchema` nulo nos demais estados e payload compacto (< 4 KB).
+
+### 23.2 Segundo A/B ao vivo `[MEDIDO]`
+
+| Tarefa | Modo | Passos | Ferramentas | Input | Output | Raciocínio | Cache read | Custo | GateEvents |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---|
+| `tax-negative` | legado | 6 | 10 | 14.503 | 1.192 | 632 | 57.984 | $0,00276 | 0 |
+| `tax-negative` | dados | 6 | 10 | 12.507 | 1.344 | 550 | 55.040 | $0,00254 | 0 |
+| `slug-normalize` | legado | 6 | 8 | 11.904 | 1.158 | 1.359 | 59.008 | $0,00278 | 1 (`unknown_flag` CLI) |
+| `slug-normalize` | dados | 7 | 12 | 15.301 | 1.507 | 1.573 | 72.832 | $0,00349 | 0 |
+| `csv-escape` | legado | 5 | 8 | 13.383 | 1.058 | 1.415 | 43.776 | $0,00290 | 0 |
+| `csv-escape` | dados | 6 | 10 | 12.925 | 1.476 | 874 | 56.064 | $0,00281 | 0 |
+| **Total** | **legado** | **17** | **26** | **39.790** | **3.408** | **3.406** | **160.768** | **$0,00843** | **1** |
+| **Total** | **dados** | **19** | **32** | **40.733** | **4.327** | **2.997** | **183.936** | **$0,00884** | **0** |
+
+- **`[MEDIDO]`** Expor `decisionSchema` eliminou as falhas `CONTRACT_INVALID` nos 3 caminhos de dados (6 → 0 `gateEvents` de validação); os dados ficaram em **paridade aproximada** com o legado: +2 passos, +6 ferramentas, +2% input, +27% output, −12% reasoning, +14% cache read, +5% custo. O legado teve 1 evento CLI `unknown_flag` (invocação incorreta do subagente, não do contrato).
+- **`[INFERIDO]`** A hipótese “faltava schema no fluxo de dados” se confirma como causa principal do retrabalho anterior; sem esse guia o fluxo de dados era pior; com ele fica equivalente em tarefas pequenas. Ainda N=1 por célula, wording variável e tarefas pequenas; não há ganho de tokens/turnos demonstrado para justificar poda ou troca obrigatória de fluxo.
+- **Decisão:** manter **ambos os caminhos** (legado e dados) funcionais e **não iniciar Fase 3 (poda)**; para decidir poda no futuro, ampliar a amostra (≥3 repetições por célula, tarefas médias com mais evidência/mais arquivos) e medir também o pós-selo/implementação.
