@@ -938,3 +938,23 @@ Abortar/reavaliar a Fase 1 se qualquer um ocorrer: divergência de digest/decis�
 - **`[PROPOSTA]`** Este plano; nenhum código/teste/contrato alterado ainda.
 - **`[LACUNA]`** Baseline de tokens/turnos/compactações por tarefa fixa e tokenizer declarado; suporte do host a sessão limpa/`next`; custo real da camada `Decision`/estado; validação empírica de que o corpus de paridade cobre todos os usos reais do contrato.
 - **Próximo passo imediato:** criar a branch/worktree, rodar a Fase 0 (baseline + corpus/oráculo + decisões D1/D3/D4) e só então redigir o contrato da própria Fase 1 no fluxo normal.
+
+---
+
+## 12. Registro de execução — Fase 0 iniciada — 19/12/2026
+
+> **Isolamento `[MEDIDO]`:** worktree `../aegis-contract-json`, branch `refactor/contract-canonical-json`, base `8d81090` (inclui a seção 11); `main` preservada; `node_modules` do worktree é symlink para o checkout principal (ignorado pelo Git). Sessão de trabalho movida para o worktree.
+
+### 12.1 Baseline na branch `[MEDIDO]`
+
+| Verificação | Resultado |
+|---|---|
+| `npm test` | **215/215 pass**, 0 fail, 0 cancelled, 0 skipped, 0 todo; `duration_ms: 301125.98` (~301 s); `.harness/runtime/test-report.json` com 215 entradas `passed` |
+| `./node_modules/.bin/tsc --noEmit` | exit 0 |
+| `npm run aegis:lint` (`eslint .`) | exit 0 |
+| `npm run aegis:bench:holdout` | `Hit@Top=2/8`, `Exact=1/8`, `Prec=25%`, `Rec=19%`, `Waste=71%`, `Silence=3/3`, `Scan=1/1`, `Ms=254` (observe 392 ms, topo 4257 B) — mesma qualidade da seção 10.1 |
+| `./aegis doctor --json` | 7 PASS, 1 WARN (`DOCTOR_PRECOMMIT_WORKTREE`: linked worktree; hooks locais ficam no git-dir principal), 0 FAIL; Node 26.3.0 |
+
+### 12.2 Próximo passo `[PROPOSTA]`
+
+Fechar a Fase 0 com o corpus/oráculo de paridade de contrato (inputs + golden JSON fora de `.harness/runtime/`, dentro de `lib/` para respeitar `sourceRoots`) e registrar as decisões D1/D3/D4; em seguida redigir o contrato da Fase 1 no fluxo normal (revisão proporcional, `verify-contract --dry-run` e selo humano).
