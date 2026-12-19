@@ -210,6 +210,142 @@
           "commandCount": 5
         }
       }
+    },
+    {
+      "id": "invoice-total",
+      "demand": "Corrigir calculateInvoiceTotal em src/invoice/totals.mjs para aplicar calculateInvoiceTax de src/invoice/tax.mjs e arredondar o total final com roundCents de src/invoice/rounding.mjs, cobrindo em src/invoice/totals.test.mjs",
+      "modes": {
+        "legacy": {
+          "briefBytes": 3768,
+          "artifactBytes": {
+            "contractMd": 972
+          },
+          "invalid": {
+            "status": 1,
+            "code": "CONTRACT_OUTSIDE_BOUNDARY",
+            "hasFixHint": true,
+            "fieldPointer": null,
+            "gateEvents": [
+              {
+                "command": "verify-contract",
+                "gate": "contract",
+                "code": "CONTRACT_OUTSIDE_BOUNDARY"
+              }
+            ]
+          },
+          "valid": {
+            "status": 0,
+            "code": "CONTRACT_DRY_RUN_PASS",
+            "semanticDigest": "7c87e1c6fc5152aafba3362f1d5732962e4c1d4f99c842c7a3ac6d1d0c884988"
+          },
+          "next": {
+            "state": "SEAL_REQUIRED",
+            "actor": "human_seal"
+          },
+          "commandCount": 4
+        },
+        "data": {
+          "briefBytes": 3768,
+          "artifactBytes": {
+            "decisionJson": 1349,
+            "contractJson": 1349,
+            "contractMd": 972
+          },
+          "invalid": {
+            "status": 1,
+            "code": "CONTRACT_OUTSIDE_BOUNDARY",
+            "hasFixHint": true,
+            "fieldPointer": "/authorizedFiles/0/path",
+            "gateEvents": [
+              {
+                "command": "apply",
+                "gate": "contract",
+                "code": "CONTRACT_OUTSIDE_BOUNDARY"
+              }
+            ]
+          },
+          "valid": {
+            "status": 0,
+            "code": "CONTRACT_APPLIED",
+            "semanticDigest": "7c87e1c6fc5152aafba3362f1d5732962e4c1d4f99c842c7a3ac6d1d0c884988",
+            "verifyStatus": 0,
+            "verifyCode": "CONTRACT_DRY_RUN_PASS"
+          },
+          "next": {
+            "state": "SEAL_REQUIRED",
+            "actor": "human_seal"
+          },
+          "commandCount": 5
+        }
+      }
+    },
+    {
+      "id": "config-merge",
+      "demand": "Corrigir mergeConfig em src/config/merge.mjs para unir listas sem duplicatas e preservar defaults de normalizeConfig em src/config/normalize.mjs, cobrindo em src/config/merge.test.mjs",
+      "modes": {
+        "legacy": {
+          "briefBytes": 3357,
+          "artifactBytes": {
+            "contractMd": 903
+          },
+          "invalid": {
+            "status": 1,
+            "code": "CONTRACT_OUTSIDE_BOUNDARY",
+            "hasFixHint": true,
+            "fieldPointer": null,
+            "gateEvents": [
+              {
+                "command": "verify-contract",
+                "gate": "contract",
+                "code": "CONTRACT_OUTSIDE_BOUNDARY"
+              }
+            ]
+          },
+          "valid": {
+            "status": 0,
+            "code": "CONTRACT_DRY_RUN_PASS",
+            "semanticDigest": "e13fbdfb5a5228aff05e599111f4b461ded5bd4fbcca6e56082351aa6b490f2b"
+          },
+          "next": {
+            "state": "SEAL_REQUIRED",
+            "actor": "human_seal"
+          },
+          "commandCount": 4
+        },
+        "data": {
+          "briefBytes": 3357,
+          "artifactBytes": {
+            "decisionJson": 1233,
+            "contractJson": 1233,
+            "contractMd": 903
+          },
+          "invalid": {
+            "status": 1,
+            "code": "CONTRACT_OUTSIDE_BOUNDARY",
+            "hasFixHint": true,
+            "fieldPointer": "/authorizedFiles/0/path",
+            "gateEvents": [
+              {
+                "command": "apply",
+                "gate": "contract",
+                "code": "CONTRACT_OUTSIDE_BOUNDARY"
+              }
+            ]
+          },
+          "valid": {
+            "status": 0,
+            "code": "CONTRACT_APPLIED",
+            "semanticDigest": "e13fbdfb5a5228aff05e599111f4b461ded5bd4fbcca6e56082351aa6b490f2b",
+            "verifyStatus": 0,
+            "verifyCode": "CONTRACT_DRY_RUN_PASS"
+          },
+          "next": {
+            "state": "SEAL_REQUIRED",
+            "actor": "human_seal"
+          },
+          "commandCount": 5
+        }
+      }
     }
   ]
 }

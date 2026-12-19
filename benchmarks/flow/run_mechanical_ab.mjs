@@ -9,6 +9,13 @@ import { parseGateEvents } from '../../lib/lib/gate_event.mjs';
 const rootDir = resolve(import.meta.dirname, '../..');
 const cliPath = resolve(rootDir, 'lib/aegis_cli.mjs');
 
+function fillerFiles(prefix) {
+  return Object.fromEntries(Array.from({ length: 8 }, (_, index) => [
+    `src/shared/${prefix}_${index}.mjs`,
+    `// filler ${prefix} ${index} ${'x'.repeat(1200)}\nexport const ${prefix}_${index} = ${index};\n`,
+  ]));
+}
+
 const tasks = [
   {
     id: 'tax-negative',
@@ -67,6 +74,70 @@ const tasks = [
       scenarios: [
         { id: 'AC-1', title: 'vírgula', given: 'célula com vírgula', when: 'escapeCsvCell é chamado', then: 'retorna célula entre aspas' },
         { id: 'AC-2', title: 'aspas', given: 'célula com aspas', when: 'escapeCsvCell é chamado', then: 'duplica aspas' },
+      ],
+    },
+  },
+  {
+    id: 'invoice-total',
+    demand: 'Corrigir calculateInvoiceTotal em src/invoice/totals.mjs para aplicar calculateInvoiceTax de src/invoice/tax.mjs e arredondar o total final com roundCents de src/invoice/rounding.mjs, cobrindo em src/invoice/totals.test.mjs',
+    files: {
+      ...fillerFiles('invoice'),
+      ...Object.fromEntries(Array.from({ length: 3 }, (_, index) => [
+        `src/invoice/job_${index}.mjs`,
+        `import { calculateInvoiceTotal } from './totals.mjs';\nexport function runInvoiceJob_${index}(lines, rate) { return calculateInvoiceTotal(lines, rate) + ${index}; }\n`,
+      ])),
+      'src/invoice/rounding.mjs': 'export function roundCents(value) {\n  return Math.round(value);\n}\n',
+      'src/invoice/tax.mjs': 'export function calculateInvoiceTax(subtotal, rate) {\n  return subtotal * rate;\n}\n',
+      'src/invoice/totals.mjs': "import { roundCents } from './rounding.mjs';\nimport { calculateInvoiceTax } from './tax.mjs';\nexport function calculateInvoiceTotal(lines, rate) {\n  const subtotal = lines.reduce((sum, line) => sum + line.amount, 0);\n  return roundCents(subtotal + subtotal * rate);\n}\n",
+      'src/invoice/totals.test.mjs': "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { calculateInvoiceTotal } from './totals.mjs';\ntest('baseline', () => assert.equal(calculateInvoiceTotal([{ amount: 100 }], 0.1), 110));\n",
+    },
+    decision: {
+      schema: 'aegis.contract_semantics.v1',
+      scope: ['Corrigir `calculateInvoiceTotal` em `src/invoice/totals.mjs` para aplicar `calculateInvoiceTax` de `src/invoice/tax.mjs` e arredondar o total final com `roundCents` de `src/invoice/rounding.mjs`.'],
+      authorizedFiles: [
+        { path: 'src/invoice/totals.mjs', isNew: false },
+        { path: 'src/invoice/tax.mjs', isNew: false },
+        { path: 'src/invoice/rounding.mjs', isNew: false },
+        { path: 'src/invoice/totals.test.mjs', isNew: false },
+      ],
+      outOfScope: ['Documentação externa'],
+      decisions: ['Manter zero dependências externas.'],
+      risk: 'normal',
+      scenarios: [
+        { id: 'AC-1', title: 'total com imposto', given: 'linhas e taxa positiva', when: 'calculateInvoiceTotal é chamado', then: 'retorna subtotal mais imposto arredondado' },
+        { id: 'AC-2', title: 'arredondamento final', given: 'subtotal fracionado', when: 'calculateInvoiceTotal é chamado', then: 'arredonda apenas o total final' },
+        { id: 'AC-3', title: 'lista vazia', given: 'nenhuma linha', when: 'calculateInvoiceTotal é chamado', then: 'retorna zero' },
+      ],
+    },
+  },
+  {
+    id: 'config-merge',
+    demand: 'Corrigir mergeConfig em src/config/merge.mjs para unir listas sem duplicatas e preservar defaults de normalizeConfig em src/config/normalize.mjs, cobrindo em src/config/merge.test.mjs',
+    files: {
+      ...fillerFiles('config'),
+      ...Object.fromEntries(Array.from({ length: 3 }, (_, index) => [
+        `src/config/loader_${index}.mjs`,
+        `import { mergeConfig } from './merge.mjs';\nexport function loadConfig_${index}(base, override) { return mergeConfig(base, override); }\n`,
+      ])),
+      'src/config/normalize.mjs': 'export function normalizeConfig(value) {\n  return { ...value, tags: value.tags ?? [] };\n}\n',
+      'src/config/merge.mjs': "import { normalizeConfig } from './normalize.mjs';\nexport function mergeConfig(base, override) {\n  return { ...normalizeConfig(base), ...normalizeConfig(override) };\n}\n",
+      'src/config/merge.test.mjs': "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { mergeConfig } from './merge.mjs';\ntest('baseline', () => assert.deepEqual(mergeConfig({}, { mode: 'safe' }).mode, 'safe'));\n",
+    },
+    decision: {
+      schema: 'aegis.contract_semantics.v1',
+      scope: ['Corrigir `mergeConfig` em `src/config/merge.mjs` para unir listas sem duplicatas e preservar defaults de `normalizeConfig` em `src/config/normalize.mjs`.'],
+      authorizedFiles: [
+        { path: 'src/config/merge.mjs', isNew: false },
+        { path: 'src/config/normalize.mjs', isNew: false },
+        { path: 'src/config/merge.test.mjs', isNew: false },
+      ],
+      outOfScope: ['Documentação externa'],
+      decisions: ['Manter zero dependências externas.'],
+      risk: 'normal',
+      scenarios: [
+        { id: 'AC-1', title: 'união de listas', given: 'listas com itens repetidos', when: 'mergeConfig é chamado', then: 'retorna itens únicos preservando ordem' },
+        { id: 'AC-2', title: 'defaults preservados', given: 'override parcial', when: 'mergeConfig é chamado', then: 'mantém defaults de normalizeConfig' },
+        { id: 'AC-3', title: 'override vazio', given: 'override sem tags', when: 'mergeConfig é chamado', then: 'mantém tags da base normalizadas' },
       ],
     },
   },

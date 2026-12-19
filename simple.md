@@ -1218,3 +1218,25 @@ Rodar nova coleta D3 em 2–3 demandas fixas exercitando o fluxo `next`/`apply` 
 - **`[MEDIDO]`** Expor `decisionSchema` eliminou as falhas `CONTRACT_INVALID` nos 3 caminhos de dados (6 → 0 `gateEvents` de validação); os dados ficaram em **paridade aproximada** com o legado: +2 passos, +6 ferramentas, +2% input, +27% output, −12% reasoning, +14% cache read, +5% custo. O legado teve 1 evento CLI `unknown_flag` (invocação incorreta do subagente, não do contrato).
 - **`[INFERIDO]`** A hipótese “faltava schema no fluxo de dados” se confirma como causa principal do retrabalho anterior; sem esse guia o fluxo de dados era pior; com ele fica equivalente em tarefas pequenas. Ainda N=1 por célula, wording variável e tarefas pequenas; não há ganho de tokens/turnos demonstrado para justificar poda ou troca obrigatória de fluxo.
 - **Decisão:** manter **ambos os caminhos** (legado e dados) funcionais e **não iniciar Fase 3 (poda)**; para decidir poda no futuro, ampliar a amostra (≥3 repetições por célula, tarefas médias com mais evidência/mais arquivos) e medir também o pós-selo/implementação.
+
+---
+
+## 24. A/B ampliado — fixtures médias, 3 repetições por célula — `[MEDIDO]` — 19/12/2026
+
+> **Branch `[MEDIDO]`:** `chore/ab-medium`; fixtures novas no `run_mechanical_ab.mjs` (`invoice-total`, `config-merge`), plano `benchmarks/flow/live_ab3_tasks.json`, saída `benchmarks/flow/live_ab3_metrics.json`; 12 subagentes frescos (2 tarefas × 2 modos × 3 repetições), parada no `dry-run PASS` antes do selo/implementação.
+
+### 24.1 Resultado por tarefa/modo (média de 3 repetições) `[MEDIDO]`
+
+| Tarefa / modo | Passos | Ferramentas | Input | Output | Raciocínio | Cache read | Custo | GateEvents | Wall |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `invoice-total` legado | 6,00 | 12,33 | 18.636 | 1.552 | 1.160 | 56.619 | $0,00367 | 0 | 33,2 s |
+| `invoice-total` dados | 8,00 | 15,00 | 16.058 | 1.862 | 2.982 | 99.285 | $0,00449 | 0 | 57,5 s |
+| `config-merge` legado | 6,00 | 12,00 | 9.850 | 1.646 | 1.086 | 69.973 | $0,00266 | 0,33 (1 `unknown_flag` CLI em 3) | 26,4 s |
+| `config-merge` dados | 7,67 | 13,33 | 17.637 | 1.703 | 1.583 | 82.091 | $0,00389 | 0 | 34,0 s |
+| **Total (média/tarefa)** | **legado 6,00** | **12,17** | **14.243** | **1.599** | **1.123** | **63.296** | **$0,00317** | **0,17** | **29,8 s** |
+| **Total (média/tarefa)** | **dados 7,83** | **14,17** | **16.848** | **1.783** | **2.283** | **90.688** | **$0,00419** | **0** | **45,7 s** |
+
+- **`[MEDIDO]`** O `decisionSchema` evitou falhas de contrato no fluxo de dados (0 `gateEvents` de validação em 6/6 sessões); a única ocorrência foi `unknown_flag` de CLI no legado (invocação incorreta de um subagente, não do contrato).
+- **`[MEDIDO]`** Ainda assim, no pré-selo de tarefas médias os dados ficaram **piores em overhead**: +30% passos, +16% ferramentas, +18% input, +103% raciocínio, +43% cache read e +32% custo médio; `invoice-total` dados teve menos input bruto em uma média mas mais passos/raciocínio/custo. O legado venceu em ambos os cenários.
+- **`[INFERIDO]`** A hipótese de que “schema faltante era a causa principal” foi confirmada para as falhas de validação, mas **não** se traduziu em menos turnos/tokens: o fluxo de dados adiciona `next`/`apply` + cópia do template + render canônico, e em tarefas pequenas/médias esse custo fixo supera o ganho. O ganho de dados, se existir, deve aparecer em contratos maiores/com mais retrabalho ou com host que limpe o contexto pós-selo — não demonstrado aqui.
+- **Decisão:** **não podar e não trocar o fluxo padrão**; manter o caminho legado como preferencial e `next`/`apply` como caminho opt-in, sem iniciar Fase 3. Se quiser insistir em dados, o próximo passo seria medir também implementação pós-selo (exige selo humano/TTY) e tarefas com contratos maiores; caso contrário, congelar o redesign neste patamar e focar em ganhos independentes (brief/discovery/qualidade do gate).

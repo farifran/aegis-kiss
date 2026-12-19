@@ -31,3 +31,5 @@ Opções: `--session <id>` sobrescreve a sessão do plano; `--db <path>` sobresc
 `live_ab_tasks.json`/`live_ab_metrics.json` registram o A/B ao vivo inicial nas 3 fixtures (6 subagentes frescos, 1 por tarefa/modo, parada no `dry-run PASS` antes do selo/implementação). O plano suporta `sessionId` por tarefa; o resultado mede passos/ferramentas/tokens/gateEvents por sessão, mas não é um A/B estatístico (1 repetição, variação de redação do modelo).
 
 `live_ab2_tasks.json`/`live_ab2_metrics.json` registram a repetição após expor `decisionSchema` em `next --json`: os 3 caminhos de dados eliminaram as falhas `CONTRACT_INVALID` e ficaram próximos do legado (paridade, sem ganho claro em tarefas pequenas).
+
+`run_mechanical_ab.mjs` também inclui as fixtures médias `invoice-total` (4 arquivos autorizados, 3 cenários, 13 arquivos no repo) e `config-merge` (3 autorizados, 3 cenários, 12 arquivos). `live_ab3_tasks.json`/`live_ab3_metrics.json` registram 3 repetições por célula (12 subagentes) nessas fixtures médias: o fluxo de dados não teve falhas de contrato, mas ficou ~30% mais passos e ~32% mais custo que o legado no pré-selo, sem evidência de ganho para justificar poda.
