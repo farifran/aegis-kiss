@@ -1267,3 +1267,17 @@ Rodar nova coleta D3 em 2–3 demandas fixas exercitando o fluxo `next`/`apply` 
 - **Limpeza content-aware `[MEDIDO]`:** `isReportWorktreeClean`/fallback usam `git --no-optional-locks status --porcelain -z -uall` filtrado de `.harness/runtime/`, evitando falso `STALE` por mtime novo em arquivo restaurado com conteúdo idêntico; falha de Git é fail-closed e não escreve objetos/index.
 - **Testes `[MEDIDO]`:** `lib/substrates/test/suites/report_drift.test.mjs` ganhou regressões de `status`/`guard`/`next` para pós-commit limpo (AC-1), drift local pós-commit + restauração (AC-2) e pré-commit/`verify-staged`/commit (AC-3); os 3 cenários anteriores de `report` permanecem verdes.
 - **Aviso do gate:** `Módulo(s) executável(is) alterado(s) sem referência nos testes modificados: lib/lib/check_stamp.mjs` (coberto indiretamente via `trust_state`; não bloqueante).
+
+---
+
+## 27. Desambiguação semântica do casamento `AC-*` (achado 10.3 #3) — `[MEDIDO]` — 19/12/2026
+
+> **Branch `[MEDIDO]`:** `fix/scenario-trace-matching`, commit `8bd399a`; contrato selado (`aegis.contract_semantics.v1`, digest `d831087e95be59d69aca8bd76d9dda265afaf53e8dbf4b5dc871765f1ffe0657`), risco normal; `./aegis check` PASS (7 arquivos de teste, **249 casos PASS**) e `./aegis verify-staged` PASS.
+
+### 27.1 Achado e correção `[MEDIDO]`
+
+- **Achado `[MEDIDO]`:** `matchesScenarioId` casava só o ID `AC-N`; com títulos homônimos em arquivos de teste modificados, o primeiro candidato na ordem do relatório virava o `scenarioTrace` (ex.: `AC-3`/`AC-4` ligados a testes antigos de `test_discovery_and_cli.test.mjs` em vez dos testes reais de timeout), podendo mascarar cenário sem teste correspondente.
+- **Correção `[MEDIDO]`:** novo módulo `lib/lib/scenario_trace.mjs` concentra `checkScenarioCoverage` e `buildScenarioTrace`; mantém o match por ID, pontua candidatos pelo título e Dado/Quando/Então do contrato (`extractContractSemantics`), seleciona por maior pontuação com desempate determinístico (greedy + augmenting) e falha fechado quando um cenário com termos tem múltiplos homônimos e melhor pontuação zero, emitindo detalhe de homônimos ambíguos em vez de trace enganoso. Candidato único ou cenário sem termos continua aceito por ID. `lib/lib/product_checker.mjs` delega ao módulo e ficou com 1.500 linhas (< 1.550).
+- **Testes `[MEDIDO]`:** nova suíte `lib/substrates/test/suites/scenario_matching.test.mjs` (registrada em `test_discovery_and_cli.test.mjs` e allowlist greenfield): `AC-1` desambigua homônimos antigos vs testes com termos do contrato; `AC-2` homônimos sem relação semântica falham com `TEST_COVERAGE_OR_INTEGRITY_FAILED` e `scenarioTrace: []`; `AC-3` candidato único com vocabulário diferente continua aceito.
+- **Aviso do gate:** `Módulo(s) executável(is) alterado(s) sem referência nos testes modificados: lib/lib/scenario_trace.mjs` (coberto via `product_checker`; não bloqueante).
+- **Limite conhecido `[INFERIDO]`:** a pontuação é lexical (PT/EN normalizado), não semântica profunda; cenário com único candidato e redação totalmente distinta segue aceito de propósito para não quebrar contratos existentes.
