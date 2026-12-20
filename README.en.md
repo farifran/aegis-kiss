@@ -40,18 +40,31 @@ the `init` preview and `status` diagnostics — never an automatic update.
 
 ```bash
 aegis brief "<demand>"          # compact brief in .harness/runtime/brief.md
-# write .harness/runtime/contract.md, review proportionally to risk:
-# (normal: self-review; high: independent reviewer + aegis record-review PASS --reviewer <id> --review-digest <sha256>)
+# Default contract: write .harness/runtime/contract.md (Markdown), review
+# proportionally to risk (normal: self-review; high: independent reviewer +
+# aegis record-review PASS --reviewer <id> --review-digest <sha256>)
 aegis verify-contract --dry-run # validates draft (no seal written)
 aegis verify-contract           # human seal in an interactive terminal (TTY + [s/N])
 aegis check                     # full mechanical gate; writes treeSha-bound pass stamp
 # high risk only: aegis record-review --stage S4.2 PASS --reviewer <id> --review-digest <sha256>
 aegis verify-staged             # staged index == last approved check treeSha
+aegis close                     # one-command close: stage authorized files + check + staged gate
 aegis pre-commit                # safe git pre-commit gate (allows non-contract commits)
 aegis status [--explain]        # derived state, VERIFIED vs ATTESTED trust tree
 aegis doctor                    # read-only health check for env, adapters, and hooks
 aegis report [--explain]        # post-commit audit summary (Option A / LOCAL_NON_DRIFT)
 ```
+
+Markdown is the preferred default contract format. Compact JSON authoring is
+opt-in: `aegis next --json` reports the next legal step and the compact
+Decision template, writing `.harness/runtime/decision.json` and running
+`aegis apply` expands it to the canonical `contract.json` plus a rendered
+`contract.md` with the same semantic digest (normal risk also records the
+self-review; high risk still requires an independent reviewer). For long
+sessions, `aegis handoff` stays in the same session by default and only
+writes a handoff file above its context threshold, carrying the contract and
+authorized file contents instead of repeating the brief. `aegis close` works
+for both the Markdown and JSON paths.
 
 `aegis check --targeted` runs only tests affected by the diff and declares
 what was skipped; it never writes the pass stamp — run the full check before
