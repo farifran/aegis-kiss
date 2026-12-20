@@ -1309,3 +1309,27 @@ Rodar nova coleta D3 em 2–3 demandas fixas exercitando o fluxo `next`/`apply` 
 - **Achado `[MEDIDO]`:** `evaluatePreCommitGate` (gate do `.git/hooks/pre-commit`) só chamava `verifyStagedCheckPass`; em contrato de risco alto, `git commit` passava sem `diff-review.json` válido, embora README/processo exijam S4.2 antes do commit (o hook Stop só verificava depois).
 - **Correção `[MEDIDO]`:** `lib/lib/doctor.mjs` ganhou `applyDiffReviewGate`, chamado após `verifyStagedCheckPass.ok`, reusando `evaluatePostCheckDiffReviewGate` de `hook_runtime.mjs`: risco alto sem S4.2 → `DIFF_REVIEW_REQUIRED`; `diff-review.json` corrompido → `DIFF_REVIEW_INVALID`; risco normal → `NOT_REQUIRED` e segue `STAGED_CHECK_PASS`. `verify-staged` isolado, contratos residuais/ausentes e o formato dos carimbos ficaram inalterados.
 - **Testes `[MEDIDO]`:** nova suíte `lib/substrates/test/suites/precommit_risk.test.mjs` (registrada no agregador e allowlist greenfield), com títulos exatos aos cenários do contrato: `AC-1` risco alto bloqueia até registrar S4.2 PASS e depois libera; `AC-2` risco normal continua passando sem S4.2; `AC-3` S4.2 inválido bloqueia mesmo com staged check fresco.
+
+---
+
+## 30. A/B pós-selo/implementação e tarefa maior — `[MEDIDO]` — 19/12/2026
+
+> **Branch `[MEDIDO]`:** `chore/ab-postseal`; plano `benchmarks/flow/live_postseal_tasks.json`, saída `benchmarks/flow/live_postseal_metrics.json`; 18 subagentes frescos (3 tarefas × 2 modos × 3 repetições), implementação + `check` + `git add` + `verify-staged` até `[AEGIS][STAGED] PASS` (sem commit). Contratos canônicos pré-selados pelo harness de fixture (`executeVerifyContract` com TTY/confirmação injetados, somente em `/tmp`; mede a fase pós-selo, não a interação humana do selo). Tarefas: `invoice-total` e `config-merge` (médias, já usadas nas seções 23–24) e `settlement-ledger` (maior: 6 arquivos autorizados, 4 cenários, 17 arquivos no repo).
+
+### 30.1 Resultado por tarefa/modo (média de 3 repetições) `[MEDIDO]`
+
+| Tarefa / modo | Passos | Ferramentas | Input | Output | Raciocínio | Cache read | Custo | GateEvents | Wall |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `invoice-total` legado | 6,33 | 9,67 | 14.049 | 979 | 1.440 | 63.573 | $0,00300 | 0 | 28,5 s |
+| `invoice-total` dados | 7,67 | 13,00 | 12.798 | 1.241 | 911 | 83.413 | $0,00277 | 0 | 26,4 s |
+| `config-merge` legado | 6,67 | 11,00 | 12.509 | 1.473 | 4.071 | 84.565 | $0,00437 | 0 | 43,8 s |
+| `config-merge` dados | 7,67 | 12,00 | 10.861 | 1.808 | 2.380 | 95.573 | $0,00354 | 0,33 (1 `TEST_COVERAGE_OR_INTEGRITY_FAILED` em 3) | 32,2 s |
+| `settlement-ledger` legado | 5,67 | 8,33 | 7.404 | 1.476 | 855 | 60.373 | $0,00215 | 0 | 28,0 s |
+| `settlement-ledger` dados | 5,67 | 11,33 | 14.213 | 1.722 | 1.536 | 61.952 | $0,00342 | 0 | 32,7 s |
+| **Total (média/tarefa)** | **legado 6,22** | **9,67** | **11.321** | **1.309** | **2.122** | **69.504** | **$0,00317** | **0** | **33,4 s** |
+| **Total (média/tarefa)** | **dados 7,00** | **12,11** | **12.624** | **1.590** | **1.609** | **80.313** | **$0,00324** | **0,11** | **30,4 s** |
+
+- **`[MEDIDO]`** Pós-selo agregado: dados ficaram +12% passos, +25% ferramentas, +12% input, +22% output, −24% raciocínio, +16% cache read, +2% custo e −9% wall; a única falha de gate foi um `check` repetido no lado dados. O custo fixo aparente é a invocação extra de `next --json` (dados: 3,1 invocações Aegis/sessão vs 2,0 no legado) e a fonte `contract.json` maior que o Markdown renderizado no caso maior.
+- **`[MEDIDO]`** Na tarefa maior `settlement-ledger`, dados tiveram os mesmos passos, mas +36% ferramentas, +92% input, +80% raciocínio e +59% custo; não houve ganho qualitativo (todos os 18 chegaram a `STAGED PASS`; legado teve 0 falhas de gate).
+- **`[MEDIDO]`** Somando pré-selo (seção 24) + pós-selo nas tarefas médias (`invoice-total` + `config-merge`): legado 12,50 passos / 22,50 ferramentas / 27.522 input / US$ 0,00685 vs dados 15,50 / 26,67 / 28.678 / US$ 0,00735 (+24% passos, +19% ferramentas, +4% input, +7% custo). O fluxo de dados não se recupera depois do selo.
+- **Decisão:** **confirmar o congelamento da seção 24** — não iniciar Fase 3 (poda/troca do fluxo padrão), manter legado como preferencial e `next`/`apply` opt-in. A hipótese de ganho de dados em contratos maiores não se confirmou nesta amostra; para reabrir, seria necessário um redesenho que remova o custo fixo (ex.: evitar `next`/JSON duplicado) e demonstrar ganho em A/B equivalente.

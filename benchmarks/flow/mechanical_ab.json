@@ -346,6 +346,74 @@
           "commandCount": 5
         }
       }
+    },
+    {
+      "id": "settlement-ledger",
+      "demand": "Corrigir a liquidação em src/payments/settlement.mjs para aplicar a taxa de src/payments/fees.mjs e arredondar com src/payments/currency.mjs, validar entradas com src/payments/errors.mjs e consolidar o ledger em src/payments/ledger.mjs, cobrindo em src/payments/settlement.test.mjs",
+      "modes": {
+        "legacy": {
+          "briefBytes": 4018,
+          "artifactBytes": {
+            "contractMd": 1359
+          },
+          "invalid": {
+            "status": 1,
+            "code": "CONTRACT_OUTSIDE_BOUNDARY",
+            "hasFixHint": true,
+            "fieldPointer": null,
+            "gateEvents": [
+              {
+                "command": "verify-contract",
+                "gate": "contract",
+                "code": "CONTRACT_OUTSIDE_BOUNDARY"
+              }
+            ]
+          },
+          "valid": {
+            "status": 0,
+            "code": "CONTRACT_DRY_RUN_PASS",
+            "semanticDigest": "2561da62375bc97754be1454bc87636b24e43b9f3276f048b4a4251133d6933d"
+          },
+          "next": {
+            "state": "SEAL_REQUIRED",
+            "actor": "human_seal"
+          },
+          "commandCount": 4
+        },
+        "data": {
+          "briefBytes": 4018,
+          "artifactBytes": {
+            "decisionJson": 1893,
+            "contractJson": 1893,
+            "contractMd": 1359
+          },
+          "invalid": {
+            "status": 1,
+            "code": "CONTRACT_OUTSIDE_BOUNDARY",
+            "hasFixHint": true,
+            "fieldPointer": "/authorizedFiles/0/path",
+            "gateEvents": [
+              {
+                "command": "apply",
+                "gate": "contract",
+                "code": "CONTRACT_OUTSIDE_BOUNDARY"
+              }
+            ]
+          },
+          "valid": {
+            "status": 0,
+            "code": "CONTRACT_APPLIED",
+            "semanticDigest": "2561da62375bc97754be1454bc87636b24e43b9f3276f048b4a4251133d6933d",
+            "verifyStatus": 0,
+            "verifyCode": "CONTRACT_DRY_RUN_PASS"
+          },
+          "next": {
+            "state": "SEAL_REQUIRED",
+            "actor": "human_seal"
+          },
+          "commandCount": 5
+        }
+      }
     }
   ]
 }

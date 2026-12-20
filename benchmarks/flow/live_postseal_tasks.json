@@ -1,0 +1,167 @@
+{
+  "schema": "aegis.flow_plan.v1",
+  "tasks": [
+    {
+      "id": "invoice-total-legacy-r1",
+      "label": "A/B4 pós-selo: invoice-total-legacy-r1",
+      "sessionId": "ses_d6f08dda3ffeRA353tOJUquRp5",
+      "fromMs": 1797728451400,
+      "toMs": 1797728485225,
+      "briefBytes": 3768,
+      "note": "Quarta rodada: pós-selo/implementação; contrato canônico pré-selado; para em verify-staged PASS."
+    },
+    {
+      "id": "invoice-total-legacy-r2",
+      "label": "A/B4 pós-selo: invoice-total-legacy-r2",
+      "sessionId": "ses_d6f08dda3ffdLrZ6UnfKcfwJGK",
+      "fromMs": 1797728451415,
+      "toMs": 1797728473859,
+      "briefBytes": 3768,
+      "note": "Quarta rodada: pós-selo/implementação; contrato canônico pré-selado; para em verify-staged PASS."
+    },
+    {
+      "id": "invoice-total-legacy-r3",
+      "label": "A/B4 pós-selo: invoice-total-legacy-r3",
+      "sessionId": "ses_d6f08dda0ffeFh7rokEb3BaqKI",
+      "fromMs": 1797728451427,
+      "toMs": 1797728480680,
+      "briefBytes": 3768,
+      "note": "Quarta rodada: pós-selo/implementação; contrato canônico pré-selado; para em verify-staged PASS."
+    },
+    {
+      "id": "invoice-total-data-r1",
+      "label": "A/B4 pós-selo: invoice-total-data-r1",
+      "sessionId": "ses_d6f08dd9affe0nEdT0Kh6ZrLjM",
+      "fromMs": 1797728451453,
+      "toMs": 1797728485304,
+      "briefBytes": 3768,
+      "note": "Quarta rodada: pós-selo/implementação; contrato canônico pré-selado; para em verify-staged PASS."
+    },
+    {
+      "id": "invoice-total-data-r2",
+      "label": "A/B4 pós-selo: invoice-total-data-r2",
+      "sessionId": "ses_d6f08dd9affd0uvNuPo4jck2Ok",
+      "fromMs": 1797728451440,
+      "toMs": 1797728469161,
+      "briefBytes": 3768,
+      "note": "Quarta rodada: pós-selo/implementação; contrato canônico pré-selado; para em verify-staged PASS."
+    },
+    {
+      "id": "invoice-total-data-r3",
+      "label": "A/B4 pós-selo: invoice-total-data-r3",
+      "sessionId": "ses_d6f08dd99ffe9Ldwxm33zB2WId",
+      "fromMs": 1797728451465,
+      "toMs": 1797728479132,
+      "briefBytes": 3768,
+      "note": "Quarta rodada: pós-selo/implementação; contrato canônico pré-selado; para em verify-staged PASS."
+    },
+    {
+      "id": "config-merge-legacy-r1",
+      "label": "A/B4 pós-selo: config-merge-legacy-r1",
+      "sessionId": "ses_d6f07efe8ffdrNowVPlRdN926f",
+      "fromMs": 1797728512009,
+      "toMs": 1797728530128,
+      "briefBytes": 3357,
+      "note": "Quarta rodada: pós-selo/implementação; contrato canônico pré-selado; para em verify-staged PASS."
+    },
+    {
+      "id": "config-merge-legacy-r2",
+      "label": "A/B4 pós-selo: config-merge-legacy-r2",
+      "sessionId": "ses_d6f07efe7ffeJzOJX8eQ2y23wH",
+      "fromMs": 1797728511997,
+      "toMs": 1797728603748,
+      "briefBytes": 3357,
+      "note": "Quarta rodada: pós-selo/implementação; contrato canônico pré-selado; para em verify-staged PASS."
+    },
+    {
+      "id": "config-merge-legacy-r3",
+      "label": "A/B4 pós-selo: config-merge-legacy-r3",
+      "sessionId": "ses_d6f07efe6ffdv7hPseJJpDZ2kH",
+      "fromMs": 1797728512022,
+      "toMs": 1797728533450,
+      "briefBytes": 3357,
+      "note": "Quarta rodada: pós-selo/implementação; contrato canônico pré-selado; para em verify-staged PASS."
+    },
+    {
+      "id": "config-merge-data-r1",
+      "label": "A/B4 pós-selo: config-merge-data-r1",
+      "sessionId": "ses_d6f07efdfffesJogOhkmkKPPkz",
+      "fromMs": 1797728512031,
+      "toMs": 1797728539683,
+      "briefBytes": 3357,
+      "note": "Quarta rodada: pós-selo/implementação; contrato canônico pré-selado; para em verify-staged PASS."
+    },
+    {
+      "id": "config-merge-data-r2",
+      "label": "A/B4 pós-selo: config-merge-data-r2",
+      "sessionId": "ses_d6f07efdfffdWwt6N80yLZldmi",
+      "fromMs": 1797728512039,
+      "toMs": 1797728554596,
+      "briefBytes": 3357,
+      "note": "Quarta rodada: pós-selo/implementação; contrato canônico pré-selado; para em verify-staged PASS."
+    },
+    {
+      "id": "config-merge-data-r3",
+      "label": "A/B4 pós-selo: config-merge-data-r3",
+      "sessionId": "ses_d6f07efdeffebmSsYxJy9fs4SP",
+      "fromMs": 1797728512047,
+      "toMs": 1797728538549,
+      "briefBytes": 3357,
+      "note": "Quarta rodada: pós-selo/implementação; contrato canônico pré-selado; para em verify-staged PASS."
+    },
+    {
+      "id": "settlement-ledger-legacy-r1",
+      "label": "A/B4 pós-selo: settlement-ledger-legacy-r1",
+      "sessionId": "ses_d6f0630c9ffeXzZh3LpxnvLnd3",
+      "fromMs": 1797728623439,
+      "toMs": 1797728654255,
+      "briefBytes": 4018,
+      "note": "Quarta rodada: pós-selo/implementação; contrato canônico pré-selado; para em verify-staged PASS."
+    },
+    {
+      "id": "settlement-ledger-legacy-r2",
+      "label": "A/B4 pós-selo: settlement-ledger-legacy-r2",
+      "sessionId": "ses_d6f0630c9ffdVpEr2M6p7Imxt3",
+      "fromMs": 1797728623448,
+      "toMs": 1797728651313,
+      "briefBytes": 4018,
+      "note": "Quarta rodada: pós-selo/implementação; contrato canônico pré-selado; para em verify-staged PASS."
+    },
+    {
+      "id": "settlement-ledger-legacy-r3",
+      "label": "A/B4 pós-selo: settlement-ledger-legacy-r3",
+      "sessionId": "ses_d6f0630c7ffdIT8voilQjwpE8h",
+      "fromMs": 1797728623457,
+      "toMs": 1797728648713,
+      "briefBytes": 4018,
+      "note": "Quarta rodada: pós-selo/implementação; contrato canônico pré-selado; para em verify-staged PASS."
+    },
+    {
+      "id": "settlement-ledger-data-r1",
+      "label": "A/B4 pós-selo: settlement-ledger-data-r1",
+      "sessionId": "ses_d6f0630bfffe2e7w9nDLGeZoCL",
+      "fromMs": 1797728626514,
+      "toMs": 1797728672782,
+      "briefBytes": 4018,
+      "note": "Quarta rodada: pós-selo/implementação; contrato canônico pré-selado; para em verify-staged PASS."
+    },
+    {
+      "id": "settlement-ledger-data-r2",
+      "label": "A/B4 pós-selo: settlement-ledger-data-r2",
+      "sessionId": "ses_d6f0630beffeurhewCmM6rk5qW",
+      "fromMs": 1797728626533,
+      "toMs": 1797728650584,
+      "briefBytes": 4018,
+      "note": "Quarta rodada: pós-selo/implementação; contrato canônico pré-selado; para em verify-staged PASS."
+    },
+    {
+      "id": "settlement-ledger-data-r3",
+      "label": "A/B4 pós-selo: settlement-ledger-data-r3",
+      "sessionId": "ses_d6f0630bdffeC8HvbIbBbqwfgx",
+      "fromMs": 1797728626522,
+      "toMs": 1797728654235,
+      "briefBytes": 4018,
+      "note": "Quarta rodada: pós-selo/implementação; contrato canônico pré-selado; para em verify-staged PASS."
+    }
+  ]
+}

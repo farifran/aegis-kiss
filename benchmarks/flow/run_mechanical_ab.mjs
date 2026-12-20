@@ -5,6 +5,9 @@ import { dirname, resolve } from 'node:path';
 import process from 'node:process';
 import { parseContractJson, renderContractMarkdown } from '../../lib/lib/contract_json.mjs';
 import { parseGateEvents } from '../../lib/lib/gate_event.mjs';
+import { executeVerifyContract } from '../../lib/lib/human_seal.mjs';
+import { codingAgentEnvVars } from '../../lib/lib/subprocess_env.mjs';
+import { resolveRuntimePaths } from '../../lib/lib/workspace_observer.mjs';
 
 const rootDir = resolve(import.meta.dirname, '../..');
 const cliPath = resolve(rootDir, 'lib/aegis_cli.mjs');
@@ -141,6 +144,44 @@ const tasks = [
       ],
     },
   },
+  {
+    id: 'settlement-ledger',
+    demand: 'Corrigir a liquidação em src/payments/settlement.mjs para aplicar a taxa de src/payments/fees.mjs e arredondar com src/payments/currency.mjs, validar entradas com src/payments/errors.mjs e consolidar o ledger em src/payments/ledger.mjs, cobrindo em src/payments/settlement.test.mjs',
+    files: {
+      ...fillerFiles('payments'),
+      ...Object.fromEntries(Array.from({ length: 3 }, (_, index) => [
+        `src/payments/job_${index}.mjs`,
+        `import { calculateSettlement } from './settlement.mjs';\nexport function runPaymentJob_${index}(amountCents, feeBps) { return calculateSettlement(amountCents, feeBps).netCents + ${index}; }\n`,
+      ])),
+      'src/payments/currency.mjs': 'export function roundCurrency(cents) {\n  return Math.round(cents);\n}\n',
+      'src/payments/fees.mjs': 'export function calculateFee(amountCents, feeBps) {\n  return Math.floor((amountCents * feeBps) / 10000);\n}\n',
+      'src/payments/errors.mjs': "export class SettlementError extends Error {\n  constructor(message) {\n    super(message);\n    this.name = 'SettlementError';\n  }\n}\nexport function assertValidSettlement(amountCents, feeBps) {\n  if (!Number.isFinite(amountCents) || !Number.isFinite(feeBps)) {\n    throw new SettlementError('Valores inválidos');\n  }\n}\n",
+      'src/payments/settlement.mjs': "import { roundCurrency } from './currency.mjs';\nimport { calculateFee } from './fees.mjs';\nimport { assertValidSettlement } from './errors.mjs';\nexport function calculateSettlement(amountCents, feeBps) {\n  assertValidSettlement(amountCents, feeBps);\n  const feeCents = calculateFee(amountCents, feeBps);\n  return { grossCents: roundCurrency(amountCents), feeCents, netCents: roundCurrency(amountCents) };\n}\n",
+      'src/payments/ledger.mjs': 'export function summarizeLedger(entries) {\n  const grossCents = entries.reduce((sum, entry) => sum + entry.grossCents, 0);\n  return { count: entries.length, grossCents, feeCents: 0, netCents: grossCents };\n}\n',
+      'src/payments/settlement.test.mjs': "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { calculateSettlement } from './settlement.mjs';\ntest('baseline', () => assert.equal(calculateSettlement(10000, 250).grossCents, 10000));\n",
+    },
+    decision: {
+      schema: 'aegis.contract_semantics.v1',
+      scope: ['Corrigir a liquidação em `src/payments/settlement.mjs` para aplicar a taxa de `src/payments/fees.mjs` e arredondar com `src/payments/currency.mjs`, validar entradas com `src/payments/errors.mjs` e consolidar o ledger em `src/payments/ledger.mjs`, cobrindo em `src/payments/settlement.test.mjs`.'],
+      authorizedFiles: [
+        { path: 'src/payments/settlement.mjs', isNew: false },
+        { path: 'src/payments/fees.mjs', isNew: false },
+        { path: 'src/payments/currency.mjs', isNew: false },
+        { path: 'src/payments/errors.mjs', isNew: false },
+        { path: 'src/payments/ledger.mjs', isNew: false },
+        { path: 'src/payments/settlement.test.mjs', isNew: false },
+      ],
+      outOfScope: ['Documentação externa'],
+      decisions: ['Manter zero dependências externas.'],
+      risk: 'normal',
+      scenarios: [
+        { id: 'AC-1', title: 'settlement com taxa', given: 'amountCents 10000 e feeBps 250', when: 'calculateSettlement é chamado', then: 'retorna gross 10000, fee 250 e net 9750' },
+        { id: 'AC-2', title: 'arredondamento da taxa', given: 'amountCents 150 e feeBps 333', when: 'calculateFee é chamado', then: 'retorna 5' },
+        { id: 'AC-3', title: 'entrada inválida', given: 'amountCents negativo ou feeBps não finito', when: 'calculateSettlement é chamado', then: 'lança SettlementError com code INVALID_SETTLEMENT' },
+        { id: 'AC-4', title: 'consolidação do ledger', given: 'duas liquidações válidas', when: 'summarizeLedger é chamado', then: 'retorna count, gross, fee e net somados' },
+      ],
+    },
+  },
 ];
 
 function writeFixture(repo, task) {
@@ -270,10 +311,75 @@ function materialize(taskId, targetDir) {
   process.stdout.write(`${JSON.stringify({ taskId: task.id, demand: task.demand, directory: repo })}\n`);
 }
 
+function sanitizedSealEnv() {
+  return Object.fromEntries(Object.entries(process.env).filter(([key]) => !codingAgentEnvVars.includes(key)));
+}
+
+async function sealFixtureForBenchmark(repo) {
+  const stdout = [];
+  const stderr = [];
+  const status = await executeVerifyContract({
+    paths: resolveRuntimePaths(repo),
+    args: [],
+    env: sanitizedSealEnv(),
+    stdinIsTTY: true,
+    stdoutIsTTY: true,
+    stderrIsTTY: true,
+    readConfirmation: async () => 's',
+    writeStdout: (chunk) => { stdout.push(String(chunk)); },
+    writeStderr: (chunk) => { stderr.push(String(chunk)); },
+  });
+  if (status !== 0) throw new Error(`seal_failed:${status}:${stderr.join('')}`);
+}
+
+async function prepareSealed(taskId, targetDir, mode) {
+  const task = tasks.find((item) => item.id === taskId);
+  if (!task) throw new Error(`unknown_task:${taskId}`);
+  if (mode !== 'legacy' && mode !== 'data') throw new Error(`unknown_mode:${mode}`);
+  const repo = resolve(targetDir);
+  mkdirSync(repo, { recursive: true });
+  writeFixture(repo, task);
+  initRepo(repo);
+  const brief = runCli(repo, ['brief', task.demand]);
+  if (brief.status !== 0) throw new Error(`brief_failed:${taskId}:${brief.stderr}`);
+  if (mode === 'legacy') {
+    writeFileSync(resolve(repo, '.harness/runtime/contract.md'), decisionMarkdown(task.decision));
+  } else {
+    writeFileSync(resolve(repo, '.harness/runtime/decision.json'), `${JSON.stringify(task.decision, null, 2)}\n`);
+    const applied = runCli(repo, ['apply', '--json']);
+    if (applied.status !== 0) throw new Error(`apply_failed:${taskId}:${applied.stderr}${applied.stdout}`);
+  }
+  const dry = runCli(repo, ['verify-contract', '--dry-run', '--json']);
+  if (dry.status !== 0) throw new Error(`dry_run_failed:${taskId}:${dry.stderr}${dry.stdout}`);
+  const review = runCli(repo, ['record-review', 'PASS']);
+  if (review.status !== 0) throw new Error(`review_failed:${taskId}:${review.stderr}${review.stdout}`);
+  await sealFixtureForBenchmark(repo);
+  const next = runCli(repo, ['next', '--json']);
+  if (next.status !== 0) throw new Error(`next_failed:${taskId}:${next.stderr}`);
+  process.stdout.write(`${JSON.stringify({
+    taskId: task.id,
+    demand: task.demand,
+    mode,
+    directory: repo,
+    briefBytes: fileBytes(repo, '.harness/runtime/brief.md'),
+    contractMdBytes: fileBytes(repo, '.harness/runtime/contract.md'),
+    contractJsonBytes: fileBytes(repo, '.harness/runtime/contract.json'),
+    decisionJsonBytes: fileBytes(repo, '.harness/runtime/decision.json'),
+    semanticDigest: dry.payload?.contractSemanticDigest ?? null,
+    state: next.payload?.state ?? null,
+    actor: next.payload?.actor ?? null,
+    nextKind: next.payload?.next?.kind ?? null,
+  })}\n`);
+}
+
 function parseArgs(argv) {
   if (argv[0] === '--materialize') {
     if (argv.length !== 3) throw new Error('usage: --materialize <taskId> <dir>');
     return { materializeTask: argv[1], materializeDir: argv[2] };
+  }
+  if (argv[0] === '--prepare-sealed') {
+    if (argv.length !== 4) throw new Error('usage: --prepare-sealed <taskId> <dir> <legacy|data>');
+    return { prepareSealed: { taskId: argv[1], dir: argv[2], mode: argv[3] } };
   }
   let out = null;
   for (let index = 0; index < argv.length; index += 1) {
@@ -287,10 +393,14 @@ function parseArgs(argv) {
   return { out };
 }
 
-function main() {
+async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.materializeTask) {
     materialize(args.materializeTask, args.materializeDir);
+    return;
+  }
+  if (args.prepareSealed) {
+    await prepareSealed(args.prepareSealed.taskId, args.prepareSealed.dir, args.prepareSealed.mode);
     return;
   }
   const results = tasks.map((task) => ({
@@ -320,7 +430,7 @@ function main() {
 }
 
 try {
-  main();
+  await main();
 } catch (error) {
   process.stderr.write(`[AEGIS][AB] ERROR ${error instanceof Error ? error.message : String(error)}\n`);
   process.exitCode = 1;
