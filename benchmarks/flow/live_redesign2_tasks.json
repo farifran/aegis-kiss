@@ -1,0 +1,248 @@
+{
+  "schema": "aegis.flow_plan.v1",
+  "tasks": [
+    {
+      "id": "config-merge-legacy-r1",
+      "label": "A/B redesign2: config-merge-legacy-r1",
+      "sessionId": "ses_d6ecead94ffeYoXUo3ZF9sQFjT",
+      "fromMs": 1797732258478,
+      "toMs": 1797732346660,
+      "briefBytes": 3357,
+      "note": "Segunda rodada do piloto redesenhado (brief sem resíduo legado)."
+    },
+    {
+      "id": "config-merge-legacy-r2",
+      "label": "A/B redesign2: config-merge-legacy-r2",
+      "sessionId": "ses_d6ecead94ffdIcbsmq74CwkhEv",
+      "fromMs": 1797732258469,
+      "toMs": 1797732329647,
+      "briefBytes": 3357,
+      "note": "Segunda rodada do piloto redesenhado (brief sem resíduo legado)."
+    },
+    {
+      "id": "config-merge-legacy-r3",
+      "label": "A/B redesign2: config-merge-legacy-r3",
+      "sessionId": "ses_d6ecead92ffehkhMCFfLhMX9c4",
+      "fromMs": 1797732258487,
+      "toMs": 1797732336333,
+      "briefBytes": 3357,
+      "note": "Segunda rodada do piloto redesenhado (brief sem resíduo legado)."
+    },
+    {
+      "id": "config-merge-redesign-r1-pre",
+      "label": "A/B redesign2: config-merge-redesign-r1-pre",
+      "sessionId": "ses_d6ecead89ffeFlmgdCLaGdVosO",
+      "fromMs": 1797732258504,
+      "toMs": 1797732270635,
+      "briefBytes": 2947,
+      "note": "Segunda rodada do piloto redesenhado (brief sem resíduo legado)."
+    },
+    {
+      "id": "config-merge-redesign-r1-post",
+      "label": "A/B redesign2: config-merge-redesign-r1-post",
+      "sessionId": "ses_d6ece0503ffe5tC2x74WKr4Vw7",
+      "fromMs": 1797732307603,
+      "toMs": 1797732322568,
+      "briefBytes": 2947,
+      "note": "Segunda rodada do piloto redesenhado (brief sem resíduo legado)."
+    },
+    {
+      "id": "config-merge-redesign-r2-pre",
+      "label": "A/B redesign2: config-merge-redesign-r2-pre",
+      "sessionId": "ses_d6ecead89ffdbkqnJSD2J5u0CX",
+      "fromMs": 1797732258514,
+      "toMs": 1797732273192,
+      "briefBytes": 2947,
+      "note": "Segunda rodada do piloto redesenhado (brief sem resíduo legado)."
+    },
+    {
+      "id": "config-merge-redesign-r2-post",
+      "label": "A/B redesign2: config-merge-redesign-r2-post",
+      "sessionId": "ses_d6ece0502ffeUzhYITQZ0v4P4E",
+      "fromMs": 1797732307624,
+      "toMs": 1797732332611,
+      "briefBytes": 2947,
+      "note": "Segunda rodada do piloto redesenhado (brief sem resíduo legado)."
+    },
+    {
+      "id": "config-merge-redesign-r3-pre",
+      "label": "A/B redesign2: config-merge-redesign-r3-pre",
+      "sessionId": "ses_d6ecead88ffeD9x71sKM14n957",
+      "fromMs": 1797732258495,
+      "toMs": 1797732275772,
+      "briefBytes": 2947,
+      "note": "Segunda rodada do piloto redesenhado (brief sem resíduo legado)."
+    },
+    {
+      "id": "config-merge-redesign-r3-post",
+      "label": "A/B redesign2: config-merge-redesign-r3-post",
+      "sessionId": "ses_d6ecdf9b4ffclpyZD7kZb8bUpc",
+      "fromMs": 1797732307614,
+      "toMs": 1797732322920,
+      "briefBytes": 2947,
+      "note": "Segunda rodada do piloto redesenhado (brief sem resíduo legado)."
+    },
+    {
+      "id": "invoice-total-legacy-r1",
+      "label": "A/B redesign2: invoice-total-legacy-r1",
+      "sessionId": "ses_d6ed0836fffe6JzP1JPgE3c5It",
+      "fromMs": 1797732139329,
+      "toMs": 1797732216590,
+      "briefBytes": 3768,
+      "note": "Segunda rodada do piloto redesenhado (brief sem resíduo legado)."
+    },
+    {
+      "id": "invoice-total-legacy-r2",
+      "label": "A/B redesign2: invoice-total-legacy-r2",
+      "sessionId": "ses_d6ed0836fffdoVit3M6o55ftYY",
+      "fromMs": 1797732139313,
+      "toMs": 1797732215070,
+      "briefBytes": 3768,
+      "note": "Segunda rodada do piloto redesenhado (brief sem resíduo legado)."
+    },
+    {
+      "id": "invoice-total-legacy-r3",
+      "label": "A/B redesign2: invoice-total-legacy-r3",
+      "sessionId": "ses_d6ed0836dffdQA0d3evz0jCmk9",
+      "fromMs": 1797732139292,
+      "toMs": 1797732205417,
+      "briefBytes": 3768,
+      "note": "Segunda rodada do piloto redesenhado (brief sem resíduo legado)."
+    },
+    {
+      "id": "invoice-total-redesign-r1-pre",
+      "label": "A/B redesign2: invoice-total-redesign-r1-pre",
+      "sessionId": "ses_d6ed08367fferJwRuie4rqiUlp",
+      "fromMs": 1797732139341,
+      "toMs": 1797732161506,
+      "briefBytes": 3358,
+      "note": "Segunda rodada do piloto redesenhado (brief sem resíduo legado)."
+    },
+    {
+      "id": "invoice-total-redesign-r1-post",
+      "label": "A/B redesign2: invoice-total-redesign-r1-post",
+      "sessionId": "ses_d6ecfca1bffeu0nNye3nLWZgnX",
+      "fromMs": 1797732191650,
+      "toMs": 1797732203998,
+      "briefBytes": 3358,
+      "note": "Segunda rodada do piloto redesenhado (brief sem resíduo legado)."
+    },
+    {
+      "id": "invoice-total-redesign-r2-pre",
+      "label": "A/B redesign2: invoice-total-redesign-r2-pre",
+      "sessionId": "ses_d6ed08366ffeG9flYe88OOfYV2",
+      "fromMs": 1797732139362,
+      "toMs": 1797732157688,
+      "briefBytes": 3358,
+      "note": "Segunda rodada do piloto redesenhado (brief sem resíduo legado)."
+    },
+    {
+      "id": "invoice-total-redesign-r2-post",
+      "label": "A/B redesign2: invoice-total-redesign-r2-post",
+      "sessionId": "ses_d6ecfca1affemVDZKMGZ5gy1on",
+      "fromMs": 1797732191640,
+      "toMs": 1797732240560,
+      "briefBytes": 3358,
+      "note": "Segunda rodada do piloto redesenhado (brief sem resíduo legado)."
+    },
+    {
+      "id": "invoice-total-redesign-r3-pre",
+      "label": "A/B redesign2: invoice-total-redesign-r3-pre",
+      "sessionId": "ses_d6ed08365ffej488D7RaTRE1FQ",
+      "fromMs": 1797732139352,
+      "toMs": 1797732152995,
+      "briefBytes": 3358,
+      "note": "Segunda rodada do piloto redesenhado (brief sem resíduo legado)."
+    },
+    {
+      "id": "invoice-total-redesign-r3-post",
+      "label": "A/B redesign2: invoice-total-redesign-r3-post",
+      "sessionId": "ses_d6ecfbec7ffc22JS5xnw980JDt",
+      "fromMs": 1797732191630,
+      "toMs": 1797732219511,
+      "briefBytes": 3358,
+      "note": "Segunda rodada do piloto redesenhado (brief sem resíduo legado)."
+    },
+    {
+      "id": "settlement-ledger-legacy-r1",
+      "label": "A/B redesign2: settlement-ledger-legacy-r1",
+      "sessionId": "ses_d6ecd1b17ffdsyygnEdjE6u8P7",
+      "fromMs": 1797732361507,
+      "toMs": 1797732441979,
+      "briefBytes": 4018,
+      "note": "Segunda rodada do piloto redesenhado (brief sem resíduo legado)."
+    },
+    {
+      "id": "settlement-ledger-legacy-r2",
+      "label": "A/B redesign2: settlement-ledger-legacy-r2",
+      "sessionId": "ses_d6ecd1b17ffcj9kd0DcGbi3Bom",
+      "fromMs": 1797732361498,
+      "toMs": 1797732446730,
+      "briefBytes": 4018,
+      "note": "Segunda rodada do piloto redesenhado (brief sem resíduo legado)."
+    },
+    {
+      "id": "settlement-ledger-legacy-r3",
+      "label": "A/B redesign2: settlement-ledger-legacy-r3",
+      "sessionId": "ses_d6ecd1b15ffd5ZPBb9sZLwJNyt",
+      "fromMs": 1797732361517,
+      "toMs": 1797732449905,
+      "briefBytes": 4018,
+      "note": "Segunda rodada do piloto redesenhado (brief sem resíduo legado)."
+    },
+    {
+      "id": "settlement-ledger-redesign-r1-pre",
+      "label": "A/B redesign2: settlement-ledger-redesign-r1-pre",
+      "sessionId": "ses_d6ecd1b0effeeKGzy0zj4Rs3Sy",
+      "fromMs": 1797732361526,
+      "toMs": 1797732400948,
+      "briefBytes": 3608,
+      "note": "Segunda rodada do piloto redesenhado (brief sem resíduo legado)."
+    },
+    {
+      "id": "settlement-ledger-redesign-r1-post",
+      "label": "A/B redesign2: settlement-ledger-redesign-r1-post",
+      "sessionId": "ses_d6ecc3859ffe7qT7heWFTO0mZM",
+      "fromMs": 1797732425456,
+      "toMs": 1797732451960,
+      "briefBytes": 3608,
+      "note": "Segunda rodada do piloto redesenhado (brief sem resíduo legado)."
+    },
+    {
+      "id": "settlement-ledger-redesign-r2-pre",
+      "label": "A/B redesign2: settlement-ledger-redesign-r2-pre",
+      "sessionId": "ses_d6ecd1b0effdSTY3Z4IqerD4je",
+      "fromMs": 1797732361535,
+      "toMs": 1797732395043,
+      "briefBytes": 3608,
+      "note": "Segunda rodada do piloto redesenhado (brief sem resíduo legado)."
+    },
+    {
+      "id": "settlement-ledger-redesign-r2-post",
+      "label": "A/B redesign2: settlement-ledger-redesign-r2-post",
+      "sessionId": "ses_d6ecc3858ffeo6WAmkwlovkeE1",
+      "fromMs": 1797732425446,
+      "toMs": 1797732448162,
+      "briefBytes": 3608,
+      "note": "Segunda rodada do piloto redesenhado (brief sem resíduo legado)."
+    },
+    {
+      "id": "settlement-ledger-redesign-r3-pre",
+      "label": "A/B redesign2: settlement-ledger-redesign-r3-pre",
+      "sessionId": "ses_d6ecd1b0dffe1qfTKDY37Qoqs3",
+      "fromMs": 1797732361547,
+      "toMs": 1797732386805,
+      "briefBytes": 3608,
+      "note": "Segunda rodada do piloto redesenhado (brief sem resíduo legado)."
+    },
+    {
+      "id": "settlement-ledger-redesign-r3-post",
+      "label": "A/B redesign2: settlement-ledger-redesign-r3-post",
+      "sessionId": "ses_d6ecc2d17ffe9tCksT0gXozjyX",
+      "fromMs": 1797732425436,
+      "toMs": 1797732449392,
+      "briefBytes": 3608,
+      "note": "Segunda rodada do piloto redesenhado (brief sem resíduo legado)."
+    }
+  ]
+}

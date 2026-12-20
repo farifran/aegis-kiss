@@ -338,13 +338,37 @@ function pilotDecisionTemplate() {
     scope: ['<escopo objetivo>'],
     authorizedFiles: [{ path: 'src/<arquivo>', isNew: false }],
     outOfScope: ['<fora do escopo>'],
-    decisions: ['<decisão>'],
+    decisions: ['<decisão objetiva; não coloque "Risco:" aqui, use o campo risk>'],
     risk: 'normal',
     scenarios: [
       { id: 'AC-1', title: '<título>', given: '<dado>', when: '<quando>', then: '<então>' },
       { id: 'AC-2', title: '<título>', given: '<dado>', when: '<quando>', then: '<então>' },
     ],
   };
+}
+
+function rewriteRedesignBrief(repo) {
+  const briefPath = resolve(repo, '.harness/runtime/brief.md');
+  const original = readFileSync(briefPath, 'utf8');
+  let cut = original.indexOf('**Próximo passo:**');
+  if (cut !== -1) {
+    const sep = original.lastIndexOf('\n---\n', cut);
+    cut = sep !== -1 ? sep : original.lastIndexOf('\n', cut) + 1;
+  }
+  const body = cut === -1 ? original : original.slice(0, cut);
+  const footer = [
+    '',
+    '---',
+    `**Fluxo redesenhado:** preencha \`.harness/runtime/decision.json\` no schema \`aegis.contract_semantics.v1\` e rode \`node ${cliPath} apply --json\`; pare no PASS para o selo humano.`,
+    '',
+    '## Regras do Decision',
+    '- Use somente as chaves do template; campos extras ou derivados são rejeitados.',
+    '- `authorizedFiles`: itens apenas com `path` (string) e `isNew` (booleano opcional).',
+    '- `scenarios`: ao menos 2 itens, cada um com exatamente `id` (AC-N único), `title`, `given`, `when` e `then`.',
+    '- `risk`: `"normal"` ou `"high"` (opcional; padrão normal); não coloque linha `Risco:` em `decisions`.',
+    '',
+  ].join('\n');
+  writeFileSync(briefPath, `${body.trimEnd()}\n${footer}`);
 }
 
 function preparePilot(taskId, targetDir, arm) {
@@ -358,6 +382,7 @@ function preparePilot(taskId, targetDir, arm) {
   const brief = runCli(repo, ['brief', task.demand]);
   if (brief.status !== 0) throw new Error(`brief_failed:${taskId}:${brief.stderr}`);
   if (arm === 'redesign') {
+    rewriteRedesignBrief(repo);
     writeFileSync(resolve(repo, '.harness/runtime/decision.json'), `${JSON.stringify(pilotDecisionTemplate(), null, 2)}\n`);
   }
   process.stdout.write(`${JSON.stringify({

@@ -1359,3 +1359,26 @@ Rodar nova coleta D3 em 2–3 demandas fixas exercitando o fluxo `next`/`apply` 
 - **`[INFERIDO]`** Diferente da camada aditiva das seções 23–30 (que só somava `next`/JSON e perdeu), o piloto que **substitui** responsabilidades mostra a primeira evidência direcional de ganho (~20% custo/contexto). A hipótese central (tirar cerimônia/contexto do modelo) não estava morta; estava apenas não testada.
 - **Ressalvas `[MEDIDO]`:** N=3, variância alta; o brief do protótipo ainda carregava o rodapé/esqueleto legado, causando 4 retries `CONTRACT_INVALID` no pré-selo redesign (modelo copiava “Risco: normal” para `decisions`); `aegis.invocations` não conta chamadas internas do wrapper `pilot_check`; o controle legado-limpo herdou runtime das cópias e teve mais retries de `check`. Portanto ainda não é veredito final para trocar garantias/fluxo padrão.
 - **Próximo passo `[PROPOSTA]`:** segunda rodada do piloto removendo do brief/instruções o esqueleto e o próximo passo legados, melhorando o template/schema do Decision para eliminar o erro de “risco em decisions”, e ampliando repetições/ tarefas; se o ganho (~20% custo, −27% cache, handoff limpo) se confirmar, então avaliar a implementação real do fluxo redesenhado (respeitando o selo humano e a decisão sobre S4.1/S4.2/legados).
+
+---
+
+## 32. Segunda rodada do piloto redesenhado — brief sem resíduo legado — `[MEDIDO]` — 19/12/2026
+
+> **Branch `[MEDIDO]`:** `chore/ab-redesign-pilot2`; `benchmarks/flow/live_redesign2_tasks.json`/`live_redesign2_metrics.json`; 3 tarefas (`invoice-total`, `config-merge`, `settlement-ledger`) × 2 braços × 3 repetições (9 células por braço). Mudanças no protótipo: brief do redesign sem `Próximo passo`/esqueleto Markdown legado, com regras do Decision; template com aviso para não colocar `Risco:` em `decisions`. O selo continua simulado pelo harness em `/tmp/aegis-ab-redesign2*`.
+
+### 32.1 Resultado (média das 3 tarefas × 3 repetições) `[MEDIDO]`
+
+| Tarefa / braço | Passos | Ferramentas | Input | Output | Raciocínio | Cache read | Custo | GateEvents | Wall |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `invoice-total` legado | 11,33 | 13,33 | 19.304 | 2.079 | 1.715 | 149.077 | US$ 0,004496 | 1,00 | 73,0 s |
+| `invoice-total` redesign | 12,00 | 19,67 | 16.714 | 2.866 | 1.202 | 121.899 | US$ 0,004251 | 0,67 | 47,8 s |
+| `config-merge` legado | 11,33 | 17,67 | 14.279 | 3.085 | 2.248 | 158.720 | US$ 0,004654 | 0,67 | 79,1 s |
+| `config-merge` redesign | 9,00 | 15,00 | 12.186 | 2.248 | 915 | 83.968 | US$ 0,003182 | 0,33 | 33,1 s |
+| `settlement-ledger` legado | 10,00 | 15,33 | 11.715 | 2.913 | 1.157 | 126.421 | US$ 0,003663 | 0,33 | 84,7 s |
+| `settlement-ledger` redesign | 10,67 | 19,33 | 17.205 | 2.970 | 1.551 | 111.317 | US$ 0,004502 | 0 | 57,1 s |
+| **Total (média/célula)** | **legado 10,89** | **15,44** | **15.099** | **2.692** | **1.707** | **144.740** | **US$ 0,004271** | **0,67** | **78,9 s** |
+| **Total (média/célula)** | **dados 10,56** | **18,00** | **15.368** | **2.694** | **1.223** | **105.728** | **US$ 0,003978** | **0,33** | **46,0 s** |
+
+- **`[MEDIDO]`** Agregado: redesign **−6,9% custo** (mediana −8,4%), **−27% cache read**, **−28% raciocínio**, **−42% wall**, **−50% gateEvents**; passos praticamente iguais (−3%), mas ferramentas +17% e input +2%. O ajuste do brief eliminou os 4 retries `CONTRACT_INVALID` do pré-selo redesign (0 falhas de `apply` em 9 sessões); as 3 falhas restantes do redesign foram só `TEST_COVERAGE_OR_INTEGRITY_FAILED` no `check` pós-selo.
+- **`[MEDIDO]`** Por tarefa o efeito é heterogêneo: `config-merge` −32% custo / −47% cache / −21% passos; `invoice-total` −5% custo / −18% cache; `settlement-ledger` **+23% custo**, +47% input, +26% ferramentas (cache −12%). O handoff limpo sem evidência seletiva obrigou a reler mais arquivos na tarefa maior, anulando o ganho de contexto.
+- **`[INFERIDO]`** Confirmação parcial da hipótese: tirar o resíduo legado e conduzir o fluxo reduz contexto/custo/validação, mas o “handoff limpo” puro não basta em tarefas grandes; o próprio desenho original previa `TaskRequest` enxuto com evidência selecionada. Próximo passo natural seria uma terceira rodada com handoff “morno” (evidência seletiva do brief + contrato, sem o histórico da conversa) e/ou investigar o excesso de ferramentas do redesign; ainda não é hora de trocar o fluxo padrão/remover garantias.

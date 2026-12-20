@@ -1,0 +1,1847 @@
+{
+  "schema": "aegis.flow_metrics.v1",
+  "generatedBy": "benchmarks/flow/measure_session.mjs",
+  "source": {
+    "db": "/Users/rafaelfarias/.local/share/opencode/opencode.db",
+    "session": null,
+    "plan": "/tmp/aegis-ab-redesign2-plan.json",
+    "planSchema": "aegis.flow_plan.v1"
+  },
+  "tasks": [
+    {
+      "id": "config-merge-legacy-r1",
+      "label": "A/B redesign2: config-merge-legacy-r1",
+      "sessionId": "ses_d6ecead94ffeYoXUo3ZF9sQFjT",
+      "session": {
+        "id": "ses_d6ecead94ffeYoXUo3ZF9sQFjT",
+        "title": "Redesign2 pre config legacy r1",
+        "directory": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json"
+      },
+      "commits": [],
+      "briefBytes": 3357,
+      "window": {
+        "fromMs": 1797732258478,
+        "toMs": 1797732346660,
+        "configuredMs": 88182
+      },
+      "messages": {
+        "userTurns": 2,
+        "assistantSteps": 13,
+        "compactions": 0,
+        "byType": {
+          "user": 2,
+          "assistant": 13,
+          "idle": 2
+        }
+      },
+      "toolCalls": {
+        "total": 14,
+        "failed": 1,
+        "byName": {
+          "read": 1,
+          "shell": 7,
+          "write": 5,
+          "edit": 1
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 4,
+        "failures": 1,
+        "bySubcommand": {
+          "verify-contract": 1,
+          "check": 2,
+          "verify-staged": 1
+        }
+      },
+      "gateEvents": {
+        "total": 1,
+        "byCommand": {
+          "check": 1
+        },
+        "byGate": {
+          "check": 1
+        },
+        "byCode": {
+          "TEST_COVERAGE_OR_INTEGRITY_FAILED": 1
+        }
+      },
+      "tokens": {
+        "input": 16407,
+        "output": 3814,
+        "reasoning": 2400,
+        "cacheRead": 199424,
+        "cacheWrite": 0,
+        "total": 222045
+      },
+      "costUsd": 0.00543017,
+      "timing": {
+        "firstMessageMs": 1797732258478,
+        "lastMessageMs": 1797732346660,
+        "observedWallMs": 88182,
+        "modelMs": 59115,
+        "toolBusyMs": 28574
+      }
+    },
+    {
+      "id": "config-merge-legacy-r2",
+      "label": "A/B redesign2: config-merge-legacy-r2",
+      "sessionId": "ses_d6ecead94ffdIcbsmq74CwkhEv",
+      "session": {
+        "id": "ses_d6ecead94ffdIcbsmq74CwkhEv",
+        "title": "Redesign2 pre config legacy r2",
+        "directory": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json"
+      },
+      "commits": [],
+      "briefBytes": 3357,
+      "window": {
+        "fromMs": 1797732258469,
+        "toMs": 1797732329647,
+        "configuredMs": 71178
+      },
+      "messages": {
+        "userTurns": 2,
+        "assistantSteps": 10,
+        "compactions": 0,
+        "byType": {
+          "user": 2,
+          "assistant": 10,
+          "idle": 2
+        }
+      },
+      "toolCalls": {
+        "total": 23,
+        "failed": 0,
+        "byName": {
+          "read": 14,
+          "shell": 6,
+          "write": 3
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 3,
+        "failures": 0,
+        "bySubcommand": {
+          "verify-contract": 1,
+          "check": 1,
+          "verify-staged": 1
+        }
+      },
+      "gateEvents": {
+        "total": 0,
+        "byCommand": {},
+        "byGate": {},
+        "byCode": {}
+      },
+      "tokens": {
+        "input": 15808,
+        "output": 2735,
+        "reasoning": 2848,
+        "cacheRead": 143744,
+        "cacheWrite": 0,
+        "total": 165135
+      },
+      "costUsd": 0.0049218,
+      "timing": {
+        "firstMessageMs": 1797732258469,
+        "lastMessageMs": 1797732329647,
+        "observedWallMs": 71178,
+        "modelMs": 49942,
+        "toolBusyMs": 31145
+      }
+    },
+    {
+      "id": "config-merge-legacy-r3",
+      "label": "A/B redesign2: config-merge-legacy-r3",
+      "sessionId": "ses_d6ecead92ffehkhMCFfLhMX9c4",
+      "session": {
+        "id": "ses_d6ecead92ffehkhMCFfLhMX9c4",
+        "title": "Redesign2 pre config legacy r3",
+        "directory": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json"
+      },
+      "commits": [],
+      "briefBytes": 3357,
+      "window": {
+        "fromMs": 1797732258487,
+        "toMs": 1797732336333,
+        "configuredMs": 77846
+      },
+      "messages": {
+        "userTurns": 2,
+        "assistantSteps": 11,
+        "compactions": 0,
+        "byType": {
+          "user": 2,
+          "assistant": 11,
+          "idle": 2
+        }
+      },
+      "toolCalls": {
+        "total": 16,
+        "failed": 2,
+        "byName": {
+          "read": 7,
+          "write": 3,
+          "shell": 5,
+          "edit": 1
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 4,
+        "failures": 1,
+        "bySubcommand": {
+          "verify-contract": 1,
+          "check": 2,
+          "verify-staged": 1
+        }
+      },
+      "gateEvents": {
+        "total": 1,
+        "byCommand": {
+          "check": 1
+        },
+        "byGate": {
+          "check": 1
+        },
+        "byCode": {
+          "TEST_COVERAGE_OR_INTEGRITY_FAILED": 1
+        }
+      },
+      "tokens": {
+        "input": 10623,
+        "output": 2706,
+        "reasoning": 1496,
+        "cacheRead": 132992,
+        "cacheWrite": 0,
+        "total": 147817
+      },
+      "costUsd": 0.00361092,
+      "timing": {
+        "firstMessageMs": 1797732258487,
+        "lastMessageMs": 1797732336333,
+        "observedWallMs": 77846,
+        "modelMs": 44410,
+        "toolBusyMs": 21255
+      }
+    },
+    {
+      "id": "config-merge-redesign-r1-pre",
+      "label": "A/B redesign2: config-merge-redesign-r1-pre",
+      "sessionId": "ses_d6ecead89ffeFlmgdCLaGdVosO",
+      "session": {
+        "id": "ses_d6ecead89ffeFlmgdCLaGdVosO",
+        "title": "Redesign2 pre config redesign r1",
+        "directory": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json"
+      },
+      "commits": [],
+      "briefBytes": 2947,
+      "window": {
+        "fromMs": 1797732258504,
+        "toMs": 1797732270635,
+        "configuredMs": 12131
+      },
+      "messages": {
+        "userTurns": 1,
+        "assistantSteps": 4,
+        "compactions": 0,
+        "byType": {
+          "user": 1,
+          "assistant": 4,
+          "idle": 1
+        }
+      },
+      "toolCalls": {
+        "total": 5,
+        "failed": 0,
+        "byName": {
+          "read": 2,
+          "shell": 2,
+          "write": 1
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 1,
+        "failures": 0,
+        "bySubcommand": {
+          "apply": 1
+        }
+      },
+      "gateEvents": {
+        "total": 0,
+        "byCommand": {},
+        "byGate": {},
+        "byCode": {}
+      },
+      "tokens": {
+        "input": 4046,
+        "output": 1014,
+        "reasoning": 134,
+        "cacheRead": 33024,
+        "cacheWrite": 0,
+        "total": 38218
+      },
+      "costUsd": 0.00111582,
+      "timing": {
+        "firstMessageMs": 1797732258504,
+        "lastMessageMs": 1797732270635,
+        "observedWallMs": 12131,
+        "modelMs": 12096,
+        "toolBusyMs": 6356
+      }
+    },
+    {
+      "id": "config-merge-redesign-r1-post",
+      "label": "A/B redesign2: config-merge-redesign-r1-post",
+      "sessionId": "ses_d6ece0503ffe5tC2x74WKr4Vw7",
+      "session": {
+        "id": "ses_d6ece0503ffe5tC2x74WKr4Vw7",
+        "title": "Redesign2 post config redesign r1",
+        "directory": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json"
+      },
+      "commits": [],
+      "briefBytes": 2947,
+      "window": {
+        "fromMs": 1797732307603,
+        "toMs": 1797732322568,
+        "configuredMs": 14965
+      },
+      "messages": {
+        "userTurns": 1,
+        "assistantSteps": 4,
+        "compactions": 0,
+        "byType": {
+          "user": 1,
+          "assistant": 4,
+          "idle": 1
+        }
+      },
+      "toolCalls": {
+        "total": 7,
+        "failed": 0,
+        "byName": {
+          "read": 4,
+          "write": 2,
+          "shell": 1
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 0,
+        "failures": 0,
+        "bySubcommand": {}
+      },
+      "gateEvents": {
+        "total": 0,
+        "byCommand": {},
+        "byGate": {},
+        "byCode": {}
+      },
+      "tokens": {
+        "input": 5250,
+        "output": 764,
+        "reasoning": 406,
+        "cacheRead": 38272,
+        "cacheWrite": 0,
+        "total": 44692
+      },
+      "costUsd": 0.00128345,
+      "timing": {
+        "firstMessageMs": 1797732307603,
+        "lastMessageMs": 1797732322568,
+        "observedWallMs": 14965,
+        "modelMs": 14921,
+        "toolBusyMs": 8649
+      }
+    },
+    {
+      "id": "config-merge-redesign-r2-pre",
+      "label": "A/B redesign2: config-merge-redesign-r2-pre",
+      "sessionId": "ses_d6ecead89ffdbkqnJSD2J5u0CX",
+      "session": {
+        "id": "ses_d6ecead89ffdbkqnJSD2J5u0CX",
+        "title": "Redesign2 pre config redesign r2",
+        "directory": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json"
+      },
+      "commits": [],
+      "briefBytes": 2947,
+      "window": {
+        "fromMs": 1797732258514,
+        "toMs": 1797732273192,
+        "configuredMs": 14678
+      },
+      "messages": {
+        "userTurns": 1,
+        "assistantSteps": 5,
+        "compactions": 0,
+        "byType": {
+          "user": 1,
+          "assistant": 5,
+          "idle": 1
+        }
+      },
+      "toolCalls": {
+        "total": 14,
+        "failed": 0,
+        "byName": {
+          "read": 11,
+          "glob": 1,
+          "write": 1,
+          "shell": 1
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 1,
+        "failures": 0,
+        "bySubcommand": {
+          "apply": 1
+        }
+      },
+      "gateEvents": {
+        "total": 0,
+        "byCommand": {},
+        "byGate": {},
+        "byCode": {}
+      },
+      "tokens": {
+        "input": 6361,
+        "output": 1556,
+        "reasoning": 182,
+        "cacheRead": 46720,
+        "cacheWrite": 0,
+        "total": 54819
+      },
+      "costUsd": 0.00170969,
+      "timing": {
+        "firstMessageMs": 1797732258514,
+        "lastMessageMs": 1797732273192,
+        "observedWallMs": 14678,
+        "modelMs": 14627,
+        "toolBusyMs": 16025
+      }
+    },
+    {
+      "id": "config-merge-redesign-r2-post",
+      "label": "A/B redesign2: config-merge-redesign-r2-post",
+      "sessionId": "ses_d6ece0502ffeUzhYITQZ0v4P4E",
+      "session": {
+        "id": "ses_d6ece0502ffeUzhYITQZ0v4P4E",
+        "title": "Redesign2 post config redesign r2",
+        "directory": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json"
+      },
+      "commits": [],
+      "briefBytes": 2947,
+      "window": {
+        "fromMs": 1797732307624,
+        "toMs": 1797732332611,
+        "configuredMs": 24987
+      },
+      "messages": {
+        "userTurns": 1,
+        "assistantSteps": 6,
+        "compactions": 0,
+        "byType": {
+          "user": 1,
+          "assistant": 6,
+          "idle": 1
+        }
+      },
+      "toolCalls": {
+        "total": 7,
+        "failed": 2,
+        "byName": {
+          "shell": 7
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 0,
+        "failures": 0,
+        "bySubcommand": {}
+      },
+      "gateEvents": {
+        "total": 1,
+        "byCommand": {
+          "check": 1
+        },
+        "byGate": {
+          "check": 1
+        },
+        "byCode": {
+          "TEST_COVERAGE_OR_INTEGRITY_FAILED": 1
+        }
+      },
+      "tokens": {
+        "input": 7383,
+        "output": 1332,
+        "reasoning": 912,
+        "cacheRead": 62976,
+        "cacheWrite": 0,
+        "total": 72603
+      },
+      "costUsd": 0.00211421,
+      "timing": {
+        "firstMessageMs": 1797732307624,
+        "lastMessageMs": 1797732332611,
+        "observedWallMs": 24987,
+        "modelMs": 24920,
+        "toolBusyMs": 11182
+      }
+    },
+    {
+      "id": "config-merge-redesign-r3-pre",
+      "label": "A/B redesign2: config-merge-redesign-r3-pre",
+      "sessionId": "ses_d6ecead88ffeD9x71sKM14n957",
+      "session": {
+        "id": "ses_d6ecead88ffeD9x71sKM14n957",
+        "title": "Redesign2 pre config redesign r3",
+        "directory": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json"
+      },
+      "commits": [],
+      "briefBytes": 2947,
+      "window": {
+        "fromMs": 1797732258495,
+        "toMs": 1797732275772,
+        "configuredMs": 17277
+      },
+      "messages": {
+        "userTurns": 1,
+        "assistantSteps": 4,
+        "compactions": 0,
+        "byType": {
+          "user": 1,
+          "assistant": 4,
+          "idle": 1
+        }
+      },
+      "toolCalls": {
+        "total": 7,
+        "failed": 0,
+        "byName": {
+          "read": 5,
+          "write": 1,
+          "shell": 1
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 1,
+        "failures": 0,
+        "bySubcommand": {
+          "apply": 1
+        }
+      },
+      "gateEvents": {
+        "total": 0,
+        "byCommand": {},
+        "byGate": {},
+        "byCode": {}
+      },
+      "tokens": {
+        "input": 7213,
+        "output": 1205,
+        "reasoning": 814,
+        "cacheRead": 30848,
+        "cacheWrite": 0,
+        "total": 40080
+      },
+      "costUsd": 0.00190872,
+      "timing": {
+        "firstMessageMs": 1797732258495,
+        "lastMessageMs": 1797732275772,
+        "observedWallMs": 17277,
+        "modelMs": 17241,
+        "toolBusyMs": 8039
+      }
+    },
+    {
+      "id": "config-merge-redesign-r3-post",
+      "label": "A/B redesign2: config-merge-redesign-r3-post",
+      "sessionId": "ses_d6ecdf9b4ffclpyZD7kZb8bUpc",
+      "session": {
+        "id": "ses_d6ecdf9b4ffclpyZD7kZb8bUpc",
+        "title": "Redesign2 post config redesign r3",
+        "directory": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json"
+      },
+      "commits": [],
+      "briefBytes": 2947,
+      "window": {
+        "fromMs": 1797732307614,
+        "toMs": 1797732322920,
+        "configuredMs": 15306
+      },
+      "messages": {
+        "userTurns": 1,
+        "assistantSteps": 4,
+        "compactions": 0,
+        "byType": {
+          "user": 1,
+          "assistant": 4,
+          "idle": 1
+        }
+      },
+      "toolCalls": {
+        "total": 5,
+        "failed": 1,
+        "byName": {
+          "shell": 3,
+          "write": 2
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 0,
+        "failures": 0,
+        "bySubcommand": {}
+      },
+      "gateEvents": {
+        "total": 0,
+        "byCommand": {},
+        "byGate": {},
+        "byCode": {}
+      },
+      "tokens": {
+        "input": 6305,
+        "output": 872,
+        "reasoning": 298,
+        "cacheRead": 40064,
+        "cacheWrite": 0,
+        "total": 47539
+      },
+      "costUsd": 0.00141435,
+      "timing": {
+        "firstMessageMs": 1797732307614,
+        "lastMessageMs": 1797732322920,
+        "observedWallMs": 15306,
+        "modelMs": 15268,
+        "toolBusyMs": 8288
+      }
+    },
+    {
+      "id": "invoice-total-legacy-r1",
+      "label": "A/B redesign2: invoice-total-legacy-r1",
+      "sessionId": "ses_d6ed0836fffe6JzP1JPgE3c5It",
+      "session": {
+        "id": "ses_d6ed0836fffe6JzP1JPgE3c5It",
+        "title": "Redesign2 pre invoice legacy r1",
+        "directory": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json"
+      },
+      "commits": [],
+      "briefBytes": 3768,
+      "window": {
+        "fromMs": 1797732139329,
+        "toMs": 1797732216590,
+        "configuredMs": 77261
+      },
+      "messages": {
+        "userTurns": 2,
+        "assistantSteps": 12,
+        "compactions": 0,
+        "byType": {
+          "user": 2,
+          "assistant": 12,
+          "idle": 2
+        }
+      },
+      "toolCalls": {
+        "total": 13,
+        "failed": 2,
+        "byName": {
+          "shell": 9,
+          "write": 4
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 4,
+        "failures": 1,
+        "bySubcommand": {
+          "verify-contract": 1,
+          "check": 2,
+          "verify-staged": 1
+        }
+      },
+      "gateEvents": {
+        "total": 1,
+        "byCommand": {
+          "check": 1
+        },
+        "byGate": {
+          "check": 1
+        },
+        "byCode": {
+          "TEST_COVERAGE_OR_INTEGRITY_FAILED": 1
+        }
+      },
+      "tokens": {
+        "input": 15254,
+        "output": 1944,
+        "reasoning": 1412,
+        "cacheRead": 155776,
+        "cacheWrite": 0,
+        "total": 174386
+      },
+      "costUsd": 0.00381522,
+      "timing": {
+        "firstMessageMs": 1797732139329,
+        "lastMessageMs": 1797732216590,
+        "observedWallMs": 77261,
+        "modelMs": 49620,
+        "toolBusyMs": 22758
+      }
+    },
+    {
+      "id": "invoice-total-legacy-r2",
+      "label": "A/B redesign2: invoice-total-legacy-r2",
+      "sessionId": "ses_d6ed0836fffdoVit3M6o55ftYY",
+      "session": {
+        "id": "ses_d6ed0836fffdoVit3M6o55ftYY",
+        "title": "Redesign2 pre invoice legacy r2",
+        "directory": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json"
+      },
+      "commits": [],
+      "briefBytes": 3768,
+      "window": {
+        "fromMs": 1797732139313,
+        "toMs": 1797732215070,
+        "configuredMs": 75757
+      },
+      "messages": {
+        "userTurns": 2,
+        "assistantSteps": 13,
+        "compactions": 0,
+        "byType": {
+          "user": 2,
+          "assistant": 13,
+          "idle": 2
+        }
+      },
+      "toolCalls": {
+        "total": 13,
+        "failed": 2,
+        "byName": {
+          "shell": 7,
+          "read": 1,
+          "write": 4,
+          "edit": 1
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 5,
+        "failures": 2,
+        "bySubcommand": {
+          "verify-contract": 2,
+          "check": 2,
+          "verify-staged": 1
+        }
+      },
+      "gateEvents": {
+        "total": 2,
+        "byCommand": {
+          "verify-contract": 1,
+          "check": 1
+        },
+        "byGate": {
+          "contract": 1,
+          "check": 1
+        },
+        "byCode": {
+          "CONTRACT_MISSING_FILE_REF": 1,
+          "TEST_COVERAGE_OR_INTEGRITY_FAILED": 1
+        }
+      },
+      "tokens": {
+        "input": 22597,
+        "output": 2270,
+        "reasoning": 1366,
+        "cacheRead": 160256,
+        "cacheWrite": 0,
+        "total": 186489
+      },
+      "costUsd": 0.00484153,
+      "timing": {
+        "firstMessageMs": 1797732139313,
+        "lastMessageMs": 1797732215070,
+        "observedWallMs": 75757,
+        "modelMs": 45378,
+        "toolBusyMs": 17848
+      }
+    },
+    {
+      "id": "invoice-total-legacy-r3",
+      "label": "A/B redesign2: invoice-total-legacy-r3",
+      "sessionId": "ses_d6ed0836dffdQA0d3evz0jCmk9",
+      "session": {
+        "id": "ses_d6ed0836dffdQA0d3evz0jCmk9",
+        "title": "Redesign2 pre invoice legacy r3",
+        "directory": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json"
+      },
+      "commits": [],
+      "briefBytes": 3768,
+      "window": {
+        "fromMs": 1797732139292,
+        "toMs": 1797732205417,
+        "configuredMs": 66125
+      },
+      "messages": {
+        "userTurns": 2,
+        "assistantSteps": 9,
+        "compactions": 0,
+        "byType": {
+          "user": 2,
+          "assistant": 9,
+          "idle": 2
+        }
+      },
+      "toolCalls": {
+        "total": 14,
+        "failed": 0,
+        "byName": {
+          "shell": 6,
+          "read": 5,
+          "write": 2,
+          "edit": 1
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 3,
+        "failures": 0,
+        "bySubcommand": {
+          "verify-contract": 1,
+          "check": 1,
+          "verify-staged": 1
+        }
+      },
+      "gateEvents": {
+        "total": 0,
+        "byCommand": {},
+        "byGate": {},
+        "byCode": {}
+      },
+      "tokens": {
+        "input": 20060,
+        "output": 2024,
+        "reasoning": 2368,
+        "cacheRead": 131200,
+        "cacheWrite": 0,
+        "total": 155652
+      },
+      "costUsd": 0.00483024,
+      "timing": {
+        "firstMessageMs": 1797732139292,
+        "lastMessageMs": 1797732205417,
+        "observedWallMs": 66125,
+        "modelMs": 40530,
+        "toolBusyMs": 16087
+      }
+    },
+    {
+      "id": "invoice-total-redesign-r1-pre",
+      "label": "A/B redesign2: invoice-total-redesign-r1-pre",
+      "sessionId": "ses_d6ed08367fferJwRuie4rqiUlp",
+      "session": {
+        "id": "ses_d6ed08367fferJwRuie4rqiUlp",
+        "title": "Redesign2 pre invoice redesign r1",
+        "directory": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json"
+      },
+      "commits": [],
+      "briefBytes": 3358,
+      "window": {
+        "fromMs": 1797732139341,
+        "toMs": 1797732161506,
+        "configuredMs": 22165
+      },
+      "messages": {
+        "userTurns": 1,
+        "assistantSteps": 6,
+        "compactions": 0,
+        "byType": {
+          "user": 1,
+          "assistant": 6,
+          "idle": 1
+        }
+      },
+      "toolCalls": {
+        "total": 7,
+        "failed": 0,
+        "byName": {
+          "shell": 3,
+          "read": 2,
+          "write": 2
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 1,
+        "failures": 0,
+        "bySubcommand": {
+          "apply": 1
+        }
+      },
+      "gateEvents": {
+        "total": 0,
+        "byCommand": {},
+        "byGate": {},
+        "byCode": {}
+      },
+      "tokens": {
+        "input": 7396,
+        "output": 1978,
+        "reasoning": 861,
+        "cacheRead": 59392,
+        "cacheWrite": 0,
+        "total": 69627
+      },
+      "costUsd": 0.00239278,
+      "timing": {
+        "firstMessageMs": 1797732139341,
+        "lastMessageMs": 1797732161506,
+        "observedWallMs": 22165,
+        "modelMs": 22104,
+        "toolBusyMs": 9593
+      }
+    },
+    {
+      "id": "invoice-total-redesign-r1-post",
+      "label": "A/B redesign2: invoice-total-redesign-r1-post",
+      "sessionId": "ses_d6ecfca1bffeu0nNye3nLWZgnX",
+      "session": {
+        "id": "ses_d6ecfca1bffeu0nNye3nLWZgnX",
+        "title": "Redesign2 post invoice redesign r1",
+        "directory": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json"
+      },
+      "commits": [],
+      "briefBytes": 3358,
+      "window": {
+        "fromMs": 1797732191650,
+        "toMs": 1797732203998,
+        "configuredMs": 12348
+      },
+      "messages": {
+        "userTurns": 1,
+        "assistantSteps": 5,
+        "compactions": 0,
+        "byType": {
+          "user": 1,
+          "assistant": 5,
+          "idle": 1
+        }
+      },
+      "toolCalls": {
+        "total": 4,
+        "failed": 1,
+        "byName": {
+          "shell": 4
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 0,
+        "failures": 0,
+        "bySubcommand": {}
+      },
+      "gateEvents": {
+        "total": 0,
+        "byCommand": {},
+        "byGate": {},
+        "byCode": {}
+      },
+      "tokens": {
+        "input": 5711,
+        "output": 664,
+        "reasoning": 82,
+        "cacheRead": 50432,
+        "cacheWrite": 0,
+        "total": 56889
+      },
+      "costUsd": 0.00116443,
+      "timing": {
+        "firstMessageMs": 1797732191650,
+        "lastMessageMs": 1797732203998,
+        "observedWallMs": 12348,
+        "modelMs": 12304,
+        "toolBusyMs": 5445
+      }
+    },
+    {
+      "id": "invoice-total-redesign-r2-pre",
+      "label": "A/B redesign2: invoice-total-redesign-r2-pre",
+      "sessionId": "ses_d6ed08366ffeG9flYe88OOfYV2",
+      "session": {
+        "id": "ses_d6ed08366ffeG9flYe88OOfYV2",
+        "title": "Redesign2 pre invoice redesign r2",
+        "directory": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json"
+      },
+      "commits": [],
+      "briefBytes": 3358,
+      "window": {
+        "fromMs": 1797732139362,
+        "toMs": 1797732157688,
+        "configuredMs": 18326
+      },
+      "messages": {
+        "userTurns": 1,
+        "assistantSteps": 5,
+        "compactions": 0,
+        "byType": {
+          "user": 1,
+          "assistant": 5,
+          "idle": 1
+        }
+      },
+      "toolCalls": {
+        "total": 11,
+        "failed": 0,
+        "byName": {
+          "read": 8,
+          "shell": 2,
+          "write": 1
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 1,
+        "failures": 0,
+        "bySubcommand": {
+          "apply": 1
+        }
+      },
+      "gateEvents": {
+        "total": 0,
+        "byCommand": {},
+        "byGate": {},
+        "byCode": {}
+      },
+      "tokens": {
+        "input": 7909,
+        "output": 1319,
+        "reasoning": 221,
+        "cacheRead": 41472,
+        "cacheWrite": 0,
+        "total": 50921
+      },
+      "costUsd": 0.00178782,
+      "timing": {
+        "firstMessageMs": 1797732139362,
+        "lastMessageMs": 1797732157688,
+        "observedWallMs": 18326,
+        "modelMs": 18276,
+        "toolBusyMs": 13409
+      }
+    },
+    {
+      "id": "invoice-total-redesign-r2-post",
+      "label": "A/B redesign2: invoice-total-redesign-r2-post",
+      "sessionId": "ses_d6ecfca1affemVDZKMGZ5gy1on",
+      "session": {
+        "id": "ses_d6ecfca1affemVDZKMGZ5gy1on",
+        "title": "Redesign2 post invoice redesign r2",
+        "directory": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json"
+      },
+      "commits": [],
+      "briefBytes": 3358,
+      "window": {
+        "fromMs": 1797732191640,
+        "toMs": 1797732240560,
+        "configuredMs": 48920
+      },
+      "messages": {
+        "userTurns": 1,
+        "assistantSteps": 8,
+        "compactions": 0,
+        "byType": {
+          "user": 1,
+          "assistant": 8,
+          "idle": 1
+        }
+      },
+      "toolCalls": {
+        "total": 17,
+        "failed": 2,
+        "byName": {
+          "read": 10,
+          "shell": 3,
+          "edit": 1,
+          "write": 3
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 0,
+        "failures": 0,
+        "bySubcommand": {}
+      },
+      "gateEvents": {
+        "total": 1,
+        "byCommand": {
+          "check": 1
+        },
+        "byGate": {
+          "check": 1
+        },
+        "byCode": {
+          "TEST_COVERAGE_OR_INTEGRITY_FAILED": 1
+        }
+      },
+      "tokens": {
+        "input": 12795,
+        "output": 2106,
+        "reasoning": 1664,
+        "cacheRead": 96384,
+        "cacheWrite": 0,
+        "total": 112949
+      },
+      "costUsd": 0.00357632,
+      "timing": {
+        "firstMessageMs": 1797732191640,
+        "lastMessageMs": 1797732240560,
+        "observedWallMs": 48920,
+        "modelMs": 48820,
+        "toolBusyMs": 25746
+      }
+    },
+    {
+      "id": "invoice-total-redesign-r3-pre",
+      "label": "A/B redesign2: invoice-total-redesign-r3-pre",
+      "sessionId": "ses_d6ed08365ffej488D7RaTRE1FQ",
+      "session": {
+        "id": "ses_d6ed08365ffej488D7RaTRE1FQ",
+        "title": "Redesign2 pre invoice redesign r3",
+        "directory": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json"
+      },
+      "commits": [],
+      "briefBytes": 3358,
+      "window": {
+        "fromMs": 1797732139352,
+        "toMs": 1797732152995,
+        "configuredMs": 13643
+      },
+      "messages": {
+        "userTurns": 1,
+        "assistantSteps": 5,
+        "compactions": 0,
+        "byType": {
+          "user": 1,
+          "assistant": 5,
+          "idle": 1
+        }
+      },
+      "toolCalls": {
+        "total": 9,
+        "failed": 0,
+        "byName": {
+          "read": 6,
+          "write": 1,
+          "edit": 1,
+          "shell": 1
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 1,
+        "failures": 0,
+        "bySubcommand": {
+          "apply": 1
+        }
+      },
+      "gateEvents": {
+        "total": 0,
+        "byCommand": {},
+        "byGate": {},
+        "byCode": {}
+      },
+      "tokens": {
+        "input": 4640,
+        "output": 1234,
+        "reasoning": 239,
+        "cacheRead": 43904,
+        "cacheWrite": 0,
+        "total": 50017
+      },
+      "costUsd": 0.00136921,
+      "timing": {
+        "firstMessageMs": 1797732139352,
+        "lastMessageMs": 1797732152995,
+        "observedWallMs": 13643,
+        "modelMs": 13582,
+        "toolBusyMs": 8287
+      }
+    },
+    {
+      "id": "invoice-total-redesign-r3-post",
+      "label": "A/B redesign2: invoice-total-redesign-r3-post",
+      "sessionId": "ses_d6ecfbec7ffc22JS5xnw980JDt",
+      "session": {
+        "id": "ses_d6ecfbec7ffc22JS5xnw980JDt",
+        "title": "Redesign2 post invoice redesign r3",
+        "directory": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json"
+      },
+      "commits": [],
+      "briefBytes": 3358,
+      "window": {
+        "fromMs": 1797732191630,
+        "toMs": 1797732219511,
+        "configuredMs": 27881
+      },
+      "messages": {
+        "userTurns": 1,
+        "assistantSteps": 7,
+        "compactions": 0,
+        "byType": {
+          "user": 1,
+          "assistant": 7,
+          "idle": 1
+        }
+      },
+      "toolCalls": {
+        "total": 11,
+        "failed": 2,
+        "byName": {
+          "shell": 7,
+          "edit": 3,
+          "write": 1
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 0,
+        "failures": 0,
+        "bySubcommand": {}
+      },
+      "gateEvents": {
+        "total": 1,
+        "byCommand": {
+          "check": 1
+        },
+        "byGate": {
+          "check": 1
+        },
+        "byCode": {
+          "TEST_COVERAGE_OR_INTEGRITY_FAILED": 1
+        }
+      },
+      "tokens": {
+        "input": 11692,
+        "output": 1296,
+        "reasoning": 538,
+        "cacheRead": 74112,
+        "cacheWrite": 0,
+        "total": 87638
+      },
+      "costUsd": 0.00246121,
+      "timing": {
+        "firstMessageMs": 1797732191630,
+        "lastMessageMs": 1797732219511,
+        "observedWallMs": 27881,
+        "modelMs": 27801,
+        "toolBusyMs": 16810
+      }
+    },
+    {
+      "id": "settlement-ledger-legacy-r1",
+      "label": "A/B redesign2: settlement-ledger-legacy-r1",
+      "sessionId": "ses_d6ecd1b17ffdsyygnEdjE6u8P7",
+      "session": {
+        "id": "ses_d6ecd1b17ffdsyygnEdjE6u8P7",
+        "title": "Redesign2 pre settlement legacy r1",
+        "directory": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json"
+      },
+      "commits": [],
+      "briefBytes": 4018,
+      "window": {
+        "fromMs": 1797732361507,
+        "toMs": 1797732441979,
+        "configuredMs": 80472
+      },
+      "messages": {
+        "userTurns": 2,
+        "assistantSteps": 9,
+        "compactions": 0,
+        "byType": {
+          "user": 2,
+          "assistant": 9,
+          "idle": 2
+        }
+      },
+      "toolCalls": {
+        "total": 17,
+        "failed": 0,
+        "byName": {
+          "read": 9,
+          "glob": 1,
+          "write": 4,
+          "shell": 3
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 3,
+        "failures": 0,
+        "bySubcommand": {
+          "verify-contract": 1,
+          "check": 1,
+          "verify-staged": 1
+        }
+      },
+      "gateEvents": {
+        "total": 0,
+        "byCommand": {},
+        "byGate": {},
+        "byCode": {}
+      },
+      "tokens": {
+        "input": 11139,
+        "output": 2676,
+        "reasoning": 1308,
+        "cacheRead": 107904,
+        "cacheWrite": 0,
+        "total": 123027
+      },
+      "costUsd": 0.00350796,
+      "timing": {
+        "firstMessageMs": 1797732361507,
+        "lastMessageMs": 1797732441979,
+        "observedWallMs": 80472,
+        "modelMs": 51007,
+        "toolBusyMs": 42453
+      }
+    },
+    {
+      "id": "settlement-ledger-legacy-r2",
+      "label": "A/B redesign2: settlement-ledger-legacy-r2",
+      "sessionId": "ses_d6ecd1b17ffcj9kd0DcGbi3Bom",
+      "session": {
+        "id": "ses_d6ecd1b17ffcj9kd0DcGbi3Bom",
+        "title": "Redesign2 pre settlement legacy r2",
+        "directory": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json"
+      },
+      "commits": [],
+      "briefBytes": 4018,
+      "window": {
+        "fromMs": 1797732361498,
+        "toMs": 1797732446730,
+        "configuredMs": 85232
+      },
+      "messages": {
+        "userTurns": 2,
+        "assistantSteps": 10,
+        "compactions": 0,
+        "byType": {
+          "user": 2,
+          "assistant": 10,
+          "idle": 2
+        }
+      },
+      "toolCalls": {
+        "total": 17,
+        "failed": 0,
+        "byName": {
+          "read": 8,
+          "glob": 1,
+          "write": 5,
+          "shell": 3
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 3,
+        "failures": 0,
+        "bySubcommand": {
+          "verify-contract": 1,
+          "check": 1,
+          "verify-staged": 1
+        }
+      },
+      "gateEvents": {
+        "total": 0,
+        "byCommand": {},
+        "byGate": {},
+        "byCode": {}
+      },
+      "tokens": {
+        "input": 11687,
+        "output": 2947,
+        "reasoning": 1393,
+        "cacheRead": 124672,
+        "cacheWrite": 0,
+        "total": 140699
+      },
+      "costUsd": 0.00378485,
+      "timing": {
+        "firstMessageMs": 1797732361498,
+        "lastMessageMs": 1797732446730,
+        "observedWallMs": 85232,
+        "modelMs": 55687,
+        "toolBusyMs": 34046
+      }
+    },
+    {
+      "id": "settlement-ledger-legacy-r3",
+      "label": "A/B redesign2: settlement-ledger-legacy-r3",
+      "sessionId": "ses_d6ecd1b15ffd5ZPBb9sZLwJNyt",
+      "session": {
+        "id": "ses_d6ecd1b15ffd5ZPBb9sZLwJNyt",
+        "title": "Redesign2 pre settlement legacy r3",
+        "directory": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json"
+      },
+      "commits": [],
+      "briefBytes": 4018,
+      "window": {
+        "fromMs": 1797732361517,
+        "toMs": 1797732449905,
+        "configuredMs": 88388
+      },
+      "messages": {
+        "userTurns": 2,
+        "assistantSteps": 11,
+        "compactions": 0,
+        "byType": {
+          "user": 2,
+          "assistant": 11,
+          "idle": 2
+        }
+      },
+      "toolCalls": {
+        "total": 12,
+        "failed": 1,
+        "byName": {
+          "read": 1,
+          "shell": 6,
+          "write": 3,
+          "edit": 2
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 4,
+        "failures": 1,
+        "bySubcommand": {
+          "verify-contract": 1,
+          "check": 2,
+          "verify-staged": 1
+        }
+      },
+      "gateEvents": {
+        "total": 1,
+        "byCommand": {
+          "check": 1
+        },
+        "byGate": {
+          "check": 1
+        },
+        "byCode": {
+          "TEST_COVERAGE_OR_INTEGRITY_FAILED": 1
+        }
+      },
+      "tokens": {
+        "input": 12318,
+        "output": 3116,
+        "reasoning": 769,
+        "cacheRead": 146688,
+        "cacheWrite": 0,
+        "total": 162891
+      },
+      "costUsd": 0.00369502,
+      "timing": {
+        "firstMessageMs": 1797732361517,
+        "lastMessageMs": 1797732449905,
+        "observedWallMs": 88388,
+        "modelMs": 54345,
+        "toolBusyMs": 37127
+      }
+    },
+    {
+      "id": "settlement-ledger-redesign-r1-pre",
+      "label": "A/B redesign2: settlement-ledger-redesign-r1-pre",
+      "sessionId": "ses_d6ecd1b0effeeKGzy0zj4Rs3Sy",
+      "session": {
+        "id": "ses_d6ecd1b0effeeKGzy0zj4Rs3Sy",
+        "title": "Redesign2 pre settlement redesign r1",
+        "directory": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json"
+      },
+      "commits": [],
+      "briefBytes": 3608,
+      "window": {
+        "fromMs": 1797732361526,
+        "toMs": 1797732400948,
+        "configuredMs": 39422
+      },
+      "messages": {
+        "userTurns": 1,
+        "assistantSteps": 5,
+        "compactions": 0,
+        "byType": {
+          "user": 1,
+          "assistant": 5,
+          "idle": 1
+        }
+      },
+      "toolCalls": {
+        "total": 4,
+        "failed": 0,
+        "byName": {
+          "shell": 3,
+          "write": 1
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 1,
+        "failures": 0,
+        "bySubcommand": {
+          "apply": 1
+        }
+      },
+      "gateEvents": {
+        "total": 0,
+        "byCommand": {},
+        "byGate": {},
+        "byCode": {}
+      },
+      "tokens": {
+        "input": 11320,
+        "output": 1484,
+        "reasoning": 1861,
+        "cacheRead": 47360,
+        "cacheWrite": 0,
+        "total": 62025
+      },
+      "costUsd": 0.00307766,
+      "timing": {
+        "firstMessageMs": 1797732361526,
+        "lastMessageMs": 1797732400948,
+        "observedWallMs": 39422,
+        "modelMs": 39373,
+        "toolBusyMs": 11405
+      }
+    },
+    {
+      "id": "settlement-ledger-redesign-r1-post",
+      "label": "A/B redesign2: settlement-ledger-redesign-r1-post",
+      "sessionId": "ses_d6ecc3859ffe7qT7heWFTO0mZM",
+      "session": {
+        "id": "ses_d6ecc3859ffe7qT7heWFTO0mZM",
+        "title": "Redesign2 post settlement redesign r1",
+        "directory": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json"
+      },
+      "commits": [],
+      "briefBytes": 3608,
+      "window": {
+        "fromMs": 1797732425456,
+        "toMs": 1797732451960,
+        "configuredMs": 26504
+      },
+      "messages": {
+        "userTurns": 1,
+        "assistantSteps": 6,
+        "compactions": 0,
+        "byType": {
+          "user": 1,
+          "assistant": 6,
+          "idle": 1
+        }
+      },
+      "toolCalls": {
+        "total": 9,
+        "failed": 1,
+        "byName": {
+          "shell": 6,
+          "write": 3
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 0,
+        "failures": 0,
+        "bySubcommand": {}
+      },
+      "gateEvents": {
+        "total": 0,
+        "byCommand": {},
+        "byGate": {},
+        "byCode": {}
+      },
+      "tokens": {
+        "input": 7228,
+        "output": 1499,
+        "reasoning": 525,
+        "cacheRead": 64768,
+        "cacheWrite": 0,
+        "total": 74020
+      },
+      "costUsd": 0.00199431,
+      "timing": {
+        "firstMessageMs": 1797732425456,
+        "lastMessageMs": 1797732451960,
+        "observedWallMs": 26504,
+        "modelMs": 26447,
+        "toolBusyMs": 21160
+      }
+    },
+    {
+      "id": "settlement-ledger-redesign-r2-pre",
+      "label": "A/B redesign2: settlement-ledger-redesign-r2-pre",
+      "sessionId": "ses_d6ecd1b0effdSTY3Z4IqerD4je",
+      "session": {
+        "id": "ses_d6ecd1b0effdSTY3Z4IqerD4je",
+        "title": "Redesign2 pre settlement redesign r2",
+        "directory": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json"
+      },
+      "commits": [],
+      "briefBytes": 3608,
+      "window": {
+        "fromMs": 1797732361535,
+        "toMs": 1797732395043,
+        "configuredMs": 33508
+      },
+      "messages": {
+        "userTurns": 1,
+        "assistantSteps": 6,
+        "compactions": 0,
+        "byType": {
+          "user": 1,
+          "assistant": 6,
+          "idle": 1
+        }
+      },
+      "toolCalls": {
+        "total": 15,
+        "failed": 0,
+        "byName": {
+          "read": 12,
+          "shell": 2,
+          "write": 1
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 1,
+        "failures": 0,
+        "bySubcommand": {
+          "apply": 1
+        }
+      },
+      "gateEvents": {
+        "total": 0,
+        "byCommand": {},
+        "byGate": {},
+        "byCode": {}
+      },
+      "tokens": {
+        "input": 8762,
+        "output": 1745,
+        "reasoning": 1096,
+        "cacheRead": 63488,
+        "cacheWrite": 0,
+        "total": 75091
+      },
+      "costUsd": 0.0025675,
+      "timing": {
+        "firstMessageMs": 1797732361535,
+        "lastMessageMs": 1797732395043,
+        "observedWallMs": 33508,
+        "modelMs": 33429,
+        "toolBusyMs": 23825
+      }
+    },
+    {
+      "id": "settlement-ledger-redesign-r2-post",
+      "label": "A/B redesign2: settlement-ledger-redesign-r2-post",
+      "sessionId": "ses_d6ecc3858ffeo6WAmkwlovkeE1",
+      "session": {
+        "id": "ses_d6ecc3858ffeo6WAmkwlovkeE1",
+        "title": "Redesign2 post settlement redesign r2",
+        "directory": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json"
+      },
+      "commits": [],
+      "briefBytes": 3608,
+      "window": {
+        "fromMs": 1797732425446,
+        "toMs": 1797732448162,
+        "configuredMs": 22716
+      },
+      "messages": {
+        "userTurns": 1,
+        "assistantSteps": 5,
+        "compactions": 0,
+        "byType": {
+          "user": 1,
+          "assistant": 5,
+          "idle": 1
+        }
+      },
+      "toolCalls": {
+        "total": 13,
+        "failed": 0,
+        "byName": {
+          "shell": 2,
+          "read": 8,
+          "write": 3
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 0,
+        "failures": 0,
+        "bySubcommand": {}
+      },
+      "gateEvents": {
+        "total": 0,
+        "byCommand": {},
+        "byGate": {},
+        "byCode": {}
+      },
+      "tokens": {
+        "input": 7107,
+        "output": 1394,
+        "reasoning": 274,
+        "cacheRead": 52224,
+        "cacheWrite": 0,
+        "total": 60999
+      },
+      "costUsd": 0.00177881,
+      "timing": {
+        "firstMessageMs": 1797732425446,
+        "lastMessageMs": 1797732448162,
+        "observedWallMs": 22716,
+        "modelMs": 22673,
+        "toolBusyMs": 20709
+      }
+    },
+    {
+      "id": "settlement-ledger-redesign-r3-pre",
+      "label": "A/B redesign2: settlement-ledger-redesign-r3-pre",
+      "sessionId": "ses_d6ecd1b0dffe1qfTKDY37Qoqs3",
+      "session": {
+        "id": "ses_d6ecd1b0dffe1qfTKDY37Qoqs3",
+        "title": "Redesign2 pre settlement redesign r3",
+        "directory": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json"
+      },
+      "commits": [],
+      "briefBytes": 3608,
+      "window": {
+        "fromMs": 1797732361547,
+        "toMs": 1797732386805,
+        "configuredMs": 25258
+      },
+      "messages": {
+        "userTurns": 1,
+        "assistantSteps": 5,
+        "compactions": 0,
+        "byType": {
+          "user": 1,
+          "assistant": 5,
+          "idle": 1
+        }
+      },
+      "toolCalls": {
+        "total": 7,
+        "failed": 0,
+        "byName": {
+          "read": 2,
+          "shell": 3,
+          "write": 1,
+          "edit": 1
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 1,
+        "failures": 0,
+        "bySubcommand": {
+          "apply": 1
+        }
+      },
+      "gateEvents": {
+        "total": 0,
+        "byCommand": {},
+        "byGate": {},
+        "byCode": {}
+      },
+      "tokens": {
+        "input": 8149,
+        "output": 1384,
+        "reasoning": 574,
+        "cacheRead": 49664,
+        "cacheWrite": 0,
+        "total": 59771
+      },
+      "costUsd": 0.00203691,
+      "timing": {
+        "firstMessageMs": 1797732361547,
+        "lastMessageMs": 1797732386805,
+        "observedWallMs": 25258,
+        "modelMs": 25206,
+        "toolBusyMs": 13077
+      }
+    },
+    {
+      "id": "settlement-ledger-redesign-r3-post",
+      "label": "A/B redesign2: settlement-ledger-redesign-r3-post",
+      "sessionId": "ses_d6ecc2d17ffe9tCksT0gXozjyX",
+      "session": {
+        "id": "ses_d6ecc2d17ffe9tCksT0gXozjyX",
+        "title": "Redesign2 post settlement redesign r3",
+        "directory": "/Users/rafaelfarias/Documents/IDE/aegis-contract-json"
+      },
+      "commits": [],
+      "briefBytes": 3608,
+      "window": {
+        "fromMs": 1797732425436,
+        "toMs": 1797732449392,
+        "configuredMs": 23956
+      },
+      "messages": {
+        "userTurns": 1,
+        "assistantSteps": 5,
+        "compactions": 0,
+        "byType": {
+          "user": 1,
+          "assistant": 5,
+          "idle": 1
+        }
+      },
+      "toolCalls": {
+        "total": 10,
+        "failed": 0,
+        "byName": {
+          "shell": 7,
+          "write": 3
+        }
+      },
+      "questions": 0,
+      "aegis": {
+        "invocations": 0,
+        "failures": 0,
+        "bySubcommand": {}
+      },
+      "gateEvents": {
+        "total": 0,
+        "byCommand": {},
+        "byGate": {},
+        "byCode": {}
+      },
+      "tokens": {
+        "input": 9049,
+        "output": 1403,
+        "reasoning": 324,
+        "cacheRead": 56448,
+        "cacheWrite": 0,
+        "total": 67224
+      },
+      "costUsd": 0.00205031,
+      "timing": {
+        "firstMessageMs": 1797732425436,
+        "lastMessageMs": 1797732449392,
+        "observedWallMs": 23956,
+        "modelMs": 23910,
+        "toolBusyMs": 17835
+      }
+    }
+  ]
+}
