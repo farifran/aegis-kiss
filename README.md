@@ -38,7 +38,7 @@ Quando o alvo já é conhecido ou a tarefa é trivial, **o Aegis se retira**: o 
 Foco de linguagens: **TypeScript/JavaScript e Python** com parser oficial e degradação explícita nas demais.
 
 1. **Antes da IA pensar (`./aegis brief`):** analisa o código via TypeScript Compiler API / Python `ast`, injeta 100% das regras compactas de [`ARCHITECTURE.md`](ARCHITECTURE.md), fixa `baseCommitSha` e gera `.harness/runtime/brief.md` numerado (teto 8 KB, 1–2 arquivos de maior confiança, imports diretos de 1 salto com `tsconfig` `paths`, chamadores semânticos, testes relacionados, comandos/setup locais e mapa topográfico sob silêncio léxico).
-2. **Antes de codar (`./aegis verify-contract`):** valida mecanicamente `.harness/runtime/contract.md` (seções obrigatórias, fronteira de produto, regras `[hard]` de `ARCHITECTURE.md`, zero pendências, paths/símbolos AST reais — sem congelar faixas de linha — e cenários `Dado / Quando / Então` com ID único `AC-1..N`). A IA valida rascunhos com `--dry-run` (em `--json`, inclui `code`, `fixHint` e envelope `{ state, allowedWrites, nextAction }`); o humano sela rodando `./aegis verify-contract` diretamente em um terminal interativo (TTY + confirmação `[s/N]`), gravando `contract-verified.json` v2 ancorado no `contractSemanticDigest`, `baseCommitSha`, `AC-*` e digest de `ARCHITECTURE.md` (remover `AC-N` exige `- Aposenta AC-N: <motivo>` em `## Decisões`). Em risco `normal`, `record-review PASS` é dispensado (`NOT_REQUIRED`); em risco `alto`, exige reviewer independente (`S4.1`).
+2. **Antes de codar (contrato JSON padrão, decisão de 2026-12-20):** a IA escreve `decision.json` compacto e roda `./aegis apply`, que grava `contract.json` como fonte da verdade e renderiza `contract.md` somente leitura para o selo humano (fronteira de produto, regras `[hard]` de `ARCHITECTURE.md`, zero pendências, paths/símbolos AST reais e cenários com ID único `AC-1..N`); o humano sela com `./aegis verify-contract` em terminal interativo (TTY + `[s/N]`), gravando `contract-verified.json` v2 ancorado no `contractSemanticDigest`. `contract.md` legado existente continua verificando pelo leitor legado depreciado e migra com `./aegis migrate-contract` preservando digest/selo; o parser de prosa só aposenta após migração dos legados + data anunciada. Em risco `normal`, `record-review PASS` é dispensado (`NOT_REQUIRED`); em risco `alto`, exige reviewer independente (`S4.1`).
 3. **Depois da implementação (`./aegis check`):** valida escopo git ancorado em `baseCommitSha` (bloqueia alterações fora da fronteira, `amend`/`rebase`, symlinks, renames e exclusão de testes alheios), `DEPENDENCY-FREEZE`, `diff_guard` AST (bloqueia supressões cegas), `tsc --noEmit`, `eslint` universal ou `lintCommand` + `eslint_diff` nas linhas novas, checagens estáticas (imports não declarados + segredos) e suíte de testes estruturada (bloqueia `.only`, `skip`/`todo`, testes ocos, tautologias e exige 1 teste folha aprovado distinto por `AC-1..N`), usando bracket pré/pós com `treeSha` oficial do Git em diretório de objetos temporário e gravando `last-check.json` v3 (`scenarioTrace` + `treeSha`). Em risco `alto`, registre a auditoria S4.2 do diff com `./aegis record-review --stage S4.2 PASS --reviewer <id> --review-digest <sha256>`.
 
 ---
@@ -64,7 +64,7 @@ Foco de linguagens: **TypeScript/JavaScript e Python** com parser oficial e degr
 # 2. A IA lê brief.md, pergunta só lacunas materiais/conflitos e escreve decision.json compacto
 #    (defaults omitidos; arquivos como strings, cenários como arrays). apply absorve dry-run e
 #    auto-revisão em risco normal; risco alto exige reviewer independente + record-review PASS.
-#    Legado: contract.md + revisão proporcional + ./aegis verify-contract --dry-run
+#    contract.md é render somente leitura; legado existente: ./aegis migrate-contract (preserva digest/selo)
 ./aegis next --json
 ./aegis apply
 
@@ -86,10 +86,12 @@ Foco de linguagens: **TypeScript/JavaScript e Python** com parser oficial e degr
 ./aegis init --dry-run --json            # Inspeciona o repo (0 tokens) e emite plano + questions
 ./aegis init --yes [--git-hook]          # Gera project.json, ARCHITECTURE.md, bloco AGENTS.md e shim da IDE
 ./aegis brief "<demanda>" [--json]       # Gera .harness/runtime/brief.md (atalho: ./aegis "<demanda>")
-./aegis verify-contract [--dry-run] [--json]  # Valida rascunho ou sela no terminal (TTY + [s/N]; envelope HATEOAS no --json)
+./aegis apply [--json]                    # Padrão JSON: decision.json compacto -> contract.json + contract.md renderizado
+./aegis migrate-contract [--json]         # Migra contract.md legado -> contract.json preservando digest/selo
+./aegis verify-contract [--dry-run] [--json]  # Valida contrato atual ou sela no terminal (TTY + [s/N])
 ./aegis record-review PASS|SKIP [--stage S4.1|S4.2] [--reviewer id --review-digest sha256] [--json]  # Atestado S4.1 (contrato) ou S4.2 (diff/treeSha)
 ./aegis check [--json]                   # Gate mecânico completo (escopo, diff-guard, tsc, lint, AST, testes, treeSha)
-./aegis check --allow src/a.ts           # Modo rápido (bug trivial) sem exigir contract.md
+./aegis check --allow src/a.ts           # Modo rápido (bug trivial) sem exigir contrato
 ./aegis check --allow-outside arquivo    # Exceção humana explícita fora da fronteira de produto
 ./aegis check --targeted                 # Roda só testes afetados pelo diff (declara pulados; não grava carimbo)
 ./aegis verify-staged [--json]           # Confere se o index staged corresponde exatamente ao último check PASS
@@ -112,7 +114,7 @@ Foco de linguagens: **TypeScript/JavaScript e Python** com parser oficial e degr
 - **Bootstrap canônico via CLI:** `./aegis brief "<demanda>"` é sempre a entrada canônica; plugins e hooks de IDE são otimizações opcionais que economizam turnos — se a IDE não carregar o adaptador, perde-se conveniência, nunca o gate (`check`/`verify-staged`/`--ci`).
 - **Plugin OpenCode ([`.opencode/plugins/aegis-brief.js`](.opencode/plugins/aegis-brief.js) → [`.opencode/plugins/aegis-brief.mjs`](.opencode/plugins/aegis-brief.mjs)):** compartilha `lib/lib/brief_injection.mjs` (fail-open + dedupe por demanda+`HEAD` + resolução de `node` fora de Bun).
 - **`UserPromptSubmit`:** injeta `brief.md` antes do 1º turno sem gastar turno do modelo (pula quando já há contrato ativo, prompt trivial, `--skip-brief` ou arquivo existente nomeado sem exclusão).
-- **`PreToolUse`:** bloqueia *fail-closed* edições fora de `.harness/runtime/contract.md` e dos arquivos selados (`guard-path`), e bloqueia via shell `verify-contract` sem `--dry-run` e escrita direta em `contract-verified.json` / `last-check.json` (reforçado pela detecção de variáveis de sessão de agente em `aegis_cli.mjs`).
+- **`PreToolUse`:** bloqueia *fail-closed* edições fora de `.harness/runtime/decision.json`/`contract.json` e dos arquivos selados (`guard-path`; `contract.md` é render somente leitura), e bloqueia via shell `verify-contract` sem `--dry-run` e escrita direta em `contract-verified.json` / `last-check.json` (reforçado pela detecção de variáveis de sessão de agente em `aegis_cli.mjs`).
 - **`Stop`:** roda `./aegis check --json` uma vez ao concluir turno sob contrato selado (pula se `last-check.json` já comprova PASS fresco; proteção anti-loop) e cobra carimbo S4.1 em contratos de risco alto pré-selo.
 - **`PreCompact`:** re-injeta o resumo compacto do contrato selado (digest, arquivos autorizados e `AC-*`) ao compactar contexto em Claude Code e Cursor.
 
@@ -134,22 +136,28 @@ Exemplo no **Antigravity** ([`.agents/hooks.json`](.agents/hooks.json) + [`.agen
 ```
 
 - **Modelo de ameaça (Opção A — `LOCAL_NON_DRIFT`):** `guard-path` (`PreToolUse`) é o controle **preventivo**; `check` (`Stop` / `verify-staged` / `git pre-commit`) é o controle **detetivo** contra edições via shell, commits antecipados e regressões de teste. Provas mecânicas (`check` com `treeSha`) são rotuladas `VERIFIED`; selo humano (TTY + `[s/N]`) e revisões `S4.1`/`S4.2` são rotulados explicitamente como `ATTESTED` (escopo `LOCAL_NON_DRIFT`, sem fingir prova adversarial — que pertence ao CI + aprovação no PR).
-- **Git pre-commit opcional (`.git/hooks/pre-commit`):** `if [ -f .harness/runtime/contract.md ]; then exec ./aegis pre-commit; fi` *(prevenção local contra esquecimento; não bloqueia commits sem contrato ativo nem `--allow`; autoridade adversarial fica no CI).*
+- **Git pre-commit opcional (`.git/hooks/pre-commit`):** `if [ -f .harness/runtime/contract.json ] || [ -f .harness/runtime/contract.md ]; then exec ./aegis pre-commit; fi` *(prevenção local contra esquecimento; não bloqueia commits sem contrato ativo nem `--allow`; autoridade adversarial fica no CI).*
 - **Raízes e Python:** autodetecta `src/`, `app/`, `lib/` (ou `AEGIS_SRC_DIRS=...`). Python usa `ast` da stdlib (`python3`, sem `typescript` nem deps novas) e comandos declarados em `.harness/config/project.json` (`testCommand`, `lintCommand`, `typecheckCommand`; `null` desabilita explicitamente).
 - **Portabilidade de Lint:** omita `lintCommand` para rodar [`eslint.config.js`](eslint.config.js) universal sobre 100% das raízes; defina `lintCommand` em projetos *brownfield* para manter seu linter legado + `eslint_diff` apenas nas linhas novas; defina `lintCommand: null` para desabilitar.
 
 ---
 
-## Formato de `.harness/runtime/contract.md`
+## Formato do contrato (JSON padrão)
 
-Contrato enxuto de ~1 página com `## Escopo`, `## Arquivos` (marque novos com `[novo]`), `## Decisões` (`- Risco: alto` opcional exige reviewer independente com `independentReviewerId` + `--reviewer` / `--review-digest`) e `## Casos de prova` (ao menos 2 cenários `Dado:` / `Quando:` / `Então:` com ID único `AC-1..N` cobrado 1:1 nos testes modificados):
+Autoria compacta em `.harness/runtime/decision.json` (defaults omitidos; arquivos como strings, `:novo` marca novo; cenários como arrays `[title, given, when, then]` com IDs `AC-1..N` gerados; `risk: "high"` só em risco alto). `./aegis apply` expande para o canônico `contract.json` (fonte da verdade) e renderiza `contract.md` somente leitura com o mesmo digest semântico:
 
-```markdown
-### AC-1: Cenário de sucesso
-- Dado: estado inicial válido
-- Quando: operação é executada
-- Então: resultado observável esperado
+```json
+{
+  "scope": ["<escopo objetivo>"],
+  "authorizedFiles": ["src/<arquivo>"],
+  "scenarios": [
+    ["<título>", "<dado>", "<quando>", "<então>"],
+    ["<título>", "<dado>", "<quando>", "<então>"]
+  ]
+}
 ```
+
+`contract.md` legado (seções `## Escopo`/`## Arquivos`/`## Decisões`/`## Casos de prova`) é formato depreciado: continua verificando pelo leitor legado e migra com `./aegis migrate-contract` preservando digest e selo.
 
 ---
 

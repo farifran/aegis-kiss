@@ -40,10 +40,14 @@ the `init` preview and `status` diagnostics — never an automatic update.
 
 ```bash
 aegis brief "<demand>"          # compact brief in .harness/runtime/brief.md
-# Default contract: write .harness/runtime/contract.md (Markdown), review
-# proportionally to risk (normal: self-review; high: independent reviewer +
-# aegis record-review PASS --reviewer <id> --review-digest <sha256>)
-aegis verify-contract --dry-run # validates draft (no seal written)
+# Default contract is JSON: write compact .harness/runtime/decision.json and
+# run aegis apply (absorbs dry-run + normal-risk self-review; high risk needs
+# an independent reviewer + aegis record-review PASS). contract.json is the
+# source of truth; contract.md is a deterministic read-only render for sealing.
+aegis next --json               # next legal step + compact Decision template
+aegis apply                     # decision.json -> contract.json + rendered contract.md
+aegis migrate-contract          # legacy contract.md -> contract.json, same digest/seal
+aegis verify-contract --dry-run # validates current contract (no seal written)
 aegis verify-contract           # human seal in an interactive terminal (TTY + [s/N])
 aegis check                     # full mechanical gate; writes treeSha-bound pass stamp
 # high risk only: aegis record-review --stage S4.2 PASS --reviewer <id> --review-digest <sha256>
@@ -55,12 +59,17 @@ aegis doctor                    # read-only health check for env, adapters, and 
 aegis report [--explain]        # post-commit audit summary (Option A / LOCAL_NON_DRIFT)
 ```
 
-Markdown is the preferred default contract format. Compact JSON authoring is
-opt-in: `aegis next --json` reports the next legal step and the compact
-Decision template, writing `.harness/runtime/decision.json` and running
-`aegis apply` expands it to the canonical `contract.json` plus a rendered
+JSON is the default contract format (decision by Rafael on 2026-12-20, after
+the mechanical protocol A/B; live token gain remains unproven). `aegis next
+--json` reports the next legal step and the compact Decision template;
+writing `.harness/runtime/decision.json` and running `aegis apply` expands it
+to the canonical `contract.json` source plus a rendered read-only
 `contract.md` with the same semantic digest (normal risk also records the
-self-review; high risk still requires an independent reviewer). For long
+self-review; high risk still requires an independent reviewer). Existing
+legacy `contract.md` contracts keep verifying through the deprecated legacy
+reader and migrate with `aegis migrate-contract`, preserving digest and seal;
+the prose parser retires only after legacy contracts are migrated and a
+retirement date is announced. For long
 sessions, `aegis handoff` stays in the same session by default and only
 writes a handoff file above its context threshold, carrying the contract and
 authorized file contents instead of repeating the brief. `aegis close` works

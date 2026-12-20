@@ -153,7 +153,7 @@ function inspectTurnReviewState(transcriptPath, repoRoot) {
           const target = c?.args?.Path ?? c?.args?.TargetFile ?? c?.args?.path ?? c?.args?.targetFile;
           if (typeof target !== 'string' || !target.trim()) continue;
           const rel = normalizeRepoRelativePath(repoRoot, target);
-          if (rel === '.harness/runtime/contract.md') editedContract = true;
+          if (rel === '.harness/runtime/decision.json' || rel === '.harness/runtime/contract.json' || rel === '.harness/runtime/contract.md') editedContract = true;
         }
       }
     }
