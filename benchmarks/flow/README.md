@@ -1,5 +1,7 @@
 # Flow Metrics (D3)
 
+> Nota de estado (2026-12-20): as conclusões históricas abaixo que mantinham `next`/`apply` opt-in e o redesign congelado foram superadas pela decisão explícita de migrar para JSON compacto como padrão (ver `simple.md` §37). Os números e planos antigos permanecem como evidência/reprodução histórica; ganho de tokens ao vivo segue não provado.
+
 Medição read-only do fluxo real via banco local do OpenCode (`~/.local/share/opencode/opencode.db`), usando `node:sqlite` (zero dependências novas).
 
 ## Uso
