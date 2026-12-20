@@ -1273,6 +1273,8 @@ Rodar nova coleta D3 em 2–3 demandas fixas exercitando o fluxo `next`/`apply` 
 ## 27. Desambiguação semântica do casamento `AC-*` (achado 10.3 #3) — `[MEDIDO]` — 19/12/2026
 
 > **Branch `[MEDIDO]`:** `fix/scenario-trace-matching`, commit `8bd399a`; contrato selado (`aegis.contract_semantics.v1`, digest `d831087e95be59d69aca8bd76d9dda265afaf53e8dbf4b5dc871765f1ffe0657`), risco normal; `./aegis check` PASS (7 arquivos de teste, **249 casos PASS**) e `./aegis verify-staged` PASS.
+>
+> **Superado parcialmente pela seção 28 `[MEDIDO]`:** a pontuação lexical introduzida em `8bd399a` foi removida e substituída por igualdade exata normalizada ao título do cenário no commit `b3cad44`.
 
 ### 27.1 Achado e correção `[MEDIDO]`
 
@@ -1281,3 +1283,17 @@ Rodar nova coleta D3 em 2–3 demandas fixas exercitando o fluxo `next`/`apply` 
 - **Testes `[MEDIDO]`:** nova suíte `lib/substrates/test/suites/scenario_matching.test.mjs` (registrada em `test_discovery_and_cli.test.mjs` e allowlist greenfield): `AC-1` desambigua homônimos antigos vs testes com termos do contrato; `AC-2` homônimos sem relação semântica falham com `TEST_COVERAGE_OR_INTEGRITY_FAILED` e `scenarioTrace: []`; `AC-3` candidato único com vocabulário diferente continua aceito.
 - **Aviso do gate:** `Módulo(s) executável(is) alterado(s) sem referência nos testes modificados: lib/lib/scenario_trace.mjs` (coberto via `product_checker`; não bloqueante).
 - **Limite conhecido `[INFERIDO]`:** a pontuação é lexical (PT/EN normalizado), não semântica profunda; cenário com único candidato e redação totalmente distinta segue aceito de propósito para não quebrar contratos existentes.
+
+---
+
+## 28. Remoção do léxico no gate: casamento `AC-*` por título exato — `[MEDIDO]` — 19/12/2026
+
+> **Branch `[MEDIDO]`:** `fix/scenario-trace-exact`, commit `b3cad44`; contrato selado (`aegis.contract_semantics.v1`, digest `1b54d0cd8ab4d586857e8cc61786067a6b8bdb087a6474edf4b3d5102b77f2c5`), risco normal; `./aegis check` PASS (7 arquivos de teste, **249 casos PASS**) e `./aegis verify-staged` PASS.
+
+### 28.1 Regressão de desenho e correção `[MEDIDO]`
+
+- **Regressão identificada `[MEDIDO]`:** o commit `8bd399a` introduziu tokens, stopwords, prefixos e ranking lexical no gate (`scenario_trace.mjs`), contrariando a direção de delegar a semântica ao modelo e manter o gate determinístico.
+- **Correção `[MEDIDO]`:** `lib/lib/scenario_trace.mjs` ficou líquido menor (+79/−184 no commit) e sem qualquer heurística lexical: candidato único por `AC-N` continua aceito; com múltiplos homônimos, exige exatamente uma correspondência exata normalizada entre o título do teste sem o ID e o título do cenário do contrato (apenas normalização mecânica Unicode/acentos/caixa/pontuação/espaços); zero ou mais de uma correspondência exata falham com `TEST_COVERAGE_OR_INTEGRITY_FAILED` e detalhe explícito de homônimos, sem gerar `scenarioTrace`.
+- **Testes `[MEDIDO]`:** `scenario_matching.test.mjs` atualizado: `AC-1` homônimos com palavras parecidas vs título exato normalizado escolhe o exato; `AC-2` homônimos que compartilham palavras mas não são iguais ao título do cenário falham fechado (prova de ausência de ranking lexical); `AC-3` candidato único com redação diferente continua aceito.
+- **Aviso do gate:** `Módulo(s) executável(is) alterado(s) sem referência nos testes modificados: lib/lib/scenario_trace.mjs` (coberto via `product_checker`; não bloqueante).
+- **Convenção delegada ao modelo `[INFERIDO]`:** para desambiguar homônimos, o modelo deve fazer o título do teste (sem o prefixo `AC-N`) coincidir exatamente com o título do cenário no contrato; não há mais similaridade léxica/sinônimos no gate. Cenário único com redação diferente segue aceito para compatibilidade.
