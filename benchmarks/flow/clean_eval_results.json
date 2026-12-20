@@ -1,0 +1,1062 @@
+{
+  "schema": "aegis.clean_eval.v1",
+  "model": "opencode/deepseek-v4.1-flash#max",
+  "reps": 3,
+  "taskIds": [
+    "T1",
+    "T2",
+    "T3"
+  ],
+  "arms": [
+    "legacy",
+    "target-single",
+    "target-handoff"
+  ],
+  "summary": {
+    "T1:legacy": {
+      "runs": 3,
+      "completed": 3,
+      "holdoutPassRate": 1,
+      "medianCostUsd": 0.007684,
+      "meanCostUsd": 0.009048,
+      "medianSteps": 15,
+      "meanSteps": 15,
+      "medianTools": 22,
+      "meanTools": 24.33,
+      "meanInput": 34659,
+      "meanOutput": 3690,
+      "meanReasoning": 5000,
+      "meanCacheRead": 299307,
+      "meanGateEvents": 0,
+      "meanActiveSec": 105.8
+    },
+    "T1:target-single": {
+      "runs": 3,
+      "completed": 3,
+      "holdoutPassRate": 1,
+      "medianCostUsd": 0.004717,
+      "meanCostUsd": 0.005504,
+      "medianSteps": 12,
+      "meanSteps": 11.33,
+      "medianTools": 18,
+      "meanTools": 16.67,
+      "meanInput": 17872,
+      "meanOutput": 3402,
+      "meanReasoning": 2880,
+      "meanCacheRead": 143445,
+      "meanGateEvents": 0.67,
+      "meanActiveSec": 76.1
+    },
+    "T2:legacy": {
+      "runs": 3,
+      "completed": 3,
+      "holdoutPassRate": 1,
+      "medianCostUsd": 0.007787,
+      "meanCostUsd": 0.007013,
+      "medianSteps": 11,
+      "meanSteps": 12.33,
+      "medianTools": 17,
+      "meanTools": 17.67,
+      "meanInput": 25752,
+      "meanOutput": 3821,
+      "meanReasoning": 3392,
+      "meanCacheRead": 192085,
+      "meanGateEvents": 0,
+      "meanActiveSec": 116.7
+    },
+    "T2:target-single": {
+      "runs": 3,
+      "completed": 3,
+      "holdoutPassRate": 1,
+      "medianCostUsd": 0.006421,
+      "meanCostUsd": 0.00826,
+      "medianSteps": 15,
+      "meanSteps": 15.33,
+      "medianTools": 19,
+      "meanTools": 22.33,
+      "meanInput": 27541,
+      "meanOutput": 4067,
+      "meanReasoning": 4911,
+      "meanCacheRead": 268800,
+      "meanGateEvents": 1.33,
+      "meanActiveSec": 164.1
+    },
+    "T3:legacy": {
+      "runs": 3,
+      "completed": 2,
+      "holdoutPassRate": 0.333,
+      "medianCostUsd": 0.010107,
+      "meanCostUsd": 0.010107,
+      "medianSteps": 16.5,
+      "meanSteps": 16.5,
+      "medianTools": 28,
+      "meanTools": 28,
+      "meanInput": 37373,
+      "meanOutput": 4620,
+      "meanReasoning": 5227,
+      "meanCacheRead": 373376,
+      "meanGateEvents": 0,
+      "meanActiveSec": 197.3
+    },
+    "T3:target-single": {
+      "runs": 3,
+      "completed": 2,
+      "holdoutPassRate": 0.667,
+      "medianCostUsd": 0.011632,
+      "meanCostUsd": 0.011632,
+      "medianSteps": 17.5,
+      "meanSteps": 17.5,
+      "medianTools": 30,
+      "meanTools": 30,
+      "meanInput": 59568,
+      "meanOutput": 3101,
+      "meanReasoning": 4255,
+      "meanCacheRead": 397184,
+      "meanGateEvents": 0,
+      "meanActiveSec": 115.6
+    },
+    "T3:target-handoff": {
+      "runs": 3,
+      "completed": 1,
+      "holdoutPassRate": 0.333,
+      "medianCostUsd": 0.011248,
+      "meanCostUsd": 0.011248,
+      "medianSteps": 23,
+      "meanSteps": 23,
+      "medianTools": 35,
+      "meanTools": 35,
+      "meanInput": 45348,
+      "meanOutput": 5046,
+      "meanReasoning": 5347,
+      "meanCacheRead": 340864,
+      "meanGateEvents": 0,
+      "meanActiveSec": 173.7
+    }
+  },
+  "evaluation": {
+    "verdict": "NO-GO",
+    "note": "T1 e T2 tiveram taskWin em mediana de custo (-38.6% e -17.5%) com 100% holdout; T3 teve falha ambiental/timeout do provedor na rep 3 (em todos os 3 braços) e nas 2 reps completas target-single teve melhor holdout (2/2 vs 1/2 do legado) e tempo ativo (-41%), mas custo mediano +15.1% (puxado por rep 1 com 88k input; rep 2 foi -35% mais barato). target-handoff piorou passos (+39%) e ferramentas (+25%).",
+    "comparisons": [
+      {
+        "taskId": "T1",
+        "costDeltaPct": -38.6,
+        "stepsDeltaPct": -20,
+        "toolsDeltaPct": -18.2,
+        "qualityOk": true,
+        "taskWin": true
+      },
+      {
+        "taskId": "T2",
+        "costDeltaPct": -17.5,
+        "stepsDeltaPct": 36.4,
+        "toolsDeltaPct": 11.8,
+        "qualityOk": true,
+        "taskWin": true
+      },
+      {
+        "taskId": "T3",
+        "costDeltaPct": 11.3,
+        "stepsDeltaPct": 39.4,
+        "toolsDeltaPct": 25,
+        "qualityOk": true,
+        "taskWin": false
+      }
+    ]
+  },
+  "cells": [
+    {
+      "taskId": "T1",
+      "slug": "config-merge",
+      "arm": "legacy",
+      "rep": 1,
+      "initialBytes": 5707,
+      "preSessionId": "ses_d6ceea124ffeoEhw24gX2grgQt",
+      "postSessionId": "ses_d6ceea124ffeoEhw24gX2grgQt",
+      "sealedOk": true,
+      "sealError": null,
+      "completed": true,
+      "holdout": {
+        "ok": true,
+        "passed": 2,
+        "total": 2
+      },
+      "metrics": {
+        "assistantSteps": 15,
+        "compactions": 0,
+        "toolCalls": 22,
+        "toolFailures": 1,
+        "toolsByName": {
+          "read": 6,
+          "shell": 12,
+          "write": 3,
+          "edit": 1
+        },
+        "gateEvents": 0,
+        "gateCodes": {},
+        "tokens": {
+          "input": 26652,
+          "output": 3432,
+          "reasoning": 3447,
+          "cacheRead": 260224,
+          "cacheWrite": 0
+        },
+        "costUsd": 0.00712469,
+        "modelMs": 55150,
+        "toolBusyMs": 22583,
+        "activeMs": 77733
+      }
+    },
+    {
+      "taskId": "T1",
+      "slug": "config-merge",
+      "arm": "target-single",
+      "rep": 1,
+      "initialBytes": 6307,
+      "preSessionId": "ses_d6cedc414ffesTy0IG8iSCCsAT",
+      "postSessionId": "ses_d6cedc414ffesTy0IG8iSCCsAT",
+      "sealedOk": true,
+      "sealError": null,
+      "completed": true,
+      "holdout": {
+        "ok": true,
+        "passed": 2,
+        "total": 2
+      },
+      "metrics": {
+        "assistantSteps": 14,
+        "compactions": 0,
+        "toolCalls": 21,
+        "toolFailures": 1,
+        "toolsByName": {
+          "read": 9,
+          "write": 3,
+          "shell": 3,
+          "edit": 4,
+          "glob": 1,
+          "grep": 1
+        },
+        "gateEvents": 1,
+        "gateCodes": {
+          "TEST_COVERAGE_OR_INTEGRITY_FAILED": 1
+        },
+        "tokens": {
+          "input": 23025,
+          "output": 3937,
+          "reasoning": 4200,
+          "cacheRead": 207104,
+          "cacheWrite": 0
+        },
+        "costUsd": 0.00716581,
+        "modelMs": 67976,
+        "toolBusyMs": 30549,
+        "activeMs": 98525
+      }
+    },
+    {
+      "taskId": "T1",
+      "slug": "config-merge",
+      "arm": "legacy",
+      "rep": 2,
+      "initialBytes": 5707,
+      "preSessionId": "ses_d6cecb3dbffeZyBN4ngH34i3yD",
+      "postSessionId": "ses_d6cecb3dbffeZyBN4ngH34i3yD",
+      "sealedOk": true,
+      "sealError": null,
+      "completed": true,
+      "holdout": {
+        "ok": true,
+        "passed": 2,
+        "total": 2
+      },
+      "metrics": {
+        "assistantSteps": 12,
+        "compactions": 0,
+        "toolCalls": 20,
+        "toolFailures": 0,
+        "toolsByName": {
+          "read": 10,
+          "shell": 6,
+          "write": 4
+        },
+        "gateEvents": 0,
+        "gateCodes": {},
+        "tokens": {
+          "input": 30657,
+          "output": 3482,
+          "reasoning": 4143,
+          "cacheRead": 144000,
+          "cacheWrite": 0
+        },
+        "costUsd": 0.00768444,
+        "modelMs": 83857,
+        "toolBusyMs": 36808,
+        "activeMs": 120665
+      }
+    },
+    {
+      "taskId": "T1",
+      "slug": "config-merge",
+      "arm": "target-single",
+      "rep": 2,
+      "initialBytes": 6307,
+      "preSessionId": "ses_d6ceb66dbffeJOSThR3T11isOm",
+      "postSessionId": "ses_d6ceb66dbffeJOSThR3T11isOm",
+      "sealedOk": true,
+      "sealError": null,
+      "completed": true,
+      "holdout": {
+        "ok": true,
+        "passed": 2,
+        "total": 2
+      },
+      "metrics": {
+        "assistantSteps": 8,
+        "compactions": 0,
+        "toolCalls": 11,
+        "toolFailures": 0,
+        "toolsByName": {
+          "read": 5,
+          "write": 4,
+          "shell": 2
+        },
+        "gateEvents": 0,
+        "gateCodes": {},
+        "tokens": {
+          "input": 14206,
+          "output": 2906,
+          "reasoning": 2975,
+          "cacheRead": 78976,
+          "cacheWrite": 0
+        },
+        "costUsd": 0.00471714,
+        "modelMs": 40867,
+        "toolBusyMs": 21677,
+        "activeMs": 62544
+      }
+    },
+    {
+      "taskId": "T1",
+      "slug": "config-merge",
+      "arm": "legacy",
+      "rep": 3,
+      "initialBytes": 5707,
+      "preSessionId": "ses_d6ceac1d5ffedPvrGWdACSBBMl",
+      "postSessionId": "ses_d6ceac1d5ffedPvrGWdACSBBMl",
+      "sealedOk": true,
+      "sealError": null,
+      "completed": true,
+      "holdout": {
+        "ok": true,
+        "passed": 2,
+        "total": 2
+      },
+      "metrics": {
+        "assistantSteps": 18,
+        "compactions": 0,
+        "toolCalls": 31,
+        "toolFailures": 0,
+        "toolsByName": {
+          "read": 6,
+          "shell": 21,
+          "write": 4
+        },
+        "gateEvents": 0,
+        "gateCodes": {},
+        "tokens": {
+          "input": 46667,
+          "output": 4156,
+          "reasoning": 7409,
+          "cacheRead": 493696,
+          "cacheWrite": 0
+        },
+        "costUsd": 0.01233611,
+        "modelMs": 89238,
+        "toolBusyMs": 29665,
+        "activeMs": 118903
+      }
+    },
+    {
+      "taskId": "T1",
+      "slug": "config-merge",
+      "arm": "target-single",
+      "rep": 3,
+      "initialBytes": 6307,
+      "preSessionId": "ses_d6ce95fe0ffesgntI1v44k0Rqh",
+      "postSessionId": "ses_d6ce95fe0ffesgntI1v44k0Rqh",
+      "sealedOk": true,
+      "sealError": null,
+      "completed": true,
+      "holdout": {
+        "ok": true,
+        "passed": 2,
+        "total": 2
+      },
+      "metrics": {
+        "assistantSteps": 12,
+        "compactions": 0,
+        "toolCalls": 18,
+        "toolFailures": 1,
+        "toolsByName": {
+          "read": 7,
+          "write": 4,
+          "shell": 4,
+          "grep": 1,
+          "edit": 2
+        },
+        "gateEvents": 1,
+        "gateCodes": {
+          "TEST_COVERAGE_OR_INTEGRITY_FAILED": 1
+        },
+        "tokens": {
+          "input": 16386,
+          "output": 3363,
+          "reasoning": 1464,
+          "cacheRead": 144256,
+          "cacheWrite": 0
+        },
+        "costUsd": 0.00462949,
+        "modelMs": 40208,
+        "toolBusyMs": 26974,
+        "activeMs": 67182
+      }
+    },
+    {
+      "taskId": "T2",
+      "slug": "shipping-policy",
+      "arm": "legacy",
+      "rep": 1,
+      "initialBytes": 6146,
+      "preSessionId": "ses_d6cee8e22ffe33t8KUmZOC0XPP",
+      "postSessionId": "ses_d6cee8e22ffe33t8KUmZOC0XPP",
+      "sealedOk": true,
+      "sealError": null,
+      "completed": true,
+      "holdout": {
+        "ok": true,
+        "passed": 3,
+        "total": 3
+      },
+      "metrics": {
+        "assistantSteps": 9,
+        "compactions": 0,
+        "toolCalls": 11,
+        "toolFailures": 0,
+        "toolsByName": {
+          "read": 1,
+          "shell": 6,
+          "write": 4
+        },
+        "gateEvents": 0,
+        "gateCodes": {},
+        "tokens": {
+          "input": 15103,
+          "output": 3647,
+          "reasoning": 2041,
+          "cacheRead": 109952,
+          "cacheWrite": 0
+        },
+        "costUsd": 0.00480649,
+        "modelMs": 43059,
+        "toolBusyMs": 25820,
+        "activeMs": 68879
+      }
+    },
+    {
+      "taskId": "T2",
+      "slug": "shipping-policy",
+      "arm": "target-single",
+      "rep": 1,
+      "initialBytes": 5462,
+      "preSessionId": "ses_d6cede0b0ffeTgMNG0MUOv6dmF",
+      "postSessionId": "ses_d6cede0b0ffeTgMNG0MUOv6dmF",
+      "sealedOk": true,
+      "sealError": null,
+      "completed": true,
+      "holdout": {
+        "ok": true,
+        "passed": 3,
+        "total": 3
+      },
+      "metrics": {
+        "assistantSteps": 17,
+        "compactions": 0,
+        "toolCalls": 29,
+        "toolFailures": 3,
+        "toolsByName": {
+          "read": 13,
+          "glob": 1,
+          "shell": 4,
+          "write": 4,
+          "grep": 1,
+          "edit": 6
+        },
+        "gateEvents": 1,
+        "gateCodes": {
+          "TEST_COVERAGE_OR_INTEGRITY_FAILED": 1
+        },
+        "tokens": {
+          "input": 42863,
+          "output": 4341,
+          "reasoning": 10507,
+          "cacheRead": 440448,
+          "cacheWrite": 0
+        },
+        "costUsd": 0.01332766,
+        "modelMs": 174173,
+        "toolBusyMs": 58681,
+        "activeMs": 232854
+      }
+    },
+    {
+      "taskId": "T2",
+      "slug": "shipping-policy",
+      "arm": "legacy",
+      "rep": 2,
+      "initialBytes": 6146,
+      "preSessionId": "ses_d6ceb3246ffeSODiFFTLg5cn8y",
+      "postSessionId": "ses_d6ceb3246ffeSODiFFTLg5cn8y",
+      "sealedOk": true,
+      "sealError": null,
+      "completed": true,
+      "holdout": {
+        "ok": true,
+        "passed": 3,
+        "total": 3
+      },
+      "metrics": {
+        "assistantSteps": 17,
+        "compactions": 0,
+        "toolCalls": 25,
+        "toolFailures": 0,
+        "toolsByName": {
+          "read": 5,
+          "shell": 16,
+          "write": 4
+        },
+        "gateEvents": 0,
+        "gateCodes": {},
+        "tokens": {
+          "input": 31904,
+          "output": 3966,
+          "reasoning": 4020,
+          "cacheRead": 327040,
+          "cacheWrite": 0
+        },
+        "costUsd": 0.00844666,
+        "modelMs": 104275,
+        "toolBusyMs": 47454,
+        "activeMs": 151729
+      }
+    },
+    {
+      "taskId": "T2",
+      "slug": "shipping-policy",
+      "arm": "target-single",
+      "rep": 2,
+      "initialBytes": 5462,
+      "preSessionId": "ses_d6ce995bdffeyyaUgfrNcATXvE",
+      "postSessionId": "ses_d6ce995bdffeyyaUgfrNcATXvE",
+      "sealedOk": true,
+      "sealError": null,
+      "completed": true,
+      "holdout": {
+        "ok": true,
+        "passed": 3,
+        "total": 3
+      },
+      "metrics": {
+        "assistantSteps": 14,
+        "compactions": 0,
+        "toolCalls": 19,
+        "toolFailures": 2,
+        "toolsByName": {
+          "read": 8,
+          "write": 5,
+          "shell": 5,
+          "edit": 1
+        },
+        "gateEvents": 2,
+        "gateCodes": {
+          "TESTS_FAILED": 1,
+          "TEST_COVERAGE_OR_INTEGRITY_FAILED": 1
+        },
+        "tokens": {
+          "input": 20514,
+          "output": 3845,
+          "reasoning": 3476,
+          "cacheRead": 185472,
+          "cacheWrite": 0
+        },
+        "costUsd": 0.0064209,
+        "modelMs": 95167,
+        "toolBusyMs": 44279,
+        "activeMs": 139446
+      }
+    },
+    {
+      "taskId": "T2",
+      "slug": "shipping-policy",
+      "arm": "legacy",
+      "rep": 3,
+      "initialBytes": 6146,
+      "preSessionId": "ses_d6ce81c3effeXtJQIVZVanWvWg",
+      "postSessionId": "ses_d6ce81c3effeXtJQIVZVanWvWg",
+      "sealedOk": true,
+      "sealError": null,
+      "completed": true,
+      "holdout": {
+        "ok": true,
+        "passed": 3,
+        "total": 3
+      },
+      "metrics": {
+        "assistantSteps": 11,
+        "compactions": 0,
+        "toolCalls": 17,
+        "toolFailures": 0,
+        "toolsByName": {
+          "read": 6,
+          "glob": 1,
+          "shell": 6,
+          "write": 2,
+          "edit": 2
+        },
+        "gateEvents": 0,
+        "gateCodes": {},
+        "tokens": {
+          "input": 30248,
+          "output": 3851,
+          "reasoning": 4114,
+          "cacheRead": 139264,
+          "cacheWrite": 0
+        },
+        "costUsd": 0.00778719,
+        "modelMs": 83689,
+        "toolBusyMs": 45701,
+        "activeMs": 129390
+      }
+    },
+    {
+      "taskId": "T2",
+      "slug": "shipping-policy",
+      "arm": "target-single",
+      "rep": 3,
+      "initialBytes": 5462,
+      "preSessionId": "ses_d6ce6cfeeffeLzlwhr42NM08vK",
+      "postSessionId": "ses_d6ce6cfeeffeLzlwhr42NM08vK",
+      "sealedOk": true,
+      "sealError": null,
+      "completed": true,
+      "holdout": {
+        "ok": true,
+        "passed": 3,
+        "total": 3
+      },
+      "metrics": {
+        "assistantSteps": 15,
+        "compactions": 0,
+        "toolCalls": 19,
+        "toolFailures": 1,
+        "toolsByName": {
+          "read": 4,
+          "write": 4,
+          "shell": 5,
+          "edit": 6
+        },
+        "gateEvents": 1,
+        "gateCodes": {
+          "TEST_COVERAGE_OR_INTEGRITY_FAILED": 1
+        },
+        "tokens": {
+          "input": 19246,
+          "output": 4016,
+          "reasoning": 751,
+          "cacheRead": 180480,
+          "cacheWrite": 0
+        },
+        "costUsd": 0.00503084,
+        "modelMs": 65541,
+        "toolBusyMs": 54433,
+        "activeMs": 119974
+      }
+    },
+    {
+      "taskId": "T3",
+      "slug": "monorepo-billing",
+      "arm": "legacy",
+      "rep": 1,
+      "initialBytes": 7882,
+      "preSessionId": "ses_d6cee79bcfferMHFWVagH2LVx5",
+      "postSessionId": "ses_d6cee79bcfferMHFWVagH2LVx5",
+      "sealedOk": true,
+      "sealError": null,
+      "completed": true,
+      "holdout": {
+        "ok": false,
+        "passed": 0,
+        "total": 2
+      },
+      "metrics": {
+        "assistantSteps": 19,
+        "compactions": 0,
+        "toolCalls": 30,
+        "toolFailures": 0,
+        "toolsByName": {
+          "read": 8,
+          "shell": 15,
+          "grep": 1,
+          "write": 2,
+          "edit": 4
+        },
+        "gateEvents": 0,
+        "gateCodes": {},
+        "tokens": {
+          "input": 33056,
+          "output": 3890,
+          "reasoning": 4867,
+          "cacheRead": 373888,
+          "cacheWrite": 0
+        },
+        "costUsd": 0.00906741,
+        "modelMs": 114785,
+        "toolBusyMs": 57837,
+        "activeMs": 172622
+      }
+    },
+    {
+      "taskId": "T3",
+      "slug": "monorepo-billing",
+      "arm": "target-single",
+      "rep": 1,
+      "initialBytes": 7998,
+      "preSessionId": "ses_d6cecb30bffeO7c5T14THERDh2",
+      "postSessionId": "ses_d6cecb30bffeO7c5T14THERDh2",
+      "sealedOk": true,
+      "sealError": null,
+      "completed": true,
+      "holdout": {
+        "ok": true,
+        "passed": 2,
+        "total": 2
+      },
+      "metrics": {
+        "assistantSteps": 19,
+        "compactions": 0,
+        "toolCalls": 32,
+        "toolFailures": 0,
+        "toolsByName": {
+          "read": 14,
+          "shell": 11,
+          "grep": 1,
+          "write": 2,
+          "edit": 4
+        },
+        "gateEvents": 0,
+        "gateCodes": {},
+        "tokens": {
+          "input": 88190,
+          "output": 3305,
+          "reasoning": 5644,
+          "cacheRead": 477824,
+          "cacheWrite": 0
+        },
+        "costUsd": 0.01602508,
+        "modelMs": 82054,
+        "toolBusyMs": 25846,
+        "activeMs": 107900
+      }
+    },
+    {
+      "taskId": "T3",
+      "slug": "monorepo-billing",
+      "arm": "target-handoff",
+      "rep": 1,
+      "initialBytes": 7998,
+      "preSessionId": "ses_d6ceb6befffefMd6B4dSd13fVC",
+      "postSessionId": "ses_d6ceadcefffeymOs8VPq9Xj1gb",
+      "sealedOk": true,
+      "sealError": null,
+      "completed": true,
+      "holdout": {
+        "ok": true,
+        "passed": 2,
+        "total": 2
+      },
+      "metrics": {
+        "assistantSteps": 23,
+        "compactions": 0,
+        "toolCalls": 35,
+        "toolFailures": 2,
+        "toolsByName": {
+          "read": 14,
+          "shell": 14,
+          "grep": 1,
+          "write": 6
+        },
+        "gateEvents": 0,
+        "gateCodes": {},
+        "tokens": {
+          "input": 45348,
+          "output": 5046,
+          "reasoning": 5347,
+          "cacheRead": 340864,
+          "cacheWrite": 0
+        },
+        "costUsd": 0.01124848,
+        "modelMs": 111093,
+        "toolBusyMs": 62593,
+        "activeMs": 173686
+      }
+    },
+    {
+      "taskId": "T3",
+      "slug": "monorepo-billing",
+      "arm": "legacy",
+      "rep": 2,
+      "initialBytes": 7882,
+      "preSessionId": "ses_d6ce9b34cffeVMeezX0UJH1Qp7",
+      "postSessionId": "ses_d6ce9b34cffeVMeezX0UJH1Qp7",
+      "sealedOk": true,
+      "sealError": null,
+      "completed": true,
+      "holdout": {
+        "ok": true,
+        "passed": 2,
+        "total": 2
+      },
+      "metrics": {
+        "assistantSteps": 14,
+        "compactions": 0,
+        "toolCalls": 26,
+        "toolFailures": 0,
+        "toolsByName": {
+          "read": 8,
+          "shell": 12,
+          "write": 5,
+          "edit": 1
+        },
+        "gateEvents": 0,
+        "gateCodes": {},
+        "tokens": {
+          "input": 41689,
+          "output": 5350,
+          "reasoning": 5586,
+          "cacheRead": 372864,
+          "cacheWrite": 0
+        },
+        "costUsd": 0.01114684,
+        "modelMs": 133240,
+        "toolBusyMs": 88819,
+        "activeMs": 222059
+      }
+    },
+    {
+      "taskId": "T3",
+      "slug": "monorepo-billing",
+      "arm": "target-single",
+      "rep": 2,
+      "initialBytes": 7998,
+      "preSessionId": "ses_d6ce7a4fbffeYMl6c7HVb4rvaE",
+      "postSessionId": "ses_d6ce7a4fbffeYMl6c7HVb4rvaE",
+      "sealedOk": true,
+      "sealError": null,
+      "completed": true,
+      "holdout": {
+        "ok": true,
+        "passed": 2,
+        "total": 2
+      },
+      "metrics": {
+        "assistantSteps": 16,
+        "compactions": 0,
+        "toolCalls": 28,
+        "toolFailures": 0,
+        "toolsByName": {
+          "read": 13,
+          "shell": 8,
+          "grep": 1,
+          "write": 2,
+          "edit": 4
+        },
+        "gateEvents": 0,
+        "gateCodes": {},
+        "tokens": {
+          "input": 30946,
+          "output": 2897,
+          "reasoning": 2866,
+          "cacheRead": 316544,
+          "cacheWrite": 0
+        },
+        "costUsd": 0.00723945,
+        "modelMs": 82885,
+        "toolBusyMs": 40423,
+        "activeMs": 123308
+      }
+    },
+    {
+      "taskId": "T3",
+      "slug": "monorepo-billing",
+      "arm": "target-handoff",
+      "rep": 2,
+      "initialBytes": 7998,
+      "preSessionId": "ses_d6ce65b16ffeI9GhjWvfEhlmU2",
+      "postSessionId": "ses_d6ce58a81ffetZk9p0lGfMfRpR",
+      "sealedOk": true,
+      "sealError": null,
+      "completed": false,
+      "holdout": {
+        "ok": false,
+        "passed": 0,
+        "total": 2
+      },
+      "metrics": {
+        "assistantSteps": 15,
+        "compactions": 0,
+        "toolCalls": 30,
+        "toolFailures": 1,
+        "toolsByName": {
+          "read": 23,
+          "shell": 3,
+          "grep": 3,
+          "write": 1
+        },
+        "gateEvents": 0,
+        "gateCodes": {},
+        "tokens": {
+          "input": 35214,
+          "output": 2438,
+          "reasoning": 2767,
+          "cacheRead": 160640,
+          "cacheWrite": 0
+        },
+        "costUsd": 0.0071096,
+        "modelMs": 1023962,
+        "toolBusyMs": 45770,
+        "activeMs": 1069732
+      }
+    },
+    {
+      "taskId": "T3",
+      "slug": "monorepo-billing",
+      "arm": "legacy",
+      "rep": 3,
+      "initialBytes": 7882,
+      "preSessionId": "ses_d6cd6b4c0ffeA0kbZNBwT3zShq",
+      "postSessionId": "ses_d6cd6b4c0ffeA0kbZNBwT3zShq",
+      "sealedOk": false,
+      "sealError": "legacy_seal_failed:T3:[AEGIS][CONTRACT] FAIL (1 erro(s))\n- Contrato não encontrado em /private/var/folders/20/mjd2hv0x167d0gvjgj7p1tcr0000gp/T/aegis-clean-eval-JrWAn2/T3-legacy-r3/.harness/runtime/contract.md\n  Ação [CONTRACT_MISSING]: Crie .harness/runtime/contract.md e valide com ./aegis verify-contract --dry-run.\n[AEGIS][EVENT] {\"schema\":\"aegis.gate_event.v1\",\"command\":\"verify-contract\",\"gate\":\"contract\",\"ok\":false,\"code\":\"CONTRACT_MISSING\",\"fixHint\":\"Crie .harness/runtime/contract.md e valide com ./aegis verify-contract --dry-run.\"}\n",
+      "completed": false,
+      "holdout": {
+        "ok": false,
+        "passed": 0,
+        "total": 2
+      },
+      "metrics": {
+        "assistantSteps": 6,
+        "compactions": 0,
+        "toolCalls": 13,
+        "toolFailures": 0,
+        "toolsByName": {
+          "read": 7,
+          "glob": 1,
+          "shell": 4,
+          "grep": 1
+        },
+        "gateEvents": 0,
+        "gateCodes": {},
+        "tokens": {
+          "input": 19769,
+          "output": 650,
+          "reasoning": 1188,
+          "cacheRead": 58624,
+          "cacheWrite": 0
+        },
+        "costUsd": 0.00339521,
+        "modelMs": 980235,
+        "toolBusyMs": 2374,
+        "activeMs": 982609
+      }
+    },
+    {
+      "taskId": "T3",
+      "slug": "monorepo-billing",
+      "arm": "target-single",
+      "rep": 3,
+      "initialBytes": 7998,
+      "preSessionId": "ses_d6cc7babbffeXeCo7W5d03yfQj",
+      "postSessionId": "ses_d6cc7babbffeXeCo7W5d03yfQj",
+      "sealedOk": false,
+      "sealError": "target_seal_failed:T3:[AEGIS][CONTRACT] FAIL (1 erro(s))\n- Contrato não encontrado em /private/var/folders/20/mjd2hv0x167d0gvjgj7p1tcr0000gp/T/aegis-clean-eval-JrWAn2/T3-target-single-r3/.harness/runtime/contract.md\n  Ação [CONTRACT_MISSING]: Crie .harness/runtime/contract.md e valide com ./aegis verify-contract --dry-run.\n[AEGIS][EVENT] {\"schema\":\"aegis.gate_event.v1\",\"command\":\"verify-contract\",\"gate\":\"contract\",\"ok\":false,\"code\":\"CONTRACT_MISSING\",\"fixHint\":\"Crie .harness/runtime/contract.md e valide com ./aegis verify-contract --dry-run.\"}\n",
+      "completed": false,
+      "holdout": {
+        "ok": false,
+        "passed": 0,
+        "total": 2
+      },
+      "metrics": {
+        "assistantSteps": 4,
+        "compactions": 0,
+        "toolCalls": 7,
+        "toolFailures": 0,
+        "toolsByName": {
+          "read": 6,
+          "shell": 1
+        },
+        "gateEvents": 0,
+        "gateCodes": {},
+        "tokens": {
+          "input": 9208,
+          "output": 345,
+          "reasoning": 1909,
+          "cacheRead": 18816,
+          "cacheWrite": 0
+        },
+        "costUsd": 0.00223204,
+        "modelMs": 949953,
+        "toolBusyMs": 2318,
+        "activeMs": 952271
+      }
+    },
+    {
+      "taskId": "T3",
+      "slug": "monorepo-billing",
+      "arm": "target-handoff",
+      "rep": 3,
+      "initialBytes": 7998,
+      "preSessionId": "ses_d6cb92180ffebDaJB0K4j9iVhA",
+      "postSessionId": null,
+      "sealedOk": false,
+      "sealError": "target_seal_failed:T3:[AEGIS][CONTRACT] FAIL (1 erro(s))\n- Contrato não encontrado em /private/var/folders/20/mjd2hv0x167d0gvjgj7p1tcr0000gp/T/aegis-clean-eval-JrWAn2/T3-target-handoff-r3/.harness/runtime/contract.md\n  Ação [CONTRACT_MISSING]: Crie .harness/runtime/contract.md e valide com ./aegis verify-contract --dry-run.\n[AEGIS][EVENT] {\"schema\":\"aegis.gate_event.v1\",\"command\":\"verify-contract\",\"gate\":\"contract\",\"ok\":false,\"code\":\"CONTRACT_MISSING\",\"fixHint\":\"Crie .harness/runtime/contract.md e valide com ./aegis verify-contract --dry-run.\"}\n",
+      "completed": false,
+      "holdout": {
+        "ok": false,
+        "passed": 0,
+        "total": 2
+      },
+      "metrics": {
+        "assistantSteps": 5,
+        "compactions": 0,
+        "toolCalls": 13,
+        "toolFailures": 1,
+        "toolsByName": {
+          "read": 10,
+          "shell": 2,
+          "write": 1
+        },
+        "gateEvents": 0,
+        "gateCodes": {},
+        "tokens": {
+          "input": 12616,
+          "output": 482,
+          "reasoning": 1136,
+          "cacheRead": 27904,
+          "cacheWrite": 0
+        },
+        "costUsd": 0.00235752,
+        "modelMs": 963353,
+        "toolBusyMs": 941070,
+        "activeMs": 1904423
+      }
+    }
+  ]
+}
