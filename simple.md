@@ -12,6 +12,8 @@
 > - `[ESTIMATIVA]` ordem de grandeza ou projeção não medida.
 > - `[LACUNA]` não verificável com a evidência disponível nesta sessão.
 > - `[PROPOSTA]` critério/teto a ratificar antes de implementar; não é requisito existente.
+>
+> **Estado final (19/12/2026) — resumo executivo:** o redesign grande foi **congelado**. O caminho KISS entregou ganhos independentes (contrato JSON opcional/`next`/`apply`, teto de 8 KiB no brief, ranking melhor de discovery, métricas D3/`gateEvents` e correções de gate), mas os A/Bs não mostraram ganho líquido do fluxo de dados (aditivo) nem dos três pilotos do redesign (template/apply + handoff + wrapper). As garantias atuais (selo humano, S4.1/S4.2, legado) foram preservadas; o legado segue preferencial e `next`/`apply` opt-in. Para reabrir o redesign: desenho diferente + A/B maior antes de tocar garantias. O histórico completo, a decisão e o estado de integração estão na **seção 34**.
 
 ---
 
@@ -1403,3 +1405,53 @@ Rodar nova coleta D3 em 2–3 demandas fixas exercitando o fluxo `next`/`apply` 
 - **`[MEDIDO]`** O handoff “morno” **piorou** o redesign: +21% custo, +12% passos, +20% ferramentas, +19% input, +34% output, +20% raciocínio e +50% gateEvents; apenas cache read caiu 13% e wall 43%. Por tarefa: `config-merge` +15% custo; `settlement-ledger` +26% custo (com retries extras de `check`). O arquivo de handoff grande somou contexto e não eliminou a reexploração.
 - **`[MEDIDO]`** Combinando as rodadas 2+3 nas duas tarefas críticas: legado US$ 0,004032 vs redesign US$ 0,004287 (**+6,3%**), sem vantagem consistente; o ganho de −32% em `config-merge` na rodada 2 não se replicou (+15% na rodada 3), indicando variância/ruído relevante com N=3.
 - **Decisão `[INFERIDO]`:** o piloto do redesign (template/apply + handoff limpo/morno + wrapper de check) **não demonstrou ganho robusto sobre o legado** em três rodadas; a hipótese de redução de contexto não se traduziu em custo/turnos consistentes, e o handoff morno piorou. **Congelar o redesign e não iniciar a Fase 3**; manter as melhorias independentes de gate/brief/discovery já entregues. Reabrir só com uma mudança de desenho que prove ganho em A/B com mais repetições antes de tocar garantias.
+
+---
+
+## 34. Encerramento: o que aconteceu, decisão final e estado do repositório — `[MEDIDO]` — 19/12/2026
+
+### 34.1 Em uma página
+
+- **Objetivo original:** avaliar e executar um redesign do Aegis que invertesse a fronteira sistema/modelo — sistema conduz o fluxo, modelo devolve decisão estruturada, menos cerimônia/contexto, contrato como dado.
+- **Caminho escolhido:** KISS incremental (§11), em vez de reescrita big-bang, preservando garantias e legado como oráculo.
+- **O que foi entregue de fato:**
+  - `contract.json` canônico + renderer Markdown + `decision.json`/`apply`/`next`/`decisionSchema` (fluxo de dados **opt-in**; legado preservado).
+  - D1 (brief global ≤ 8 KiB), D3 (métricas de fluxo via OpenCode DB + `gateEvents` estruturados) e D4 (orçamento).
+  - Ranking de discovery melhor (holdout: Hit@Top 2/8 → 6/8; Exact 1/8 → 3/8; Waste 71% → 38%) e correções de gate: `report` em drift local, `status`/`guard` pós-commit (achado 10.3 #2), casamento `AC-*` determinístico por título exato (achado #3, após remover o léxico do gate) e `pre-commit` exigindo S4.2 em risco alto.
+  - Infraestrutura de medição reproduzível em `benchmarks/flow/` (fixtures, `measure_session.mjs`, `run_mechanical_ab.mjs`, planos/métricas congelados).
+- **O que os A/Bs mostraram:**
+  - Fluxo de dados **aditivo** (seções 22–24, 30): o `decisionSchema` zerou `CONTRACT_INVALID`, mas o acréscimo de `next`/JSON/`apply` custou mais passos/tokens; no pós-selo e em tarefa maior ficou igual ou pior; sem ganho robusto.
+  - **Piloto do redesign de verdade** (substituindo responsabilidades, seções 31–33): rodada 1 deu sinal positivo (~−20% custo) com viés (brief ainda tinha resíduo legado); rodada 2 com brief limpo caiu para ~−7% médio, com perda na tarefa maior (`settlement-ledger`); rodada 3 com handoff “morno” piorou (+21% custo). Combinando rodadas 2+3 nas tarefas críticas, redesign ficou ~6% mais caro que o legado.
+- **Decisão final:** **congelar o redesign e não iniciar a Fase 3 (poda/troca do fluxo padrão)**. Manter legado como fluxo preferencial, `next`/`apply` como opt-in e as garantias atuais (selo humano, S4.1/S4.2, carimbos e legados) intactas.
+
+### 34.2 Linha do tempo resumida
+
+1. **Dossiê e pré-requisitos (18/12):** medições de baseline, análise de riscos/controles, comparação versão atual × proposta de redesign; conclusão inicial: faltava evidência de fluxo e havia garantias recentes a preservar.
+2. **Plano KISS (19/12):** Fase 0 (oráculo/corpus de paridade), Fase 1 (contrato como dado), D1/D3/D4, ranking de discovery, baseline D3, `gateEvents`, Fase 2 mínima (`next`/`apply`), orientação de brief/`AGENTS.md` e A/Bs sucessivos.
+3. **A/Bs do fluxo de dados:** três rodadas ao vivo (pequenas/médias, depois pós-selo/implementação com tarefa maior). Resultado: dados não superaram o legado; decisão da §24 confirmada e reforçada na §30.
+4. **Correções independentes de gate (25–29):** fechamento de fail-opens reais (`report` pós-commit sujo, `status` pós-commit, trace `AC-*` sem léxico e deterministicamente por título exato, `pre-commit` sem S4.2 em risco alto).
+5. **Pilotos do redesign (31–33):** três rodadas medindo um protótipo que realmente retirava responsabilidades do modelo (template/apply único, handoff pós-selo em sessão nova, wrapper de check que assume stage/verify-staged). Rodadas 1–2 sugeriram ganho de contexto/custo com viés/variância; a rodada 3 (handoff morno) e a combinação 2+3 não confirmaram ganho robusto.
+6. **Integração e limpeza:** `main` avançada por fast-forward de `8d81090` até `13be461` (35 commits), 20 branches locais da pilha removidas, temporários `/tmp/aegis-*` limpos, runtime higienizado. `main` local está 35 commits à frente de `origin/main` (push ainda não feito).
+
+### 34.3 Critério para reabrir o redesign
+
+Só reabrir se **todas** as condições abaixo forem satisfeitas antes de tocar garantias ou trocar o fluxo padrão:
+
+1. Uma mudança de desenho **realmente diferente** do que foi testado (não apenas renomear/combinar `next`/`apply`/handoff já medidos); por exemplo, repensar o custo fixo de decisão/contrato ou o próprio acoplamento com o host.
+2. Um **A/B maior** (mais tarefas e repetições, incluindo pós-selo/implementação e sessões longas com compactação) mostrando ganho líquido consistente contra o legado.
+3. Aprovação humana explícita (D6/D8), com modelo de ameaça e matriz de paridade, se houver qualquer remoção de S4.1/S4.2/`record-review`/legados.
+
+### 34.4 O que continua valendo (usar sem redesenhar)
+
+- Correções de gate e seus testes (`report`, `status`, `scenario_trace`, `pre-commit`).
+- Teto global de 8 KiB do brief e ranking melhor de discovery.
+- `next`/`apply`/`contract.json` como caminho opt-in (útil quando o modelo/host quiser decisão estruturada), sem obrigar ninguém a sair do legado.
+- `gateEvents`, `measure_session.mjs` e fixtures/A-Bs em `benchmarks/flow/` para qualquer medição futura.
+- Decisões D1/D3/D4 registradas e o histórico de seções 0–33 como evidência.
+
+### 34.5 Estado operacional
+
+- `main` local em `13be461`; `origin/main` ainda em `8d81090` (sem push).
+- Checkout principal `../aegis kiss` na branch `main`; worktree `aegis-contract-json` em HEAD destacado em `main` (pode ser removido quando não estiver em uso).
+- Branches históricas antigas (`JEV`, `archive/pre-kiss-prune`, `experiment/issue-centric-flow`, `codex/backup-before-wizard-rollback-20260924`) foram mantidas por não fazerem parte desta pilha; a última não está mergeada.
+- Último `./aegis check` de produto antes da integração: **252 casos PASS**; commits posteriores só tocaram `benchmarks/flow/` e documentação.
