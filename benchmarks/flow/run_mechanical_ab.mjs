@@ -394,6 +394,26 @@ function preparePilot(taskId, targetDir, arm) {
   })}\n`);
 }
 
+function writeRedesignHandoff(repo, task) {
+  const brief = readFileSync(resolve(repo, '.harness/runtime/brief.md'), 'utf8').trim();
+  const contract = readFileSync(resolve(repo, '.harness/runtime/contract.md'), 'utf8').trim();
+  const handoff = [
+    '# Handoff (fluxo redesenhado)',
+    '',
+    '## Demanda',
+    task.demand,
+    '',
+    '## Contrato selado',
+    contract,
+    '',
+    '## Evidência selecionada',
+    brief,
+    '',
+  ].join('\n');
+  writeFileSync(resolve(repo, '.harness/runtime/handoff.md'), handoff);
+  return handoff.length;
+}
+
 async function sealPilot(taskId, targetDir) {
   const task = tasks.find((item) => item.id === taskId);
   if (!task) throw new Error(`unknown_task:${taskId}`);
@@ -401,6 +421,9 @@ async function sealPilot(taskId, targetDir) {
   const dry = runCli(repo, ['verify-contract', '--dry-run', '--json']);
   if (dry.status !== 0) throw new Error(`dry_run_failed:${taskId}:${dry.stderr}${dry.stdout}`);
   await sealFixtureForBenchmark(repo);
+  const handoffBytes = existsSync(resolve(repo, '.harness/runtime/decision.json'))
+    ? writeRedesignHandoff(repo, task)
+    : null;
   const next = runCli(repo, ['next', '--json']);
   if (next.status !== 0) throw new Error(`next_failed:${taskId}:${next.stderr}`);
   process.stdout.write(`${JSON.stringify({
@@ -410,6 +433,7 @@ async function sealPilot(taskId, targetDir) {
     state: next.payload?.state ?? null,
     actor: next.payload?.actor ?? null,
     nextKind: next.payload?.next?.kind ?? null,
+    handoffBytes,
   })}\n`);
 }
 

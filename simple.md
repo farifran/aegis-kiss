@@ -1382,3 +1382,24 @@ Rodar nova coleta D3 em 2–3 demandas fixas exercitando o fluxo `next`/`apply` 
 - **`[MEDIDO]`** Agregado: redesign **−6,9% custo** (mediana −8,4%), **−27% cache read**, **−28% raciocínio**, **−42% wall**, **−50% gateEvents**; passos praticamente iguais (−3%), mas ferramentas +17% e input +2%. O ajuste do brief eliminou os 4 retries `CONTRACT_INVALID` do pré-selo redesign (0 falhas de `apply` em 9 sessões); as 3 falhas restantes do redesign foram só `TEST_COVERAGE_OR_INTEGRITY_FAILED` no `check` pós-selo.
 - **`[MEDIDO]`** Por tarefa o efeito é heterogêneo: `config-merge` −32% custo / −47% cache / −21% passos; `invoice-total` −5% custo / −18% cache; `settlement-ledger` **+23% custo**, +47% input, +26% ferramentas (cache −12%). O handoff limpo sem evidência seletiva obrigou a reler mais arquivos na tarefa maior, anulando o ganho de contexto.
 - **`[INFERIDO]`** Confirmação parcial da hipótese: tirar o resíduo legado e conduzir o fluxo reduz contexto/custo/validação, mas o “handoff limpo” puro não basta em tarefas grandes; o próprio desenho original previa `TaskRequest` enxuto com evidência selecionada. Próximo passo natural seria uma terceira rodada com handoff “morno” (evidência seletiva do brief + contrato, sem o histórico da conversa) e/ou investigar o excesso de ferramentas do redesign; ainda não é hora de trocar o fluxo padrão/remover garantias.
+
+---
+
+## 33. Terceira rodada do piloto redesenhado — handoff “morno” — `[MEDIDO]` — 19/12/2026
+
+> **Branch `[MEDIDO]`:** `chore/ab-redesign-pilot3`; `benchmarks/flow/live_redesign3_tasks.json`/`live_redesign3_metrics.json`; 2 tarefas críticas (`config-merge`, `settlement-ledger`) × 2 braços × 3 repetições (6 células por braço). O redesign agora gera `.harness/runtime/handoff.md` no selo com demanda + contrato selado + evidência do brief (~4,9–5,3 KB em `config-merge`, ~6,7–7,1 KB em `settlement-ledger`) e a sessão pós-selo lê o handoff em vez de repetir a demanda.
+
+### 33.1 Resultado (média das 2 tarefas × 3 repetições) `[MEDIDO]`
+
+| Tarefa / braço | Passos | Ferramentas | Input | Output | Raciocínio | Cache read | Custo | GateEvents | Wall |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `config-merge` legado | 10,67 | 13,33 | 12.919 | 2.530 | 978 | 144.427 | US$ 0,003581 | 1,00 | 87,8 s |
+| `config-merge` redesign | 12,00 | 13,67 | 14.585 | 2.726 | 1.623 | 122.965 | US$ 0,004133 | 0,67 | 47,6 s |
+| `settlement-ledger` legado | 11,00 | 16,00 | 14.234 | 2.628 | 1.845 | 156.757 | US$ 0,004231 | 0,33 | 109,1 s |
+| `settlement-ledger` redesign | 12,33 | 21,67 | 17.832 | 4.187 | 1.764 | 139.008 | US$ 0,005330 | 1,33 | 65,5 s |
+| **Total (média/célula)** | **legado 10,83** | **14,67** | **13.576** | **2.579** | **1.412** | **150.592** | **US$ 0,003906** | **0,67** | **98,5 s** |
+| **Total (média/célula)** | **redesign 12,17** | **17,67** | **16.208** | **3.457** | **1.694** | **130.987** | **US$ 0,004732** | **1,00** | **56,6 s** |
+
+- **`[MEDIDO]`** O handoff “morno” **piorou** o redesign: +21% custo, +12% passos, +20% ferramentas, +19% input, +34% output, +20% raciocínio e +50% gateEvents; apenas cache read caiu 13% e wall 43%. Por tarefa: `config-merge` +15% custo; `settlement-ledger` +26% custo (com retries extras de `check`). O arquivo de handoff grande somou contexto e não eliminou a reexploração.
+- **`[MEDIDO]`** Combinando as rodadas 2+3 nas duas tarefas críticas: legado US$ 0,004032 vs redesign US$ 0,004287 (**+6,3%**), sem vantagem consistente; o ganho de −32% em `config-merge` na rodada 2 não se replicou (+15% na rodada 3), indicando variância/ruído relevante com N=3.
+- **Decisão `[INFERIDO]`:** o piloto do redesign (template/apply + handoff limpo/morno + wrapper de check) **não demonstrou ganho robusto sobre o legado** em três rodadas; a hipótese de redução de contexto não se traduziu em custo/turnos consistentes, e o handoff morno piorou. **Congelar o redesign e não iniciar a Fase 3**; manter as melhorias independentes de gate/brief/discovery já entregues. Reabrir só com uma mudança de desenho que prove ganho em A/B com mais repetições antes de tocar garantias.
