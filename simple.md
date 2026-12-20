@@ -1297,3 +1297,15 @@ Rodar nova coleta D3 em 2–3 demandas fixas exercitando o fluxo `next`/`apply` 
 - **Testes `[MEDIDO]`:** `scenario_matching.test.mjs` atualizado: `AC-1` homônimos com palavras parecidas vs título exato normalizado escolhe o exato; `AC-2` homônimos que compartilham palavras mas não são iguais ao título do cenário falham fechado (prova de ausência de ranking lexical); `AC-3` candidato único com redação diferente continua aceito.
 - **Aviso do gate:** `Módulo(s) executável(is) alterado(s) sem referência nos testes modificados: lib/lib/scenario_trace.mjs` (coberto via `product_checker`; não bloqueante).
 - **Convenção delegada ao modelo `[INFERIDO]`:** para desambiguar homônimos, o modelo deve fazer o título do teste (sem o prefixo `AC-N`) coincidir exatamente com o título do cenário no contrato; não há mais similaridade léxica/sinônimos no gate. Cenário único com redação diferente segue aceito para compatibilidade.
+
+---
+
+## 29. `pre-commit` exige S4.2 em risco alto — `[MEDIDO]` — 19/12/2026
+
+> **Branch `[MEDIDO]`:** `fix/precommit-high-risk-review`, commit `d543e2a`; contrato selado (`aegis.contract_semantics.v1`, digest `668a3c52c3c6e959136059319e67a5362c222aa77c934d9349cea1a787369f43`), risco normal; `./aegis check` PASS (8 arquivos de teste, **252 casos PASS**) e `./aegis verify-staged` PASS.
+
+### 29.1 Achado e correção `[MEDIDO]`
+
+- **Achado `[MEDIDO]`:** `evaluatePreCommitGate` (gate do `.git/hooks/pre-commit`) só chamava `verifyStagedCheckPass`; em contrato de risco alto, `git commit` passava sem `diff-review.json` válido, embora README/processo exijam S4.2 antes do commit (o hook Stop só verificava depois).
+- **Correção `[MEDIDO]`:** `lib/lib/doctor.mjs` ganhou `applyDiffReviewGate`, chamado após `verifyStagedCheckPass.ok`, reusando `evaluatePostCheckDiffReviewGate` de `hook_runtime.mjs`: risco alto sem S4.2 → `DIFF_REVIEW_REQUIRED`; `diff-review.json` corrompido → `DIFF_REVIEW_INVALID`; risco normal → `NOT_REQUIRED` e segue `STAGED_CHECK_PASS`. `verify-staged` isolado, contratos residuais/ausentes e o formato dos carimbos ficaram inalterados.
+- **Testes `[MEDIDO]`:** nova suíte `lib/substrates/test/suites/precommit_risk.test.mjs` (registrada no agregador e allowlist greenfield), com títulos exatos aos cenários do contrato: `AC-1` risco alto bloqueia até registrar S4.2 PASS e depois libera; `AC-2` risco normal continua passando sem S4.2; `AC-3` S4.2 inválido bloqueia mesmo com staged check fresco.
