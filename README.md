@@ -61,16 +61,19 @@ Foco de linguagens: **TypeScript/JavaScript e Python** com parser oficial e degr
 ./aegis brief --files src/a.ts,src/b.ts "Sua demanda"   # prioriza alvos conhecidos
 ./aegis --issue 42                                      # ou arquivo local .md
 
-# 2. A IA lê brief.md, pergunta só lacunas materiais/conflitos, escreve contract.md (~1 página),
-#    faz revisão proporcional (normal: auto-revisão; alto: reviewer independente + record-review PASS) e valida:
-./aegis verify-contract --dry-run
+# 2. A IA lê brief.md, pergunta só lacunas materiais/conflitos e escreve decision.json compacto
+#    (defaults omitidos; arquivos como strings, cenários como arrays). apply absorve dry-run e
+#    auto-revisão em risco normal; risco alto exige reviewer independente + record-review PASS.
+#    Legado: contract.md + revisão proporcional + ./aegis verify-contract --dry-run
+./aegis next --json
+./aegis apply
 
 # 3. Selo humano no terminal interativo (TTY + confirmação [s/N]; nunca auto-carimbado pela IA):
 ./aegis verify-contract
-# Dica: após selar, rode /compact (ou nova conversa lendo contract.md) para limpar o contexto.
+# Mesma sessão pós-selo por padrão; handoff só com contexto grande: ./aegis handoff --context-bytes N
 
 # 4. Após implementar testes + código, feche num comando (em risco alto, registre S4.2 antes do commit):
-git add -- <autorizados> && ./aegis check && ./aegis verify-staged
+./aegis close
 ```
 
 **Eficiência de turnos:** o `brief.md` já entrega comandos locais, setup de testes (`vitest.setup.*`/`jest.setup.*`), prefixo Node e testes relacionados no Turno 1. Caminhos já listados no `brief.md` são lidos direto no agente principal; buscas fora deles (cobertura parcial ou silêncio léxico) devem ser delegadas ao subagente somente-leitura da IDE (`research`/`explore`).
@@ -90,6 +93,8 @@ git add -- <autorizados> && ./aegis check && ./aegis verify-staged
 ./aegis check --allow-outside arquivo    # Exceção humana explícita fora da fronteira de produto
 ./aegis check --targeted                 # Roda só testes afetados pelo diff (declara pulados; não grava carimbo)
 ./aegis verify-staged [--json]           # Confere se o index staged corresponde exatamente ao último check PASS
+./aegis close [--json]                   # Stage dos autorizados + check + gate staged/S4.2 num comando
+./aegis handoff [--context-bytes N]      # Mesma sessão abaixo do limiar; acima, handoff com contrato+autorizados (sem brief)
 ./aegis pre-commit [--json]              # Gate seguro para .git/hooks/pre-commit (libera sem contrato ativo)
 ./aegis report [--json|--markdown|--explain]  # Resumo pós-commit (VERIFIED mecânico vs ATTESTED local; Opção A / LOCAL_NON_DRIFT)
 ./aegis guard-path <alvo> [--json]       # Exit 0 só se a IA puder editar o caminho (hooks PreToolUse)

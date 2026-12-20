@@ -1455,3 +1455,15 @@ Só reabrir se **todas** as condições abaixo forem satisfeitas antes de tocar 
 - Checkout principal `../aegis kiss` na branch `main`; worktree `aegis-contract-json` em HEAD destacado em `main` (pode ser removido quando não estiver em uso).
 - Branches históricas antigas (`JEV`, `archive/pre-kiss-prune`, `experiment/issue-centric-flow`, `codex/backup-before-wizard-rollback-20260924`) foram mantidas por não fazerem parte desta pilha; a última não está mergeada.
 - Último `./aegis check` de produto antes da integração: **252 casos PASS**; commits posteriores só tocaram `benchmarks/flow/` e documentação.
+
+---
+
+## 35. H1–H3: JSON compacto sem custo fixo, close legado e handoff adaptativo — `[MEDIDO]` — 19/12/2026
+
+> Branch local `experiment/compact-json-h123` sobre `cdbe462`, sem push. Desenho diferente do piloto congelado: remover custo fixo em vez de somar cerimônia.
+
+- **H1 — autoria compacta:** `decision.json` omite schema/defaults, arquivos são strings (`:novo` marca novo), cenários são arrays `[title,given,when,then]` com IDs `AC-1..N` gerados; forma verbosa legada continua aceita e expande para o mesmo canônico/digest. Fixture medida: Decision 633→448 B (−29,2%); template do `next` 394→171 B (−56,6%). `apply` valida o canônico gravado (dry-run absorvido), registra auto-revisão S4.1 só em risco normal, consome o `decision.json` padrão e sucesso em texto é uma linha; risco alto não registra revisão e aponta reviewer independente.
+- **H2 — wrapper de fechamento também no legado:** `./aegis close` faz stage só dos autorizados + `check` + gate staged/S4.2 (`evaluatePreCommitGate`) num comando, para legado e JSON. Se o ganho vier daqui, ele não depende do formato.
+- **H3 — handoff adaptativo:** mesma sessão por padrão. `./aegis handoff --context-bytes N` só gera arquivo acima do limiar (padrão 120.000 B), com contrato + conteúdo integral dos autorizados pequenos/assinaturas dos grandes, teto de 32 KiB e sem repetir o brief.
+- **Medição mecânica:** A/B atualizado nas 6 tarefas: digest legado=data em todas, comandos 4=4 no protocolo com erro injetado (brief+inválido+válido+next), `reviewRecorded`/`decisionConsumed` verdadeiros no braço data. Isto prova paridade e remoção de passos redundantes, não ganho de tokens ao vivo; A/B live fatorial (legado, legado+close, compacto+close, compacto+handoff adaptativo; ≥10 reps, tarefa grande/erro/sessão longa) continua necessário antes de trocar padrão ou aposentar parser.
+- **Verificação:** focais H1/H2/H3 verdes; `tsc --noEmit` e `eslint .` limpos; suíte completa 254/256 em 10m54s nesta VM, com as 2 falhas conhecidas de doctor/pre-commit por quarentena de hook do ambiente, sem regressão nova.

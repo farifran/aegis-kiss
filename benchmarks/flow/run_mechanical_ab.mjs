@@ -1,9 +1,11 @@
+import { Buffer } from 'node:buffer';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import process from 'node:process';
-import { parseContractJson, renderContractMarkdown } from '../../lib/lib/contract_json.mjs';
+import { parseContractJson, renderContractMarkdown, toCompactContractAuthoring } from '../../lib/lib/contract_json.mjs';
+import { buildAdaptiveHandoff } from '../../lib/lib/flow_control.mjs';
 import { parseGateEvents } from '../../lib/lib/gate_event.mjs';
 import { executeVerifyContract } from '../../lib/lib/human_seal.mjs';
 import { codingAgentEnvVars } from '../../lib/lib/subprocess_env.mjs';
@@ -274,14 +276,15 @@ function runMode(task, mode) {
     }
     writeFileSync(resolve(repo, '.harness/runtime/decision.json'), `${JSON.stringify(invalid, null, 2)}\n`);
     invalidResult = runCli(repo, ['apply', '--json']);
-    writeFileSync(resolve(repo, '.harness/runtime/decision.json'), `${JSON.stringify(task.decision, null, 2)}\n`);
+    const compactDecision = toCompactContractAuthoring(parseContractJson(JSON.stringify(task.decision)).data);
+    writeFileSync(resolve(repo, '.harness/runtime/decision.json'), `${JSON.stringify(compactDecision)}\n`);
+    const decisionJsonBytes = fileBytes(repo, '.harness/runtime/decision.json');
     const applied = runCli(repo, ['apply', '--json']);
-    const verified = runCli(repo, ['verify-contract', '--dry-run', '--json']);
     const next = runCli(repo, ['next', '--json']);
     return {
       briefBytes,
       artifactBytes: {
-        decisionJson: fileBytes(repo, '.harness/runtime/decision.json'),
+        decisionJson: decisionJsonBytes,
         contractJson: fileBytes(repo, '.harness/runtime/contract.json'),
         contractMd: fileBytes(repo, '.harness/runtime/contract.md'),
       },
@@ -290,11 +293,12 @@ function runMode(task, mode) {
         status: applied.status,
         code: applied.payload?.code ?? null,
         semanticDigest: applied.payload?.contractSemanticDigest ?? null,
-        verifyStatus: verified.status,
-        verifyCode: verified.payload?.code ?? null,
+        dryRunAbsorbed: applied.payload?.dryRunAbsorbed ?? null,
+        reviewRecorded: applied.payload?.reviewRecorded ?? null,
+        decisionConsumed: applied.payload?.decisionConsumed ?? null,
       },
       next: { state: next.payload?.state ?? null, actor: next.payload?.actor ?? null },
-      commandCount: 5,
+      commandCount: 4,
     };
   } finally {
     rmSync(repo, { recursive: true, force: true });
@@ -334,15 +338,11 @@ async function sealFixtureForBenchmark(repo) {
 
 function pilotDecisionTemplate() {
   return {
-    schema: 'aegis.contract_semantics.v1',
     scope: ['<escopo objetivo>'],
-    authorizedFiles: [{ path: 'src/<arquivo>', isNew: false }],
-    outOfScope: ['<fora do escopo>'],
-    decisions: ['<decisão objetiva; não coloque "Risco:" aqui, use o campo risk>'],
-    risk: 'normal',
+    authorizedFiles: ['src/<arquivo>'],
     scenarios: [
-      { id: 'AC-1', title: '<título>', given: '<dado>', when: '<quando>', then: '<então>' },
-      { id: 'AC-2', title: '<título>', given: '<dado>', when: '<quando>', then: '<então>' },
+      ['<título>', '<dado>', '<quando>', '<então>'],
+      ['<título>', '<dado>', '<quando>', '<então>'],
     ],
   };
 }
@@ -359,13 +359,13 @@ function rewriteRedesignBrief(repo) {
   const footer = [
     '',
     '---',
-    `**Fluxo redesenhado:** preencha \`.harness/runtime/decision.json\` no schema \`aegis.contract_semantics.v1\` e rode \`node ${cliPath} apply --json\`; pare no PASS para o selo humano.`,
+    `**Fluxo redesenhado:** preencha \`.harness/runtime/decision.json\` compacto e rode \`node ${cliPath} apply\` (dry-run/auto-revisão normal absorvidos); pare no PASS para o selo humano. Mesma sessão pós-selo; feche com \`node ${cliPath} close\`.`,
     '',
     '## Regras do Decision',
     '- Use somente as chaves do template; campos extras ou derivados são rejeitados.',
-    '- `authorizedFiles`: itens apenas com `path` (string) e `isNew` (booleano opcional).',
-    '- `scenarios`: ao menos 2 itens, cada um com exatamente `id` (AC-N único), `title`, `given`, `when` e `then`.',
-    '- `risk`: `"normal"` ou `"high"` (opcional; padrão normal); não coloque linha `Risco:` em `decisions`.',
+    '- `authorizedFiles`: strings; sufixo `:novo` marca arquivo novo.',
+    '- `scenarios`: ao menos 2 arrays `[title,given,when,then]`; IDs AC-1..N gerados.',
+    '- Defaults omitidos: schema/outOfScope/decisions vazios e risk normal; `risk:"high"` só em risco alto.',
     '',
   ].join('\n');
   writeFileSync(briefPath, `${body.trimEnd()}\n${footer}`);
@@ -394,24 +394,11 @@ function preparePilot(taskId, targetDir, arm) {
   })}\n`);
 }
 
-function writeRedesignHandoff(repo, task) {
-  const brief = readFileSync(resolve(repo, '.harness/runtime/brief.md'), 'utf8').trim();
-  const contract = readFileSync(resolve(repo, '.harness/runtime/contract.md'), 'utf8').trim();
-  const handoff = [
-    '# Handoff (fluxo redesenhado)',
-    '',
-    '## Demanda',
-    task.demand,
-    '',
-    '## Contrato selado',
-    contract,
-    '',
-    '## Evidência selecionada',
-    brief,
-    '',
-  ].join('\n');
-  writeFileSync(resolve(repo, '.harness/runtime/handoff.md'), handoff);
-  return handoff.length;
+function writeRedesignHandoff(repo) {
+  const built = buildAdaptiveHandoff({ repositoryRoot: repo, contractPath: resolve(repo, '.harness/runtime/contract.md') });
+  if (!built.ok) throw new Error('handoff_failed');
+  writeFileSync(resolve(repo, '.harness/runtime/handoff.md'), built.markdown);
+  return Buffer.byteLength(built.markdown, 'utf8');
 }
 
 async function sealPilot(taskId, targetDir) {
@@ -421,8 +408,8 @@ async function sealPilot(taskId, targetDir) {
   const dry = runCli(repo, ['verify-contract', '--dry-run', '--json']);
   if (dry.status !== 0) throw new Error(`dry_run_failed:${taskId}:${dry.stderr}${dry.stdout}`);
   await sealFixtureForBenchmark(repo);
-  const handoffBytes = existsSync(resolve(repo, '.harness/runtime/decision.json'))
-    ? writeRedesignHandoff(repo, task)
+  const handoffBytes = existsSync(resolve(repo, '.harness/runtime/contract.json'))
+    ? writeRedesignHandoff(repo)
     : null;
   const next = runCli(repo, ['next', '--json']);
   if (next.status !== 0) throw new Error(`next_failed:${taskId}:${next.stderr}`);
@@ -450,14 +437,18 @@ async function prepareSealed(taskId, targetDir, mode) {
   if (mode === 'legacy') {
     writeFileSync(resolve(repo, '.harness/runtime/contract.md'), decisionMarkdown(task.decision));
   } else {
-    writeFileSync(resolve(repo, '.harness/runtime/decision.json'), `${JSON.stringify(task.decision, null, 2)}\n`);
+    const compactDecision = toCompactContractAuthoring(parseContractJson(JSON.stringify(task.decision)).data);
+    writeFileSync(resolve(repo, '.harness/runtime/decision.json'), `${JSON.stringify(compactDecision)}\n`);
     const applied = runCli(repo, ['apply', '--json']);
     if (applied.status !== 0) throw new Error(`apply_failed:${taskId}:${applied.stderr}${applied.stdout}`);
   }
-  const dry = runCli(repo, ['verify-contract', '--dry-run', '--json']);
-  if (dry.status !== 0) throw new Error(`dry_run_failed:${taskId}:${dry.stderr}${dry.stdout}`);
-  const review = runCli(repo, ['record-review', 'PASS']);
-  if (review.status !== 0) throw new Error(`review_failed:${taskId}:${review.stderr}${review.stdout}`);
+  let dry = { payload: null };
+  if (mode === 'legacy') {
+    dry = runCli(repo, ['verify-contract', '--dry-run', '--json']);
+    if (dry.status !== 0) throw new Error(`dry_run_failed:${taskId}:${dry.stderr}${dry.stdout}`);
+    const review = runCli(repo, ['record-review', 'PASS']);
+    if (review.status !== 0) throw new Error(`review_failed:${taskId}:${review.stderr}${review.stdout}`);
+  }
   await sealFixtureForBenchmark(repo);
   const next = runCli(repo, ['next', '--json']);
   if (next.status !== 0) throw new Error(`next_failed:${taskId}:${next.stderr}`);
