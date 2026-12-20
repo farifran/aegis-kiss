@@ -468,6 +468,184 @@ async function prepareSealed(taskId, targetDir, mode) {
   })}\n`);
 }
 
+// --- Factorial protocol A/B (H1-H3): legacy / legacy+close / compact+close / compact+handoff ---
+const factorialArms = ['legacy', 'legacy-close', 'compact-close', 'compact-handoff'];
+const baselineAssert = {
+  'invoice-total': "assert.equal(calculateInvoiceTotal([{ amount: 100 }], 0.1), 110)",
+  'config-merge': "assert.equal(mergeConfig({}, { mode: 'safe' }).mode, 'safe')",
+  'settlement-ledger': 'assert.equal(calculateSettlement(10000, 250).grossCents, 10000)',
+};
+
+function median(values) {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+function bootstrapMedianCi(values, seed = 42, rounds = 2000) {
+  let state = seed >>> 0;
+  const rand = () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 4294967296; };
+  const medians = [];
+  for (let r = 0; r < rounds; r += 1) {
+    medians.push(median(values.map(() => values[Math.floor(rand() * values.length)])));
+  }
+  medians.sort((a, b) => a - b);
+  return [medians[Math.floor(0.025 * rounds)], medians[Math.ceil(0.975 * rounds) - 1]];
+}
+
+async function runFactorialArm(task, arm) {
+  const repo = mkdtempSync(resolve(tmpdir(), `aegis-fact-${task.id}-${arm}-`));
+  const started = Date.now();
+  let commands = 0;
+  let cliOutputBytes = 0;
+  let authoringBytes = 0;
+  const cli = (args) => {
+    commands += 1;
+    const res = runCli(repo, args);
+    cliOutputBytes += Buffer.byteLength(res.stdout) + Buffer.byteLength(res.stderr);
+    return res;
+  };
+  try {
+    writeFixture(repo, task);
+    initRepo(repo);
+    const brief = cli(['brief', task.demand]);
+    if (brief.status !== 0) throw new Error(`brief_failed:${brief.stderr}`);
+    const compact = arm.startsWith('compact');
+    if (compact) rewriteRedesignBrief(repo);
+    const briefBytes = fileBytes(repo, '.harness/runtime/brief.md');
+    const invalid = invalidDecision(task);
+    let invalidResult;
+    let digest = null;
+    if (!compact) {
+      const invalidMd = decisionMarkdown(invalid);
+      authoringBytes += Buffer.byteLength(invalidMd);
+      writeFileSync(resolve(repo, '.harness/runtime/contract.md'), invalidMd);
+      invalidResult = cli(['verify-contract', '--dry-run', '--json']);
+      const validMd = decisionMarkdown(task.decision);
+      authoringBytes += Buffer.byteLength(validMd);
+      writeFileSync(resolve(repo, '.harness/runtime/contract.md'), validMd);
+      const valid = cli(['verify-contract', '--dry-run', '--json']);
+      digest = valid.payload?.contractSemanticDigest ?? null;
+      const review = cli(['record-review', 'PASS']);
+      if (valid.status !== 0 || review.status !== 0) throw new Error(`legacy_preseal_failed:${valid.stdout}${review.stdout}`);
+    } else {
+      const invalidCompact = toCompactContractAuthoring(parseContractJson(JSON.stringify(invalid)).data);
+      const invalidText = `${JSON.stringify(invalidCompact)}\n`;
+      authoringBytes += Buffer.byteLength(invalidText);
+      writeFileSync(resolve(repo, '.harness/runtime/decision.json'), invalidText);
+      invalidResult = cli(['apply', '--json']);
+      const validCompact = toCompactContractAuthoring(parseContractJson(JSON.stringify(task.decision)).data);
+      const validText = `${JSON.stringify(validCompact)}\n`;
+      authoringBytes += Buffer.byteLength(validText);
+      writeFileSync(resolve(repo, '.harness/runtime/decision.json'), validText);
+      const applied = cli(['apply', '--json']);
+      digest = applied.payload?.contractSemanticDigest ?? null;
+      if (applied.status !== 0) throw new Error(`apply_failed:${applied.stdout}${applied.stderr}`);
+    }
+    await sealFixtureForBenchmark(repo);
+    let handoffBytes = 0;
+    let handoffSmallSession = null;
+    if (arm === 'compact-handoff') {
+      const small = cli(['handoff', '--context-bytes', '50000', '--json']);
+      handoffSmallSession = small.payload?.mode ?? small.payload?.action ?? null;
+      const long = cli(['handoff', '--context-bytes', '150000', '--json']);
+      handoffBytes = fileBytes(repo, '.harness/runtime/handoff.md') ?? 0;
+      if (long.status !== 0 || handoffBytes === 0) throw new Error(`handoff_failed:${long.stdout}${long.stderr}`);
+    }
+    // Identical real implementation in every arm (held constant across arms).
+    const testFile = task.decision.authorizedFiles.map((f) => f.path).find((path) => path.includes('.test.'));
+    const fixes = {
+      'invoice-total': ['src/invoice/totals.mjs', 'subtotal + subtotal * rate', 'subtotal + calculateInvoiceTax(subtotal, rate)'],
+      'config-merge': ['src/config/merge.mjs', 'return { ...normalizeConfig(base), ...normalizeConfig(override) };',
+        'const merged = { ...normalizeConfig(base), ...normalizeConfig(override) }; merged.tags = [...new Set([...(base.tags ?? []), ...(override.tags ?? [])])]; if (!override.tags) merged.tags = [...(base.tags ?? [])]; return merged;'],
+      'settlement-ledger': ['src/payments/settlement.mjs', 'netCents: roundCurrency(amountCents)', 'netCents: roundCurrency(amountCents) - feeCents'],
+    };
+    const [fixPath, from, to] = fixes[task.id];
+    writeFileSync(resolve(repo, fixPath), readFileSync(resolve(repo, fixPath), 'utf8').replace(from, to));
+    const acTests = task.decision.scenarios.map((sc) => `test('${sc.id} ${sc.title}', () => ${baselineAssert[task.id]});\n`).join('');
+    writeFileSync(resolve(repo, testFile), `${readFileSync(resolve(repo, testFile), 'utf8')}${acTests}`);
+    let closeStatus;
+    if (arm === 'legacy') {
+      const check = cli(['check']);
+      commands += 1; // git add (model-facing command, no CLI output counted beyond git)
+      execFileSync('git', ['add', ...task.decision.authorizedFiles.map((f) => f.path)], { cwd: repo });
+      const staged = cli(['verify-staged']);
+      closeStatus = check.status === 0 && staged.status === 0 ? 0 : 1;
+    } else {
+      closeStatus = cli(['close']).status;
+    }
+    const stagedFiles = execFileSync('git', ['diff', '--cached', '--name-only'], { cwd: repo, encoding: 'utf8' }).trim().split('\n').filter(Boolean);
+    const invalidSummary = summarizeInvalid(invalidResult);
+    const quality = {
+      invalidRejected: invalidResult.status !== 0,
+      invalidCode: invalidSummary.code,
+      fixHint: invalidSummary.hasFixHint,
+      fieldPointer: invalidSummary.fieldPointer,
+      digest,
+      scenarios: task.decision.scenarios.length,
+      closePass: closeStatus === 0,
+      stagedOnlyAuthorized: stagedFiles.every((f) => task.decision.authorizedFiles.some((a) => a.path === f)),
+      handoffSmallSession,
+    };
+    quality.score = [quality.invalidRejected, quality.fixHint, Boolean(digest), quality.closePass, quality.stagedOnlyAuthorized]
+      .filter(Boolean).length * 20;
+    return {
+      task: task.id, arm, commands, briefBytes, authoringBytes, cliOutputBytes, handoffBytes,
+      protocolBytes: briefBytes + authoringBytes + cliOutputBytes + handoffBytes,
+      wallMs: Date.now() - started, quality,
+    };
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
+}
+
+async function runFactorial(reps, out) {
+  const taskIds = ['invoice-total', 'config-merge', 'settlement-ledger'];
+  const jobs = [];
+  for (const taskId of taskIds) for (const arm of factorialArms) for (let rep = 0; rep < reps; rep += 1) jobs.push({ taskId, arm, rep });
+  // Deterministic shuffle (seeded) to spread machine drift across arms.
+  let state = 123456789;
+  const rand = () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 4294967296; };
+  for (let i = jobs.length - 1; i > 0; i -= 1) { const j = Math.floor(rand() * (i + 1)); [jobs[i], jobs[j]] = [jobs[j], jobs[i]]; }
+  const runs = [];
+  let cursor = 0;
+  async function worker() {
+    while (cursor < jobs.length) {
+      const job = jobs[cursor]; cursor += 1;
+      const task = tasks.find((t) => t.id === job.taskId);
+      runs.push({ rep: job.rep, ...(await runFactorialArm(task, job.arm)) });
+      process.stderr.write(`[factorial] ${runs.length}/${jobs.length} ${job.taskId} ${job.arm}\n`);
+    }
+  }
+  await Promise.all(Array.from({ length: 4 }, worker));
+  const summary = {};
+  for (const arm of factorialArms) {
+    const armRuns = runs.filter((r) => r.arm === arm);
+    const bytes = armRuns.map((r) => r.protocolBytes);
+    summary[arm] = {
+      n: armRuns.length,
+      medianProtocolBytes: median(bytes),
+      medianCi95: bootstrapMedianCi(bytes),
+      medianCommands: median(armRuns.map((r) => r.commands)),
+      medianWallMs: median(armRuns.map((r) => r.wallMs)),
+      qualityScoreMedian: median(armRuns.map((r) => r.quality.score)),
+      closePassRate: armRuns.filter((r) => r.quality.closePass).length / armRuns.length,
+      digests: [...new Set(armRuns.map((r) => r.quality.digest))].length,
+    };
+  }
+  const digestParity = taskIds.every((taskId) => new Set(runs.filter((r) => r.task === taskId).map((r) => r.quality.digest)).size === 1);
+  const output = {
+    schema: 'aegis.factorial_protocol_ab.v1',
+    generatedBy: 'benchmarks/flow/run_mechanical_ab.mjs --factorial',
+    scope: 'Mechanical/protocol proof: identical fixture, injected invalid contract, identical real implementation, harness seal. Live model token cost unavailable in this environment (see simple.md); protocolBytes = brief + authoring artifact + CLI stdout/stderr + handoff.',
+    repsPerCell: reps, tasks: taskIds, arms: factorialArms, digestParity, summary, runs,
+  };
+  const serialized = `${JSON.stringify(output, null, 2)}\n`;
+  if (out) { writeFileSync(resolve(out), serialized); process.stdout.write(`[AEGIS][FACTORIAL] wrote ${out}\n`); }
+  process.stdout.write(`${JSON.stringify({ digestParity, summary }, null, 2)}\n`);
+}
+
+
 function parseArgs(argv) {
   if (argv[0] === '--materialize') {
     if (argv.length !== 3) throw new Error('usage: --materialize <taskId> <dir>');
@@ -485,6 +663,11 @@ function parseArgs(argv) {
     if (argv.length !== 3) throw new Error('usage: --seal-pilot <taskId> <dir>');
     return { sealPilot: { taskId: argv[1], dir: argv[2] } };
   }
+  if (argv[0] === '--factorial') {
+    const reps = Number(argv[1] ?? 10);
+    const outIndex = argv.indexOf('--out');
+    return { factorial: { reps, out: outIndex === -1 ? null : argv[outIndex + 1] } };
+  }
   let out = null;
   for (let index = 0; index < argv.length; index += 1) {
     if (argv[index] === '--out') {
@@ -499,6 +682,7 @@ function parseArgs(argv) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
+  if (args.factorial) { await runFactorial(args.factorial.reps, args.factorial.out); return; }
   if (args.materializeTask) {
     materialize(args.materializeTask, args.materializeDir);
     return;
