@@ -332,6 +332,62 @@ async function sealFixtureForBenchmark(repo) {
   if (status !== 0) throw new Error(`seal_failed:${status}:${stderr.join('')}`);
 }
 
+function pilotDecisionTemplate() {
+  return {
+    schema: 'aegis.contract_semantics.v1',
+    scope: ['<escopo objetivo>'],
+    authorizedFiles: [{ path: 'src/<arquivo>', isNew: false }],
+    outOfScope: ['<fora do escopo>'],
+    decisions: ['<decisão>'],
+    risk: 'normal',
+    scenarios: [
+      { id: 'AC-1', title: '<título>', given: '<dado>', when: '<quando>', then: '<então>' },
+      { id: 'AC-2', title: '<título>', given: '<dado>', when: '<quando>', then: '<então>' },
+    ],
+  };
+}
+
+function preparePilot(taskId, targetDir, arm) {
+  const task = tasks.find((item) => item.id === taskId);
+  if (!task) throw new Error(`unknown_task:${taskId}`);
+  if (arm !== 'legacy' && arm !== 'redesign') throw new Error(`unknown_arm:${arm}`);
+  const repo = resolve(targetDir);
+  mkdirSync(repo, { recursive: true });
+  writeFixture(repo, task);
+  initRepo(repo);
+  const brief = runCli(repo, ['brief', task.demand]);
+  if (brief.status !== 0) throw new Error(`brief_failed:${taskId}:${brief.stderr}`);
+  if (arm === 'redesign') {
+    writeFileSync(resolve(repo, '.harness/runtime/decision.json'), `${JSON.stringify(pilotDecisionTemplate(), null, 2)}\n`);
+  }
+  process.stdout.write(`${JSON.stringify({
+    taskId: task.id,
+    arm,
+    demand: task.demand,
+    directory: repo,
+    briefBytes: fileBytes(repo, '.harness/runtime/brief.md'),
+  })}\n`);
+}
+
+async function sealPilot(taskId, targetDir) {
+  const task = tasks.find((item) => item.id === taskId);
+  if (!task) throw new Error(`unknown_task:${taskId}`);
+  const repo = resolve(targetDir);
+  const dry = runCli(repo, ['verify-contract', '--dry-run', '--json']);
+  if (dry.status !== 0) throw new Error(`dry_run_failed:${taskId}:${dry.stderr}${dry.stdout}`);
+  await sealFixtureForBenchmark(repo);
+  const next = runCli(repo, ['next', '--json']);
+  if (next.status !== 0) throw new Error(`next_failed:${taskId}:${next.stderr}`);
+  process.stdout.write(`${JSON.stringify({
+    taskId: task.id,
+    directory: repo,
+    semanticDigest: dry.payload?.contractSemanticDigest ?? null,
+    state: next.payload?.state ?? null,
+    actor: next.payload?.actor ?? null,
+    nextKind: next.payload?.next?.kind ?? null,
+  })}\n`);
+}
+
 async function prepareSealed(taskId, targetDir, mode) {
   const task = tasks.find((item) => item.id === taskId);
   if (!task) throw new Error(`unknown_task:${taskId}`);
@@ -381,6 +437,14 @@ function parseArgs(argv) {
     if (argv.length !== 4) throw new Error('usage: --prepare-sealed <taskId> <dir> <legacy|data>');
     return { prepareSealed: { taskId: argv[1], dir: argv[2], mode: argv[3] } };
   }
+  if (argv[0] === '--prepare-pilot') {
+    if (argv.length !== 4) throw new Error('usage: --prepare-pilot <taskId> <dir> <legacy|redesign>');
+    return { preparePilot: { taskId: argv[1], dir: argv[2], arm: argv[3] } };
+  }
+  if (argv[0] === '--seal-pilot') {
+    if (argv.length !== 3) throw new Error('usage: --seal-pilot <taskId> <dir>');
+    return { sealPilot: { taskId: argv[1], dir: argv[2] } };
+  }
   let out = null;
   for (let index = 0; index < argv.length; index += 1) {
     if (argv[index] === '--out') {
@@ -401,6 +465,14 @@ async function main() {
   }
   if (args.prepareSealed) {
     await prepareSealed(args.prepareSealed.taskId, args.prepareSealed.dir, args.prepareSealed.mode);
+    return;
+  }
+  if (args.preparePilot) {
+    preparePilot(args.preparePilot.taskId, args.preparePilot.dir, args.preparePilot.arm);
+    return;
+  }
+  if (args.sealPilot) {
+    await sealPilot(args.sealPilot.taskId, args.sealPilot.dir);
     return;
   }
   const results = tasks.map((task) => ({

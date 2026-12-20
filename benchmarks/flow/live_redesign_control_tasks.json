@@ -1,0 +1,113 @@
+{
+  "schema": "aegis.flow_plan.v1",
+  "tasks": [
+    {
+      "id": "invoice-total-legacy-clean-r1-pre",
+      "label": "Controle legado+handoff: invoice-total legacy-clean r1 pre",
+      "sessionId": "ses_d6ede2518ffe8a0xqCGt4b2OUX",
+      "fromMs": 1797731246001,
+      "toMs": 1797731302140,
+      "briefBytes": 3768,
+      "note": "Controle: pré-selo legado original (janela antes do 2º turno)."
+    },
+    {
+      "id": "invoice-total-legacy-clean-r1-post",
+      "label": "Controle legado+handoff: invoice-total legacy-clean r1 post",
+      "sessionId": "ses_d6ed92adcffe4Mi6Y74mqqrYmy",
+      "fromMs": 1797731578789,
+      "toMs": 1797731594276,
+      "briefBytes": 3768,
+      "note": "Controle: pós-selo legado em sessão nova."
+    },
+    {
+      "id": "invoice-total-legacy-clean-r2-pre",
+      "label": "Controle legado+handoff: invoice-total legacy-clean r2 pre",
+      "sessionId": "ses_d6ede2518ffdXXnFY4GENEQ6PI",
+      "fromMs": 1797731245963,
+      "toMs": 1797731302151,
+      "briefBytes": 3768,
+      "note": "Controle: pré-selo legado original (janela antes do 2º turno)."
+    },
+    {
+      "id": "invoice-total-legacy-clean-r2-post",
+      "label": "Controle legado+handoff: invoice-total legacy-clean r2 post",
+      "sessionId": "ses_d6ed92adcffdnSgRaTwuQdyOi7",
+      "fromMs": 1797731578801,
+      "toMs": 1797731595307,
+      "briefBytes": 3768,
+      "note": "Controle: pós-selo legado em sessão nova."
+    },
+    {
+      "id": "invoice-total-legacy-clean-r3-pre",
+      "label": "Controle legado+handoff: invoice-total legacy-clean r3 pre",
+      "sessionId": "ses_d6ede2515ffdzMt0M70FOB7fm9",
+      "fromMs": 1797731246012,
+      "toMs": 1797731302161,
+      "briefBytes": 3768,
+      "note": "Controle: pré-selo legado original (janela antes do 2º turno)."
+    },
+    {
+      "id": "invoice-total-legacy-clean-r3-post",
+      "label": "Controle legado+handoff: invoice-total legacy-clean r3 post",
+      "sessionId": "ses_d6ed92adbffdWFmIvkqDEQAiov",
+      "fromMs": 1797731578814,
+      "toMs": 1797731605264,
+      "briefBytes": 3768,
+      "note": "Controle: pós-selo legado em sessão nova."
+    },
+    {
+      "id": "settlement-ledger-legacy-clean-r1-pre",
+      "label": "Controle legado+handoff: settlement-ledger legacy-clean r1 pre",
+      "sessionId": "ses_d6edc8f04ffe0ZRYHsc0hWctgG",
+      "fromMs": 1797731348830,
+      "toMs": 1797731427921,
+      "briefBytes": 4018,
+      "note": "Controle: pré-selo legado original (janela antes do 2º turno)."
+    },
+    {
+      "id": "settlement-ledger-legacy-clean-r1-post",
+      "label": "Controle legado+handoff: settlement-ledger legacy-clean r1 post",
+      "sessionId": "ses_d6ed92ad4ffeqEj7dCxVRTLZbd",
+      "fromMs": 1797731578774,
+      "toMs": 1797731644578,
+      "briefBytes": 4018,
+      "note": "Controle: pós-selo legado em sessão nova."
+    },
+    {
+      "id": "settlement-ledger-legacy-clean-r2-pre",
+      "label": "Controle legado+handoff: settlement-ledger legacy-clean r2 pre",
+      "sessionId": "ses_d6edc8f04ffdOYKucSXfMWzI7D",
+      "fromMs": 1797731348812,
+      "toMs": 1797731427935,
+      "briefBytes": 4018,
+      "note": "Controle: pré-selo legado original (janela antes do 2º turno)."
+    },
+    {
+      "id": "settlement-ledger-legacy-clean-r2-post",
+      "label": "Controle legado+handoff: settlement-ledger legacy-clean r2 post",
+      "sessionId": "ses_d6ed92ad4ffdsAOzDXV9u5Onkx",
+      "fromMs": 1797731578757,
+      "toMs": 1797731665820,
+      "briefBytes": 4018,
+      "note": "Controle: pós-selo legado em sessão nova."
+    },
+    {
+      "id": "settlement-ledger-legacy-clean-r3-pre",
+      "label": "Controle legado+handoff: settlement-ledger legacy-clean r3 pre",
+      "sessionId": "ses_d6edc8f02ffeoqUrNcYpbZAdbq",
+      "fromMs": 1797731348840,
+      "toMs": 1797731427948,
+      "briefBytes": 4018,
+      "note": "Controle: pré-selo legado original (janela antes do 2º turno)."
+    },
+    {
+      "id": "settlement-ledger-legacy-clean-r3-post",
+      "label": "Controle legado+handoff: settlement-ledger legacy-clean r3 post",
+      "sessionId": "ses_d6ed92ad3ffe4fP650oBfavamJ",
+      "fromMs": 1797731578734,
+      "toMs": 1797731607483,
+      "briefBytes": 4018,
+      "note": "Controle: pós-selo legado em sessão nova."
+    }
+  ]
+}

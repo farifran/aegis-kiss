@@ -1333,3 +1333,29 @@ Rodar nova coleta D3 em 2–3 demandas fixas exercitando o fluxo `next`/`apply` 
 - **`[MEDIDO]`** Na tarefa maior `settlement-ledger`, dados tiveram os mesmos passos, mas +36% ferramentas, +92% input, +80% raciocínio e +59% custo; não houve ganho qualitativo (todos os 18 chegaram a `STAGED PASS`; legado teve 0 falhas de gate).
 - **`[MEDIDO]`** Somando pré-selo (seção 24) + pós-selo nas tarefas médias (`invoice-total` + `config-merge`): legado 12,50 passos / 22,50 ferramentas / 27.522 input / US$ 0,00685 vs dados 15,50 / 26,67 / 28.678 / US$ 0,00735 (+24% passos, +19% ferramentas, +4% input, +7% custo). O fluxo de dados não se recupera depois do selo.
 - **Decisão:** **confirmar o congelamento da seção 24** — não iniciar Fase 3 (poda/troca do fluxo padrão), manter legado como preferencial e `next`/`apply` opt-in. A hipótese de ganho de dados em contratos maiores não se confirmou nesta amostra; para reabrir, seria necessário um redesenho que remova o custo fixo (ex.: evitar `next`/JSON duplicado) e demonstrar ganho em A/B equivalente.
+
+---
+
+## 31. Piloto do fluxo redesenhado de verdade — `[MEDIDO]` — 19/12/2026
+
+> **Branch `[MEDIDO]`:** `chore/ab-redesign-pilot`; scripts `benchmarks/flow/run_mechanical_ab.mjs` (`--prepare-pilot`/`--seal-pilot`), `pilot_check.mjs`; planos/métricas `live_redesign_tasks.json`/`live_redesign_metrics.json` e `live_redesign_control_tasks.json`/`live_redesign_control_metrics.json`; 2 tarefas (`invoice-total`, `settlement-ledger`) × 3 repetições. O pré-selo foi feito por subagentes em sessões frescas; o selo foi simulado pelo harness em `/tmp/aegis-ab-redesign*` (não mede interação humana).
+
+### 31.1 Desenho medido `[MEDIDO]`
+
+- **Legado:** sessão única: brief pré-gerado → escreve `contract.md` + `verify-contract --dry-run` → selo → implementação + `check` + `git add` + `verify-staged`.
+- **Redesign:** brief e template `decision.json` entregues pelo sistema → modelo preenche Decision e roda apenas `apply` → selo → **handoff limpo em sessão nova** → implementação + `pilot_check check` (um comando do modelo; o sistema faz `check`, stage dos autorizados e `verify-staged`).
+- **Controle legado-limpo:** mesmo pré-selo legado, mas pós-selo em sessão nova com comandos legados, para isolar o efeito de limpar contexto do efeito de remover responsabilidades.
+
+### 31.2 Resultado (média das 2 tarefas × 3 repetições) `[MEDIDO]`
+
+| Braço | Passos | Ferramentas | Input | Output | Raciocínio | Cache read | Custo | GateEvents | Wall |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Legado (sessão única) | 12,00 | 18,17 | 20.247 | 2.863 | 2.185 | 162.731 | US$ 0,005243 | 1,00 | 97,4 s |
+| **Redesign (sistema conduz)** | **11,83** | **19,00** | **16.311** | **2.832** | **1.291** | **118.656** | **US$ 0,004221** | **1,33** | **44,2 s** |
+| Legado + handoff limpo (controle) | 13,67 | 22,50 | 25.275 | 3.658 | 2.764 | 152.811 | US$ 0,006483 | 1,00 | 65,9 s |
+
+- **`[MEDIDO]`** Por tarefa: `invoice-total` redesign −36% custo, −37% cache, −11% passos; `settlement-ledger` redesign custo empatado (−0,3%), cache −18%, wall −50%, mas +8% passos e +17% ferramentas. Custo mediano por célula: US$ 0,00507 → US$ 0,00398 (−21%).
+- **`[MEDIDO]`** O controle legado-limpo não reproduziu o ganho; apenas limpar a sessão pós-selo não ajuda (e piorou com mais retries/leituras). O sinal positivo do redesign vem do conjunto sistema-conduzido: template/Decision + `apply` único, handoff limpo e wrapper de `check` que assume `git add`/`verify-staged`.
+- **`[INFERIDO]`** Diferente da camada aditiva das seções 23–30 (que só somava `next`/JSON e perdeu), o piloto que **substitui** responsabilidades mostra a primeira evidência direcional de ganho (~20% custo/contexto). A hipótese central (tirar cerimônia/contexto do modelo) não estava morta; estava apenas não testada.
+- **Ressalvas `[MEDIDO]`:** N=3, variância alta; o brief do protótipo ainda carregava o rodapé/esqueleto legado, causando 4 retries `CONTRACT_INVALID` no pré-selo redesign (modelo copiava “Risco: normal” para `decisions`); `aegis.invocations` não conta chamadas internas do wrapper `pilot_check`; o controle legado-limpo herdou runtime das cópias e teve mais retries de `check`. Portanto ainda não é veredito final para trocar garantias/fluxo padrão.
+- **Próximo passo `[PROPOSTA]`:** segunda rodada do piloto removendo do brief/instruções o esqueleto e o próximo passo legados, melhorando o template/schema do Decision para eliminar o erro de “risco em decisions”, e ampliando repetições/ tarefas; se o ganho (~20% custo, −27% cache, handoff limpo) se confirmar, então avaliar a implementação real do fluxo redesenhado (respeitando o selo humano e a decisão sobre S4.1/S4.2/legados).
