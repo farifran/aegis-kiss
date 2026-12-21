@@ -583,7 +583,7 @@
         "outcome": {
           "ok": false,
           "code": "CONTRACT_MISSING_SECTION",
-          "fixHint": "Adicione a seção obrigatória \"## Arquivos\" em .harness/runtime/contract.md e revalide com ./aegis verify-contract --dry-run.",
+          "fixHint": "Preencha o campo obrigatório correspondente a \"Arquivos\" no decision JSON (scope, authorizedFiles, scenarios) e reenvie pela ação projetada de ./aegis observe via act.",
           "risk": "normal",
           "declaredRisk": "normal",
           "inferredRisk": "normal",
@@ -624,7 +624,7 @@
         "outcome": {
           "ok": false,
           "code": "CONTRACT_INSUFFICIENT_SCENARIOS",
-          "fixHint": "Adicione ao menos 2 cenários completos (Dado:/Quando:/Então:) em \"## Casos de prova\" e revalide com ./aegis verify-contract --dry-run.",
+          "fixHint": "Adicione ao menos 2 cenários completos [title,given,when,then] em scenarios e reenvie pela ação projetada de ./aegis observe via act.",
           "risk": "normal",
           "declaredRisk": "normal",
           "inferredRisk": "normal",
@@ -690,7 +690,7 @@
         "outcome": {
           "ok": false,
           "code": "CONTRACT_MISSING_SCENARIO_IDS",
-          "fixHint": "Atribua 1 ID único AC-* por cenário em \"## Casos de prova\" e revalide com ./aegis verify-contract --dry-run.",
+          "fixHint": "Mantenha ao menos 2 cenários em scenarios (IDs AC-1..N são gerados) e reenvie pela ação projetada de ./aegis observe via act.",
           "risk": "normal",
           "declaredRisk": "normal",
           "inferredRisk": "normal",
@@ -754,7 +754,7 @@
         "outcome": {
           "ok": false,
           "code": "CONTRACT_PENDING_MARKER",
-          "fixHint": "Resolva ou remova o marcador pendente em contract.md:L4 e revalide com ./aegis verify-contract --dry-run.",
+          "fixHint": "Resolva ou remova o marcador pendente (linha 4 do contrato legado; prefira migrar e corrigir o decision JSON) e reenvie pela ação projetada de ./aegis observe via act.",
           "risk": "normal",
           "declaredRisk": "normal",
           "inferredRisk": "normal",
@@ -828,7 +828,7 @@
         "outcome": {
           "ok": false,
           "code": "CONTRACT_OUTSIDE_BOUNDARY",
-          "fixHint": "Remova \"README.md\" de \"## Arquivos\" ou mova-o para \"## Fora do escopo\" e revalide com ./aegis verify-contract --dry-run.",
+          "fixHint": "Remova \"README.md\" de authorizedFiles ou mova-o para outOfScope e reenvie pela ação projetada de ./aegis observe via act.",
           "risk": "normal",
           "declaredRisk": "normal",
           "inferredRisk": "normal",
@@ -901,7 +901,7 @@
         "outcome": {
           "ok": false,
           "code": "CONTRACT_GENERIC_DIRECTORY",
-          "fixHint": "Substitua o diretório genérico \"src/\" em \"## Arquivos\" pelos arquivos específicos e revalide com ./aegis verify-contract --dry-run.",
+          "fixHint": "Substitua o diretório genérico \"src/\" em authorizedFiles pelos arquivos específicos e reenvie pela ação projetada de ./aegis observe via act.",
           "risk": "normal",
           "declaredRisk": "normal",
           "inferredRisk": "normal",
@@ -974,7 +974,7 @@
         "outcome": {
           "ok": false,
           "code": "CONTRACT_EMPTY_FILES",
-          "fixHint": "Liste ao menos 1 arquivo autorizado dentro da fronteira de produto em \"## Arquivos\" e revalide com ./aegis verify-contract --dry-run.",
+          "fixHint": "Liste ao menos 1 arquivo autorizado dentro da fronteira de produto em authorizedFiles e reenvie pela ação projetada de ./aegis observe via act.",
           "risk": "normal",
           "declaredRisk": "normal",
           "inferredRisk": "normal",
@@ -1036,7 +1036,7 @@
         "outcome": {
           "ok": false,
           "code": "CONTRACT_INVALID_RISK",
-          "fixHint": "Declare \"- Risco: normal\" ou \"- Risco: alto\" uma única vez em \"## Decisões\" e revalide com ./aegis verify-contract --dry-run.",
+          "fixHint": "Declare risk omitido (normal) ou \"high\" (risco alto) no decision JSON, sem linha de risco em decisions e reenvie pela ação projetada de ./aegis observe via act.",
           "risk": "normal",
           "declaredRisk": "normal",
           "inferredRisk": "normal",
@@ -1111,7 +1111,7 @@
         "outcome": {
           "ok": false,
           "code": "CONTRACT_MISSING_FILE_REF",
-          "fixHint": "Corrija o caminho \"src/does_not_exist.ts\" ou marque-o com [novo] em \"## Arquivos\" e revalide com ./aegis verify-contract --dry-run.",
+          "fixHint": "Corrija o caminho \"src/does_not_exist.ts\" ou marque-o com sufixo \":novo\" em authorizedFiles e reenvie pela ação projetada de ./aegis observe via act.",
           "risk": "normal",
           "declaredRisk": "normal",
           "inferredRisk": "normal",
@@ -1185,7 +1185,7 @@
         "outcome": {
           "ok": false,
           "code": "CONTRACT_SYMBOL_NOT_FOUND",
-          "fixHint": "Corrija o nome do símbolo 'ghostSymbolFn' ou o arquivo \"src/calc.ts\" no contrato e revalide com ./aegis verify-contract --dry-run.",
+          "fixHint": "Corrija o nome do símbolo 'ghostSymbolFn' ou o arquivo \"src/calc.ts\" no contrato e reenvie pela ação projetada de ./aegis observe via act.",
           "risk": "normal",
           "declaredRisk": "normal",
           "inferredRisk": "normal",
@@ -1260,7 +1260,7 @@
         "outcome": {
           "ok": false,
           "code": "CONTRACT_ARCHITECTURE_VIOLATION",
-          "fixHint": "Corrija a violação de ARCHITECTURE.md no contrato e revalide com ./aegis verify-contract --dry-run.",
+          "fixHint": "Corrija a violação de ARCHITECTURE.md no contrato e reenvie pela ação projetada de ./aegis observe via act.",
           "risk": "normal",
           "declaredRisk": "normal",
           "inferredRisk": "normal",
