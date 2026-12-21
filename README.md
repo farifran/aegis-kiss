@@ -96,8 +96,9 @@ Foco de linguagens: **TypeScript/JavaScript e Python** com parser oficial e degr
 ./aegis check --targeted                 # Roda só testes afetados pelo diff (declara pulados; não grava carimbo)
 ./aegis verify-staged [--json]           # Confere se o index staged corresponde exatamente ao último check PASS
 ./aegis close [--json]                   # Stage dos autorizados + check + gate staged/S4.2 num comando
-./aegis observe                          # Envelope caixa-preta JSON: estado + única ação legal + schema/template
-./aegis act                              # Executa a ação legal; stdin JSON {action, revision, payload} (Fase 1: submit_decision/close)
+./aegis observe                          # Envelope caixa-preta JSON: estado + única ação legal + schema/template/contexto
+# act (stdin JSON {action,revision,payload}): start|submit_decision|attest_review|migrate_contract|close|attest_diff_review; human_seal é projetado ao humano
+./aegis act                              # Executa a ação legal; stdin JSON {action, revision, payload} (protocolo completo; human_seal projetado ao humano)
 ./aegis handoff [--context-bytes N]      # Mesma sessão abaixo do limiar; acima, handoff com contrato+autorizados (sem brief)
 ./aegis pre-commit [--json]              # Gate seguro para .git/hooks/pre-commit (libera sem contrato ativo)
 ./aegis report [--json|--markdown|--explain]  # Resumo pós-commit (VERIFIED mecânico vs ATTESTED local; Opção A / LOCAL_NON_DRIFT)
