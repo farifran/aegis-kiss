@@ -9,6 +9,29 @@ A CLI (`aegis observe`/`aegis act`) continua fallback idêntico.
 Servidor stdio: `aegis-mcp` (bin do pacote) ou, neste repo,
 `node bin/aegis_mcp.mjs`. O root é o cwd do processo (ou `AEGIS_ROOT`).
 
+## Instalação (comando único)
+
+`aegis init --yes` já faz tudo: gera os artefatos do projeto, detecta as
+IDEs instaladas (OpenCode em `~/.config/opencode/`, Codex em `~/.codex/`,
+Antigravity em `~/.gemini/antigravity/`) e configura a entrada MCP `aegis`
+em cada uma — merge preservando o resto da config, backup
+`<arquivo>.bak-aegis-<n>` antes de atualizar, idempotente.
+`aegis init --dry-run` mostra o plano MCP sem gravar; `--no-mcp` pula esta
+etapa. Depois, reinicie a IDE.
+
+Reparo/remoção sem rodar o init de novo:
+
+```bash
+aegis install-mcp              # detecta e pede confirmação [s/N]
+aegis install-mcp --dry-run    # só o plano
+aegis install-mcp --yes        # aplica sem confirmação
+aegis install-mcp --ide codex --yes   # força uma IDE (cria a config)
+aegis install-mcp --uninstall --yes   # remove só a entrada aegis
+```
+
+Config com comentários (JSONC) não é editada automaticamente: o comando
+avisa e não sobrescreve; use os blocos manuais abaixo nesse caso.
+
 ## OpenCode (`opencode.json`)
 
 ```json
