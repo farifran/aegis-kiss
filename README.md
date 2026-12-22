@@ -195,12 +195,8 @@ npm run aegis:check             # Atalho para ./aegis check
 ## Backlog e Manutenção (KISS)
 
 - **S2 — Calibração medida do Discovery (`source_evidence.mjs`):** manter calibração conservadora e só alterar heurísticas após replicar o benchmark em um segundo repo `300+` arquivos.
-- **S3 — Modularização dos testes (`lib/substrates/test/test_discovery_and_cli.test.mjs`):** extrair `_helpers.mjs` enxuto e dividir o arquivo único por domínio preservando 100% das asserções (`node --test`).
-- **S4 — Reviewer somente-leitura (`S4.1`/`S4.2`):** entregue via carimbo `record-review` + `tools/external-reviewer.mjs` opcional e gatilho no hook proporcional ao risco (núcleo 100% sem HTTP/LLM).
-- **P2 — API Surface Diff:** entregue (exports + contrato API/UI de membros/parâmetros/retorno/union/enum no `check`, proporcional ao risco/Tier S).
 - **P3 (Ideias selecionadas, preservando KISS):**
-  - *Concluído:* *typed outcomes* (`code`/`fixHint`) em `guard-path --json`, `verify-contract --json`, `check --json` e `verify-staged --json`, + `scenarioTrace` fresco no `./aegis status`.
-  - *Descartado por KISS (`ZERO-RUNTIME-DEPS`):* servidor MCP/daemon residente, SQLite e RAG vetorial.
+  - *Descartado por KISS (`ZERO-RUNTIME-DEPS`):* daemon residente, SQLite e RAG vetorial.
   - *Condicional a `S2`:* fusão híbrida determinística `AST + BM25` em JS puro apenas se benchmarks em repos `300+` arquivos comprovarem ganho líquido.
 - **D1 — Higiene contínua:** manter `AGENTS.md` enxuto, dependências mínimas e migrar guardrails maduros para regras nativas do linter/compilador.
 
