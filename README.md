@@ -161,6 +161,10 @@ Autoria única em `.harness/runtime/decision.json` (arquivos como strings, `:nov
 }
 ```
 
+**Tier S (trivial elegível):** `tier:"S"` reduz só a cerimônia de autoria — exatamente 1 arquivo existente JS/TS ou docs (`.md/.mdx/.txt/.rst`) dentro da fronteira, 1 `scope`, 1 cenário, sem `decisions`/`outOfScope` e sem risco alto, sensível ou inferido; qualquer desvio é `CONTRACT_TIER_S_INELIGIBLE` (fail-closed para a cerimônia padrão). Selo humano (TTY), escopo, teste companheiro `AC-1` (só-docs: rastreabilidade dispensada com aviso, suíte de regressão integral) e `check` permanecem integrais, o tier entra no digest selado, quebra de contrato API/UI bloqueia mesmo em risco normal e diff do arquivo autorizado acima de 100 linhas alteradas bloqueia com `TIER_S_DIFF_BUDGET_EXCEEDED`. Arquivo novo, de teste, config/manifesto, governança ou Python não são Tier S nesta fatia.
+
+**Contrato API/UI no `check`:** além de export removido/trocado de kind, a superfície pública compara mecanicamente membros de interface/type-objeto (ex.: Props — removido, opcional→requerido, requerido novo, tipo alterado), parâmetros/retorno de função (removido, opcional→requerido, requerido novo, tipo/retorno alterado), literais de union e membros de enum/classe. Risco alto e Tier S bloqueiam sem reconhecimento; risco normal/CI avisa; `Quebra API: <simbolo>: <motivo>` em `decisions` reconhece na cerimônia padrão. Aditivo (parâmetro/membro opcional novo, literal novo), renomear parâmetro posicional e mudar valor de `const` não são julgados; assinatura truncada e Python/Go/Rust degradam sem inventar quebra.
+
 Não há autoria em Markdown: um `contract.md` sem `contract.json` irmão (mesmo com seções `## Escopo`/`## Arquivos`/`## Casos de prova`) é rejeitado com `CONTRACT_MD_ONLY`, e carimbos v1 (`contract_verified.v1`/`contract_review_stamp.v1`) são inválidos — re-registre a revisão e re-sele. Contratos gravados em formas antigas também são inválidos: re-submeta a decisão e re-sele. O digest semântico é derivado só dos dados JSON; o render nunca é parseado.
 
 ---
@@ -188,7 +192,7 @@ npm run aegis:check             # Atalho para ./aegis check
 - **S2 — Calibração medida do Discovery (`source_evidence.mjs`):** manter calibração conservadora e só alterar heurísticas após replicar o benchmark em um segundo repo `300+` arquivos.
 - **S3 — Modularização dos testes (`lib/substrates/test/test_discovery_and_cli.test.mjs`):** extrair `_helpers.mjs` enxuto e dividir o arquivo único por domínio preservando 100% das asserções (`node --test`).
 - **S4 — Reviewer somente-leitura (`S4.1`/`S4.2`):** entregue via carimbo `record-review` + `tools/external-reviewer.mjs` opcional e gatilho no hook proporcional ao risco (núcleo 100% sem HTTP/LLM).
-- **P2 (Opcional pós-benchmark) — API Surface Diff:** comparar assinaturas públicas exportadas antes/depois via `workspace_skeleton.mjs` como aviso no `check`.
+- **P2 — API Surface Diff:** entregue (exports + contrato API/UI de membros/parâmetros/retorno/union/enum no `check`, proporcional ao risco/Tier S).
 - **P3 (Ideias selecionadas, preservando KISS):**
   - *Concluído:* *typed outcomes* (`code`/`fixHint`) em `guard-path --json`, `verify-contract --json`, `check --json` e `verify-staged --json`, + `scenarioTrace` fresco no `./aegis status`.
   - *Descartado por KISS (`ZERO-RUNTIME-DEPS`):* servidor MCP/daemon residente, SQLite e RAG vetorial.
