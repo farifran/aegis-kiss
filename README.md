@@ -146,17 +146,18 @@ Exemplo no **Antigravity** ([`.agents/hooks.json`](.agents/hooks.json) + [`.agen
 
 ## Formato do contrato (JSON padrão)
 
-Autoria compacta em `.harness/runtime/decision.json` (arquivos como strings, `:novo` marca novo; cenários como arrays `[title, given, when, then]` com IDs `AC-1..N` gerados). O template semântico projetado pelo envelope (250 B, uma vez por sessão) mostra `decisions`/`risk` e rotula o 2º cenário como falha/fronteira. `./aegis apply` expande para o canônico `contract.json` (fonte da verdade) e renderiza `contract.md` somente leitura com o mesmo digest semântico:
+Autoria compacta em `.harness/runtime/decision.json` (arquivos como strings, `:novo` marca novo; cenários como arrays `[title, given, when, then]` com IDs `AC-1..N` gerados). O template semântico fundido projetado pelo envelope (328 B, uma vez por sessão) mostra `outOfScope`, `:novo`, `decisions` provocada (rollback/métrica/invariante), `risk` alternativo e rotula o 2º cenário como falha, fronteira ou invariante. `./aegis apply` expande para o canônico `contract.json` (fonte da verdade) e renderiza `contract.md` somente leitura com o mesmo digest semântico:
 
 ```json
 {
-  "scope": ["<mudança objetiva>"],
-  "authorizedFiles": ["src/<arquivo>"],
-  "decisions": ["<decisão>"],
-  "risk": "normal",
+  "scope": ["<mudança>"],
+  "authorizedFiles": ["src/<arquivo>", "<novo>:novo"],
+  "outOfScope": ["<não mexer>"],
+  "decisions": ["<decisão>", "<rollback/métrica/invariante>"],
+  "risk": "normal|high",
   "scenarios": [
     ["fluxo principal", "<dado>", "<quando>", "<então>"],
-    ["falha ou fronteira", "<dado inválido>", "<quando>", "<erro controlado>"]
+    ["falha, fronteira ou invariante", "<estado limite>", "<quando>", "<resultado>"]
   ]
 }
 ```
