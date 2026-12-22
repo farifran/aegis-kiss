@@ -147,15 +147,17 @@ Exemplo no **Antigravity** ([`.agents/hooks.json`](.agents/hooks.json) + [`.agen
 
 ## Formato do contrato (JSON padrão)
 
-Autoria compacta em `.harness/runtime/decision.json` (defaults omitidos; arquivos como strings, `:novo` marca novo; cenários como arrays `[title, given, when, then]` com IDs `AC-1..N` gerados; `risk: "high"` só em risco alto). `./aegis apply` expande para o canônico `contract.json` (fonte da verdade) e renderiza `contract.md` somente leitura com o mesmo digest semântico:
+Autoria compacta em `.harness/runtime/decision.json` (arquivos como strings, `:novo` marca novo; cenários como arrays `[title, given, when, then]` com IDs `AC-1..N` gerados). O template semântico projetado pelo envelope (250 B, uma vez por sessão) mostra `decisions`/`risk` e rotula o 2º cenário como falha/fronteira. `./aegis apply` expande para o canônico `contract.json` (fonte da verdade) e renderiza `contract.md` somente leitura com o mesmo digest semântico:
 
 ```json
 {
-  "scope": ["<escopo objetivo>"],
+  "scope": ["<mudança objetiva>"],
   "authorizedFiles": ["src/<arquivo>"],
+  "decisions": ["<decisão>"],
+  "risk": "normal",
   "scenarios": [
-    ["<título>", "<dado>", "<quando>", "<então>"],
-    ["<título>", "<dado>", "<quando>", "<então>"]
+    ["fluxo principal", "<dado>", "<quando>", "<então>"],
+    ["falha ou fronteira", "<dado inválido>", "<quando>", "<erro controlado>"]
   ]
 }
 ```
