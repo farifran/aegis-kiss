@@ -6,6 +6,12 @@ chama `aegis_observe` (estado + única ação legal + schema) e `aegis_act`
 montar shell/heredoc e sem ler internos do Aegis. `actor=done` é terminal.
 A CLI (`aegis observe`/`aegis act`) continua fallback idêntico.
 
+Ação composta: `aegis_act` aceita `then:[{action,payload}]` para encadear
+passos já decididos numa chamada (ex.: `start`+`submit_decision`,
+`close`+`attest_diff_review`+`close`). Cada passo revalida estado e gates;
+a cadeia para em erro, ator humano (`human_seal`/`configure_reviewer`) ou
+ação seguinte ilegal, sem desfazer passos válidos.
+
 Servidor stdio: `aegis-mcp` (bin do pacote) ou, neste repo,
 `node bin/aegis_mcp.mjs`. O root é o cwd do processo (ou `AEGIS_ROOT`).
 
