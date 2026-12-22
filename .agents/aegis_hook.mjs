@@ -2,7 +2,7 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 import process from 'node:process';
 import { injectBrief } from '../lib/lib/brief_injection.mjs';
-import { evaluateEffectiveContractRisk, readSafeContractText } from '../lib/lib/contract_verifier.mjs';
+import { evaluateEffectiveContractRisk, readSafeContract } from '../lib/lib/contract_verifier.mjs';
 import {
   buildPreCompactContext,
   detectHookDialect,
@@ -72,7 +72,7 @@ function handlePreToolUse(p, ctx) {
   }
   const rel = normalizeRepoRelativePath(ctx.repoRoot, targetPath);
   const roots = resolveSourceRoots(ctx.repoRoot);
-  if (rel && !isInsideProductRoots(rel, roots) && !existsSync(ctx.paths.contractMdPath)) {
+  if (rel && !isInsideProductRoots(rel, roots) && !existsSync(ctx.paths.contractJsonPath)) {
     let protectedPaths = null;
     try {
       protectedPaths = loadProjectConfig(ctx.repoRoot).protectedPaths;
@@ -153,7 +153,7 @@ function inspectTurnReviewState(transcriptPath, repoRoot) {
           const target = c?.args?.Path ?? c?.args?.TargetFile ?? c?.args?.path ?? c?.args?.targetFile;
           if (typeof target !== 'string' || !target.trim()) continue;
           const rel = normalizeRepoRelativePath(repoRoot, target);
-          if (rel === '.harness/runtime/decision.json' || rel === '.harness/runtime/contract.json' || rel === '.harness/runtime/contract.md') editedContract = true;
+          if (rel === '.harness/runtime/decision.json' || rel === '.harness/runtime/contract.json') editedContract = true;
         }
       }
     }
@@ -167,9 +167,9 @@ function maybeRequireOpencodeReview(p, stage, ctx, precomputedState = undefined)
   // Proporcional ao risco: normal = auto-revisão; alto/ambíguo = reviewer
   // independente fail-closed (sem bypass por --skip-review nem por ausência
   // do OpenCode — outro reviewer independente satisfaz).
-  const contractRead = readSafeContractText(ctx.paths.contractMdPath, { repositoryRoot: ctx.repoRoot });
+  const contractRead = readSafeContract(ctx.paths.contractMdPath, { repositoryRoot: ctx.repoRoot });
   if (contractRead.status !== 'OK') return null;
-  const { risk, error } = evaluateEffectiveContractRisk({ markdown: contractRead.text, repositoryRoot: ctx.repoRoot });
+  const { risk, error } = evaluateEffectiveContractRisk({ data: contractRead.data, repositoryRoot: ctx.repoRoot });
   if (risk !== 'high' && !error) return null;
   const state = precomputedState === undefined
     ? inspectTurnReviewState(p?.transcriptPath, ctx.repoRoot)
@@ -212,14 +212,14 @@ function evaluatePostCheckStopReason(ctx) {
 
 function handleStop(p, ctx) {
   if (shouldSkipStopHook(p)) return emit({});
-  if (existsSync(ctx.paths.briefMdPath) && !existsSync(ctx.paths.contractMdPath)) {
+  if (existsSync(ctx.paths.briefMdPath) && !existsSync(ctx.paths.contractJsonPath)) {
     if (hasPlainTextMultipleChoice(p?.transcriptPath)) {
       const reason = '[AEGIS][UX] [USE_ASK_QUESTION] Você listou opções de múltipla escolha em texto plano antes do contrato. Acione a ferramenta ask_question agora. | Ação: Acione a ferramenta ask_question com as opções em vez de listá-las em texto plano.';
       return emit(formatStopResponse(ctx.dialect, { reason }));
     }
     return emit({});
   }
-  if (!existsSync(ctx.paths.contractMdPath)) return emit({});
+  if (!existsSync(ctx.paths.contractJsonPath)) return emit({});
   if (!existsSync(ctx.paths.contractVerifiedPath)) {
     const reason = evaluatePreSealStopReason(p, ctx);
     return emit(formatStopResponse(ctx.dialect, { reason }));
