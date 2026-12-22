@@ -903,9 +903,9 @@
           "ok": false,
           "code": "CONTRACT_INVALID",
           "fixHint": "Corrija o campo /authorizedFiles no decision JSON e reenvie pela ação projetada de ./aegis observe via act.",
-          "risk": null,
-          "declaredRisk": null,
-          "inferredRisk": null,
+          "risk": "normal",
+          "declaredRisk": "normal",
+          "inferredRisk": "normal",
           "riskSignals": [],
           "authorizedPaths": [],
           "scenarioCount": 0,
@@ -913,7 +913,8 @@
             "CONTRACT_INVALID",
             "CONTRACT_INVALID",
             "CONTRACT_INVALID",
-            "CONTRACT_INVALID"
+            "CONTRACT_INVALID",
+            "CONTRACT_EMPTY_FILES"
           ],
           "warnings": []
         },
