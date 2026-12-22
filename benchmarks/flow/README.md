@@ -7,12 +7,12 @@ JSONs brutos históricos removidos em 2026-12-22 (decisão de Rafael: limpar tud
 - Fatorial mecânico H1–H3 / pós-migração (120 execuções): compacto+close **7.203 B / 4 comandos** vs legado 9.262 B / 7 e legado+close 8.776 B / 5; qualidade 100, fechamento 120/120, paridade de digest.
 - Piloto ao vivo JSON compacto vs legado: razão pareada de custo **0,757** (−24,3%).
 - Caixa-preta vs JSON (A×B×C contemporâneo): razão pareada **0,775**; vs legado com guidance equalizada (sem esqueleto gratuito): **0,79**, fechamento 6/6 vs 4/6. Válido para o driver/modelo testados, não universal.
-- Rodadas legadas/redesign (live_ab*, live_postseal, live_redesign*): sem ganho robusto do fluxo de dados/redesign prototipado; conclusões e limites em `simple.md` §§23–36.
+- Rodadas legadas/redesign (live_ab*, live_postseal, live_redesign*): sem ganho robusto do fluxo de dados/redesign prototipado; conclusões preservadas no histórico Git até `ca4cded`.
 - Discovery holdout executável permanece em `benchmarks/discovery/holdout_aegis.mjs` (teste, não evidência congelada).
 
-## Ferramentas mantidas
+## Ferramentas
 
-`measure_session.mjs` (medição de sessão) e `run_mechanical_ab.mjs` (fixtures mecânicas) são ferramentas, não evidência histórica. `pilot_check.mjs` removido com o piloto aposentado.
+Ferramentas de medição históricas também removidas na limpeza; recuperáveis no histórico Git até `ca4cded`.
 
 ## Hashes do conteúdo removido
 
