@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 import process from 'node:process';
-import { injectBrief } from '../lib/lib/brief_injection.mjs';
+import { injectEnvelope } from '../lib/lib/brief_injection.mjs';
 import { evaluateEffectiveContractRisk, readSafeContract } from '../lib/lib/contract_verifier.mjs';
 import {
   buildPreCompactContext,
@@ -287,7 +287,7 @@ function handleStop(p, ctx) {
 
 function handleUserPromptSubmit(p, ctx) {
   const raw = extractHookPromptText(p);
-  const brief = raw ? injectBrief(ctx.repoRoot, raw) : null;
+  const brief = raw ? injectEnvelope(ctx.repoRoot, raw) : null;
   return emit(formatContextResponse(ctx.dialect, 'UserPromptSubmit', brief));
 }
 

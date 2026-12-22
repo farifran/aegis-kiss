@@ -82,3 +82,16 @@ Uso local sem publicar: troque o comando por
 ## ask_user (incerteza pré-contrato)
 
 No estado `submit_decision`, `action.alternatives` projeta `declare_gap` (preferido) e `ask_user` direto (fallback), 1 rodada, máx. 3 perguntas. O implementador declara lacuna material + default que executaria + evidence + consequence; o sistema projeta `formulate_questions` com ator `question_agent` — agente separado, advogado do diabo, que desafia cada assumption e entrega options (incluindo o default), recommended com razão e consequence, sem deriva de assumption/default/evidence declarados. Se o agente estiver indisponível, `source=fallback` com `fallbackReason` obrigatório; a origem fica na proveniência selada (`humano via agente-perguntas:` / `via fallback:`). Depois o envelope passa a `answer_questions` (ator humano) e a resposta entra em `decisions`, dentro do digest. A cadeia composta para em `declare_gap`/`formulate_questions`/`ask_user`/`answer_questions`. Alto risco/irreversível é gatilho recomendado pelo sistema mesmo sem declaração do modelo. Quem instancia o agente de perguntas é o host/IDE (sessão/modelo separado); o Aegis governa o protocolo, não chama modelo nenhum.
+
+## Host: pré-injeção e stub de histórico
+
+O hook `UserPromptSubmit`/plugin OpenCode pré-injeta brief + envelope
+vigente (`[AEGIS_ENVELOPE] {...}`): o host já executou `observe`+`start`
+antes do 1º turno, então o modelo executa `submit_decision` direto, sem
+gastar chamadas de governança. Envelope antigo é governança consumida:
+hosts que controlam o histórico devem substituir envelopes substituídos
+(e os argumentos do `aegis_act` que os consumiu) por stub compacto,
+mantendo íntegro só o vigente — helper puro em
+`lib/lib/host_history.mjs` (`stubSupersededEnvelopes`, mensagens
+OpenAI-style). Sem stub, o histórico reenvia cada envelope a cada turno
+e a governança custa prompt repetido, não decisão.

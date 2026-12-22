@@ -10,7 +10,7 @@
 // confirmada, ele não finge cobertura anti-bypass.
 import { resolve } from 'node:path';
 import process from 'node:process';
-import { injectBrief } from '../../lib/lib/brief_injection.mjs';
+import { injectEnvelope } from '../../lib/lib/brief_injection.mjs';
 import {
   evaluateAntiBypass,
   extractHookTargetPaths,
@@ -58,7 +58,7 @@ export const AegisBriefPlugin = async (input) => {
         .filter((part) => part?.type === 'text' && !part.synthetic)
         .map((part) => part.text)
         .join('\n');
-      const brief = injectBrief(repoRoot, prompt);
+      const brief = injectEnvelope(repoRoot, prompt);
       if (brief) output.parts.push({ type: 'text', text: brief, synthetic: true });
     },
   };
@@ -69,7 +69,7 @@ export default {
   async setup(ctx) {
     const repoRoot = resolvePluginRepoRoot(ctx?.location?.directory, ctx?.directory);
     await ctx.session.hook('prompt', (event) => {
-      const brief = injectBrief(repoRoot, event?.prompt?.text);
+      const brief = injectEnvelope(repoRoot, event?.prompt?.text);
       if (brief) event.prompt.text = `${event.prompt.text}\n\n${brief}`;
     });
   },
