@@ -1,5 +1,5 @@
 {
-  "schema": "aegis.contract_parity_corpus.v1",
+  "schema": "aegis.contract_corpus.v1",
   "cases": [
     {
       "id": "positive-basic-pt",
@@ -8,7 +8,46 @@
         "src/calc.ts": "export function calculateTax(amount: number): number {\n  if (!Number.isFinite(amount) || amount < 0) return 0;\n  return amount * 0.1;\n}\n",
         "src/calc.test.ts": "export const ok = true;\n"
       },
-      "contract": "# Contrato\n\n## Escopo\n- Ajustar `calculateTax` em `src/calc.ts` para rejeitar valores negativos (100) na porta `http:8080`.\n\n## Arquivos\n- `src/calc.ts`\n- `src/calc.test.ts`\n\n## Fora do escopo\n- `src/billing.ts`\n- Documentação externa\n\n## Decisões\n- Risco: normal\n- Manter zero dependências externas.\n\n## Casos de prova\n### AC-1: valor positivo\n- Dado: valor positivo finito\n- Quando: calculateTax é chamado\n- Então: retorna 10% do valor\n### AC-2: valor negativo\n- Dado: valor negativo ou NaN\n- Quando: calculateTax é chamado\n- Então: retorna 0\n",
+      "data": {
+        "schema": "aegis.contract_semantics.v1",
+        "scope": [
+          "Ajustar calculateTax em src/calc.ts para rejeitar valores negativos (100) na porta http:8080."
+        ],
+        "authorizedFiles": [
+          {
+            "path": "src/calc.test.ts",
+            "isNew": false
+          },
+          {
+            "path": "src/calc.ts",
+            "isNew": false
+          }
+        ],
+        "outOfScope": [
+          "Documentação externa",
+          "src/billing.ts"
+        ],
+        "decisions": [
+          "Manter zero dependências externas."
+        ],
+        "risk": "normal",
+        "scenarios": [
+          {
+            "id": "AC-1",
+            "title": "valor positivo",
+            "given": "valor positivo finito",
+            "when": "calculateTax é chamado",
+            "then": "retorna 10% do valor"
+          },
+          {
+            "id": "AC-2",
+            "title": "valor negativo",
+            "given": "valor negativo ou NaN",
+            "when": "calculateTax é chamado",
+            "then": "retorna 0"
+          }
+        ]
+      },
       "expected": {
         "outcome": {
           "ok": true,
@@ -80,7 +119,46 @@
         "src/calc.ts": "export function calculateTax(amount: number): number {\n  if (!Number.isFinite(amount) || amount < 0) return 0;\n  return amount * 0.1;\n}\n",
         "src/calc.test.ts": "export const ok = true;\n"
       },
-      "contract": "<!-- comentário no topo -->\r\n# Contrato\r\n\r\n\r\n## Escopo   \r\n* Ajustar **calculateTax** em `src/calc.ts:L1-L4` para rejeitar valores negativos (100) na porta `http:8080`.   \r\n<!-- comentário inline -->\r\n\r\n## Arquivos\r\n* `src/calc.test.ts` (`L1-L1`)\r\n* `src/calc.ts:L1-L4`\r\n\r\n## Fora do escopo\r\n* Documentação externa\r\n* `src/billing.ts`\r\n\r\n## Decisões\r\n* **Risco:** normal\r\n* Manter zero dependências externas.\r\n\r\n## Casos de prova\r\n### AC-2: valor negativo\r\n* **Dado:** valor negativo ou NaN\r\n* **Quando:** calculateTax é chamado\r\n* **Então:** retorna 0\r\n### AC-1: valor positivo\r\n* **Dado:** valor positivo finito\r\n* **Quando:** calculateTax é chamado\r\n* **Então:** retorna 10% do valor\r\n<!-- comentário final\nmulti-linha -->\r\n",
+      "data": {
+        "schema": "aegis.contract_semantics.v1",
+        "scope": [
+          "Ajustar calculateTax em src/calc.ts para rejeitar valores negativos (100) na porta http:8080."
+        ],
+        "authorizedFiles": [
+          {
+            "path": "src/calc.ts",
+            "isNew": false
+          },
+          {
+            "path": "src/calc.test.ts",
+            "isNew": false
+          }
+        ],
+        "outOfScope": [
+          "src/billing.ts",
+          "Documentação externa"
+        ],
+        "decisions": [
+          "Manter zero dependências externas."
+        ],
+        "risk": "normal",
+        "scenarios": [
+          {
+            "id": "AC-2",
+            "title": "valor negativo",
+            "given": "valor negativo ou NaN",
+            "when": "calculateTax é chamado",
+            "then": "retorna 0"
+          },
+          {
+            "id": "AC-1",
+            "title": "valor positivo",
+            "given": "valor positivo finito",
+            "when": "calculateTax é chamado",
+            "then": "retorna 10% do valor"
+          }
+        ]
+      },
       "expected": {
         "outcome": {
           "ok": true,
@@ -152,7 +230,50 @@
         "src/calc.ts": "export function calculateTax(amount: number): number {\n  if (!Number.isFinite(amount) || amount < 0) return 0;\n  return amount * 0.1;\n}\n",
         "src/calc.test.ts": "export const ok = true;\n"
       },
-      "contract": "# Contrato\n\n## Escopo\n- Ajustar `calculateTax` em `src/calc.ts` para rejeitar valores negativos (100) na porta `http:8080`.\n\n## Arquivos\n- `src/calc.ts`\n- `src/calc.test.ts`\n- `src/new_helper.ts` [novo]\n\n## Fora do escopo\n- `src/billing.ts`\n- Documentação externa\n\n## Decisões\n- Risco: normal\n- Manter zero dependências externas.\n\n## Casos de prova\n### AC-1: valor positivo\n- Dado: valor positivo finito\n- Quando: calculateTax é chamado\n- Então: retorna 10% do valor\n### AC-2: valor negativo\n- Dado: valor negativo ou NaN\n- Quando: calculateTax é chamado\n- Então: retorna 0\n",
+      "data": {
+        "schema": "aegis.contract_semantics.v1",
+        "scope": [
+          "Ajustar calculateTax em src/calc.ts para rejeitar valores negativos (100) na porta http:8080."
+        ],
+        "authorizedFiles": [
+          {
+            "path": "src/calc.test.ts",
+            "isNew": false
+          },
+          {
+            "path": "src/calc.ts",
+            "isNew": false
+          },
+          {
+            "path": "src/new_helper.ts",
+            "isNew": true
+          }
+        ],
+        "outOfScope": [
+          "Documentação externa",
+          "src/billing.ts"
+        ],
+        "decisions": [
+          "Manter zero dependências externas."
+        ],
+        "risk": "normal",
+        "scenarios": [
+          {
+            "id": "AC-1",
+            "title": "valor positivo",
+            "given": "valor positivo finito",
+            "when": "calculateTax é chamado",
+            "then": "retorna 10% do valor"
+          },
+          {
+            "id": "AC-2",
+            "title": "valor negativo",
+            "given": "valor negativo ou NaN",
+            "when": "calculateTax é chamado",
+            "then": "retorna 0"
+          }
+        ]
+      },
       "expected": {
         "outcome": {
           "ok": true,
@@ -229,7 +350,46 @@
         "src/calc.ts": "export function calculateTax(amount: number): number {\n  if (!Number.isFinite(amount) || amount < 0) return 0;\n  return amount * 0.1;\n}\n",
         "src/calc.test.ts": "export const ok = true;\n"
       },
-      "contract": "# Contrato\n\n## Escopo\n- Ajustar `calculateTax` em `src/calc.ts` para rejeitar valores negativos (100) na porta `http:8080`.\n\n## Arquivos\n- `src/calc.ts`\n- `src/calc.test.ts` [novo]\n\n## Fora do escopo\n- `src/billing.ts`\n- Documentação externa\n\n## Decisões\n- Risco: normal\n- Manter zero dependências externas.\n\n## Casos de prova\n### AC-1: valor positivo\n- Dado: valor positivo finito\n- Quando: calculateTax é chamado\n- Então: retorna 10% do valor\n### AC-2: valor negativo\n- Dado: valor negativo ou NaN\n- Quando: calculateTax é chamado\n- Então: retorna 0\n",
+      "data": {
+        "schema": "aegis.contract_semantics.v1",
+        "scope": [
+          "Ajustar calculateTax em src/calc.ts para rejeitar valores negativos (100) na porta http:8080."
+        ],
+        "authorizedFiles": [
+          {
+            "path": "src/calc.test.ts",
+            "isNew": true
+          },
+          {
+            "path": "src/calc.ts",
+            "isNew": false
+          }
+        ],
+        "outOfScope": [
+          "Documentação externa",
+          "src/billing.ts"
+        ],
+        "decisions": [
+          "Manter zero dependências externas."
+        ],
+        "risk": "normal",
+        "scenarios": [
+          {
+            "id": "AC-1",
+            "title": "valor positivo",
+            "given": "valor positivo finito",
+            "when": "calculateTax é chamado",
+            "then": "retorna 10% do valor"
+          },
+          {
+            "id": "AC-2",
+            "title": "valor negativo",
+            "given": "valor negativo ou NaN",
+            "when": "calculateTax é chamado",
+            "then": "retorna 0"
+          }
+        ]
+      },
       "expected": {
         "outcome": {
           "ok": true,
@@ -246,7 +406,7 @@
           "scenarioCount": 2,
           "diagnosticCodes": [],
           "warnings": [
-            "Arquivo marcado como [novo] em ## Arquivos já existe no disco: `src/calc.test.ts` (remova [novo] se for edição ou verifique para não sobrescrever)."
+            "Arquivo marcado como novo em authorizedFiles já existe no disco: `src/calc.test.ts` (remova \":novo\" se for edição ou verifique para não sobrescrever)."
           ]
         },
         "scenarioIds": [
@@ -303,7 +463,46 @@
         "src/calc.ts": "export function calculateTax(amount: number): number {\n  if (!Number.isFinite(amount) || amount < 0) return 0;\n  return amount * 0.1;\n}\n",
         "src/calc.test.ts": "export const ok = true;\n"
       },
-      "contract": "# Contrato\n\n## Escopo\n- Ajustar `calculateTax` em `src/calc.ts` para rejeitar valores negativos (100) na porta `http:8080`.\n\n## Arquivos\n- `src/calc.ts`\n- `src/calc.test.ts`\n\n## Fora do escopo\n- `src/billing.ts`\n- Documentação externa\n\n## Decisões\n- Risco: alto\n- Manter zero dependências externas.\n\n## Casos de prova\n### AC-1: valor positivo\n- Dado: valor positivo finito\n- Quando: calculateTax é chamado\n- Então: retorna 10% do valor\n### AC-2: valor negativo\n- Dado: valor negativo ou NaN\n- Quando: calculateTax é chamado\n- Então: retorna 0\n",
+      "data": {
+        "schema": "aegis.contract_semantics.v1",
+        "scope": [
+          "Ajustar calculateTax em src/calc.ts para rejeitar valores negativos (100) na porta http:8080."
+        ],
+        "authorizedFiles": [
+          {
+            "path": "src/calc.test.ts",
+            "isNew": false
+          },
+          {
+            "path": "src/calc.ts",
+            "isNew": false
+          }
+        ],
+        "outOfScope": [
+          "Documentação externa",
+          "src/billing.ts"
+        ],
+        "decisions": [
+          "Manter zero dependências externas."
+        ],
+        "risk": "high",
+        "scenarios": [
+          {
+            "id": "AC-1",
+            "title": "valor positivo",
+            "given": "valor positivo finito",
+            "when": "calculateTax é chamado",
+            "then": "retorna 10% do valor"
+          },
+          {
+            "id": "AC-2",
+            "title": "valor negativo",
+            "given": "valor negativo ou NaN",
+            "when": "calculateTax é chamado",
+            "then": "retorna 0"
+          }
+        ]
+      },
       "expected": {
         "outcome": {
           "ok": true,
@@ -375,7 +574,47 @@
         "src/calc.ts": "export function calculateTax(amount: number): number {\n  if (!Number.isFinite(amount) || amount < 0) return 0;\n  return amount * 0.1;\n}\n",
         "src/calc.test.ts": "export const ok = true;\n"
       },
-      "contract": "# Contrato\n\n## Escopo\n- Ajustar `calculateTax` em `src/calc.ts` para rejeitar valores negativos (100) na porta `http:8080`.\n\n## Arquivos\n- `src/calc.ts`\n- `src/calc.test.ts` (remover teste)\n\n## Fora do escopo\n- `src/billing.ts`\n- Documentação externa\n\n## Decisões\n- Risco: normal\n- Manter zero dependências externas.\n\n## Casos de prova\n### AC-1: valor positivo\n- Dado: valor positivo finito\n- Quando: calculateTax é chamado\n- Então: retorna 10% do valor\n### AC-2: valor negativo\n- Dado: valor negativo ou NaN\n- Quando: calculateTax é chamado\n- Então: retorna 0\n",
+      "data": {
+        "schema": "aegis.contract_semantics.v1",
+        "scope": [
+          "Ajustar calculateTax em src/calc.ts para rejeitar valores negativos (100) na porta http:8080."
+        ],
+        "authorizedFiles": [
+          {
+            "path": "src/calc.test.ts",
+            "isNew": false
+          },
+          {
+            "path": "src/calc.ts",
+            "isNew": false
+          }
+        ],
+        "outOfScope": [
+          "Documentação externa",
+          "src/billing.ts"
+        ],
+        "decisions": [
+          "Manter zero dependências externas.",
+          "Aposenta AC-2: remover teste"
+        ],
+        "risk": "normal",
+        "scenarios": [
+          {
+            "id": "AC-1",
+            "title": "valor positivo",
+            "given": "valor positivo finito",
+            "when": "calculateTax é chamado",
+            "then": "retorna 10% do valor"
+          },
+          {
+            "id": "AC-2",
+            "title": "valor negativo",
+            "given": "valor negativo ou NaN",
+            "when": "calculateTax é chamado",
+            "then": "retorna 0"
+          }
+        ]
+      },
       "expected": {
         "outcome": {
           "ok": true,
@@ -387,7 +626,7 @@
           "riskSignals": [
             {
               "code": "TEST_RETIREMENT_OR_REMOVAL",
-              "reason": "Aposentadoria de cenário AC-* ou remoção de teste detectada no contrato."
+              "reason": "Aposentadoria de cenário AC-* detectada no contrato."
             }
           ],
           "authorizedPaths": [
@@ -404,7 +643,7 @@
           "AC-1",
           "AC-2"
         ],
-        "semanticDigest": "cab70840b7c474ec2f2497f5ce628fe7d83ed508d452c1b35430dc687ccf4110",
+        "semanticDigest": "8c37210ef7db7cffa02dff865eb7a295ea28a900223175d7dcc3f17d2194b261",
         "semantics": {
           "schema": "aegis.contract_semantics.v1",
           "scope": [
@@ -425,7 +664,8 @@
             "src/billing.ts"
           ],
           "decisions": [
-            "Manter zero dependências externas."
+            "Manter zero dependências externas.",
+            "Aposenta AC-2: remover teste"
           ],
           "risk": "normal",
           "scenarios": [
@@ -454,7 +694,82 @@
         "src/calc.ts": "export function calculateTax(amount: number): number {\n  if (!Number.isFinite(amount) || amount < 0) return 0;\n  return amount * 0.1;\n}\n",
         "src/calc.test.ts": "export const ok = true;\n"
       },
-      "contract": "# Contrato\n\n## Escopo\n- Criar módulos novos em `src/new_1.ts` para rejeitar valores negativos (100) na porta `http:8080`.\n\n## Arquivos\n- `src/new_1.ts` [novo]\n- `src/new_2.ts` [novo]\n- `src/new_3.ts` [novo]\n- `src/new_4.ts` [novo]\n- `src/new_5.ts` [novo]\n- `src/new_6.ts` [novo]\n- `src/new_7.ts` [novo]\n- `src/new_8.ts` [novo]\n- `src/new_9.ts` [novo]\n- `src/new_10.ts` [novo]\n- `src/new_11.ts` [novo]\n\n## Fora do escopo\n- `src/billing.ts`\n- Documentação externa\n\n## Decisões\n- Risco: normal\n- Manter zero dependências externas.\n\n## Casos de prova\n### AC-1: valor positivo\n- Dado: valor positivo finito\n- Quando: calculateTax é chamado\n- Então: retorna 10% do valor\n### AC-2: valor negativo\n- Dado: valor negativo ou NaN\n- Quando: calculateTax é chamado\n- Então: retorna 0\n",
+      "data": {
+        "schema": "aegis.contract_semantics.v1",
+        "scope": [
+          "Criar módulos novos em src/new_1.ts para rejeitar valores negativos (100) na porta http:8080."
+        ],
+        "authorizedFiles": [
+          {
+            "path": "src/new_1.ts",
+            "isNew": true
+          },
+          {
+            "path": "src/new_10.ts",
+            "isNew": true
+          },
+          {
+            "path": "src/new_11.ts",
+            "isNew": true
+          },
+          {
+            "path": "src/new_2.ts",
+            "isNew": true
+          },
+          {
+            "path": "src/new_3.ts",
+            "isNew": true
+          },
+          {
+            "path": "src/new_4.ts",
+            "isNew": true
+          },
+          {
+            "path": "src/new_5.ts",
+            "isNew": true
+          },
+          {
+            "path": "src/new_6.ts",
+            "isNew": true
+          },
+          {
+            "path": "src/new_7.ts",
+            "isNew": true
+          },
+          {
+            "path": "src/new_8.ts",
+            "isNew": true
+          },
+          {
+            "path": "src/new_9.ts",
+            "isNew": true
+          }
+        ],
+        "outOfScope": [
+          "Documentação externa",
+          "src/billing.ts"
+        ],
+        "decisions": [
+          "Manter zero dependências externas."
+        ],
+        "risk": "normal",
+        "scenarios": [
+          {
+            "id": "AC-1",
+            "title": "valor positivo",
+            "given": "valor positivo finito",
+            "when": "calculateTax é chamado",
+            "then": "retorna 10% do valor"
+          },
+          {
+            "id": "AC-2",
+            "title": "valor negativo",
+            "given": "valor negativo ou NaN",
+            "when": "calculateTax é chamado",
+            "then": "retorna 0"
+          }
+        ]
+      },
       "expected": {
         "outcome": {
           "ok": true,
@@ -572,28 +887,33 @@
       }
     },
     {
-      "id": "negative-missing-section",
+      "id": "negative-missing-fields",
       "group": "negative",
       "files": {
         "src/calc.ts": "export function calculateTax(amount: number): number {\n  if (!Number.isFinite(amount) || amount < 0) return 0;\n  return amount * 0.1;\n}\n",
         "src/calc.test.ts": "export const ok = true;\n"
       },
-      "contract": "# Contrato\n\n## Escopo\n- Algo\n",
+      "data": {
+        "scope": [
+          "Algo"
+        ]
+      },
       "expected": {
         "outcome": {
           "ok": false,
-          "code": "CONTRACT_MISSING_SECTION",
-          "fixHint": "Preencha o campo obrigatório correspondente a \"Arquivos\" no decision JSON (scope, authorizedFiles, scenarios) e reenvie pela ação projetada de ./aegis observe via act.",
-          "risk": "normal",
-          "declaredRisk": "normal",
-          "inferredRisk": "normal",
+          "code": "CONTRACT_INVALID",
+          "fixHint": "Corrija o campo /authorizedFiles no decision JSON e reenvie pela ação projetada de ./aegis observe via act.",
+          "risk": null,
+          "declaredRisk": null,
+          "inferredRisk": null,
           "riskSignals": [],
           "authorizedPaths": [],
           "scenarioCount": 0,
           "diagnosticCodes": [
-            "CONTRACT_MISSING_SECTION",
-            "CONTRACT_MISSING_SECTION",
-            "CONTRACT_INSUFFICIENT_SCENARIOS"
+            "CONTRACT_INVALID",
+            "CONTRACT_INVALID",
+            "CONTRACT_INVALID",
+            "CONTRACT_INVALID"
           ],
           "warnings": []
         },
@@ -619,21 +939,50 @@
         "src/calc.ts": "export function calculateTax(amount: number): number {\n  if (!Number.isFinite(amount) || amount < 0) return 0;\n  return amount * 0.1;\n}\n",
         "src/calc.test.ts": "export const ok = true;\n"
       },
-      "contract": "# Contrato\n\n## Escopo\n- Ajustar `calculateTax` em `src/calc.ts` para rejeitar valores negativos (100) na porta `http:8080`.\n\n## Arquivos\n- `src/calc.ts`\n- `src/calc.test.ts`\n\n## Fora do escopo\n- `src/billing.ts`\n- Documentação externa\n\n## Decisões\n- Risco: normal\n- Manter zero dependências externas.\n\n## Casos de prova\n### AC-1: valor positivo\n- Dado: valor positivo finito\n- Quando: calculateTax é chamado\n- Então: retorna 10% do valor\n",
+      "data": {
+        "schema": "aegis.contract_semantics.v1",
+        "scope": [
+          "Ajustar calculateTax em src/calc.ts para rejeitar valores negativos (100) na porta http:8080."
+        ],
+        "authorizedFiles": [
+          {
+            "path": "src/calc.test.ts",
+            "isNew": false
+          },
+          {
+            "path": "src/calc.ts",
+            "isNew": false
+          }
+        ],
+        "outOfScope": [
+          "Documentação externa",
+          "src/billing.ts"
+        ],
+        "decisions": [
+          "Manter zero dependências externas."
+        ],
+        "risk": "normal",
+        "scenarios": [
+          {
+            "id": "AC-1",
+            "title": "valor positivo",
+            "given": "valor positivo finito",
+            "when": "calculateTax é chamado",
+            "then": "retorna 10% do valor"
+          }
+        ]
+      },
       "expected": {
         "outcome": {
           "ok": false,
           "code": "CONTRACT_INSUFFICIENT_SCENARIOS",
-          "fixHint": "Adicione ao menos 2 cenários completos [title,given,when,then] em scenarios e reenvie pela ação projetada de ./aegis observe via act.",
-          "risk": "normal",
-          "declaredRisk": "normal",
-          "inferredRisk": "normal",
+          "fixHint": "Corrija o campo /scenarios no decision JSON e reenvie pela ação projetada de ./aegis observe via act.",
+          "risk": null,
+          "declaredRisk": null,
+          "inferredRisk": null,
           "riskSignals": [],
-          "authorizedPaths": [
-            "src/calc.test.ts",
-            "src/calc.ts"
-          ],
-          "scenarioCount": 1,
+          "authorizedPaths": [],
+          "scenarioCount": 0,
           "diagnosticCodes": [
             "CONTRACT_INSUFFICIENT_SCENARIOS"
           ],
@@ -685,28 +1034,67 @@
         "src/calc.ts": "export function calculateTax(amount: number): number {\n  if (!Number.isFinite(amount) || amount < 0) return 0;\n  return amount * 0.1;\n}\n",
         "src/calc.test.ts": "export const ok = true;\n"
       },
-      "contract": "# Contrato\n\n## Escopo\n- Ajustar `calculateTax` em `src/calc.ts` para rejeitar valores negativos (100) na porta `http:8080`.\n\n## Arquivos\n- `src/calc.ts`\n- `src/calc.test.ts`\n\n## Fora do escopo\n- `src/billing.ts`\n- Documentação externa\n\n## Decisões\n- Risco: normal\n- Manter zero dependências externas.\n\n## Casos de prova\n### Caso positivo\n- Dado: valor positivo finito\n- Quando: calculateTax é chamado\n- Então: retorna 10% do valor\n### Caso negativo\n- Dado: valor negativo ou NaN\n- Quando: calculateTax é chamado\n- Então: retorna 0\n",
+      "data": {
+        "schema": "aegis.contract_semantics.v1",
+        "scope": [
+          "Ajustar calculateTax em src/calc.ts para rejeitar valores negativos (100) na porta http:8080."
+        ],
+        "authorizedFiles": [
+          {
+            "path": "src/calc.test.ts",
+            "isNew": false
+          },
+          {
+            "path": "src/calc.ts",
+            "isNew": false
+          }
+        ],
+        "outOfScope": [
+          "Documentação externa",
+          "src/billing.ts"
+        ],
+        "decisions": [
+          "Manter zero dependências externas."
+        ],
+        "risk": "normal",
+        "scenarios": [
+          {
+            "id": "AC-1",
+            "title": "valor positivo",
+            "given": "valor positivo finito",
+            "when": "calculateTax é chamado",
+            "then": "retorna 10% do valor"
+          },
+          {
+            "id": "sem-id",
+            "title": "valor negativo",
+            "given": "valor negativo ou NaN",
+            "when": "calculateTax é chamado",
+            "then": "retorna 0"
+          }
+        ]
+      },
       "expected": {
         "outcome": {
           "ok": false,
           "code": "CONTRACT_MISSING_SCENARIO_IDS",
-          "fixHint": "Mantenha ao menos 2 cenários em scenarios (IDs AC-1..N são gerados) e reenvie pela ação projetada de ./aegis observe via act.",
-          "risk": "normal",
-          "declaredRisk": "normal",
-          "inferredRisk": "normal",
+          "fixHint": "Corrija o campo /scenarios/1/id no decision JSON e reenvie pela ação projetada de ./aegis observe via act.",
+          "risk": null,
+          "declaredRisk": null,
+          "inferredRisk": null,
           "riskSignals": [],
-          "authorizedPaths": [
-            "src/calc.test.ts",
-            "src/calc.ts"
-          ],
-          "scenarioCount": 2,
+          "authorizedPaths": [],
+          "scenarioCount": 0,
           "diagnosticCodes": [
             "CONTRACT_MISSING_SCENARIO_IDS"
           ],
           "warnings": []
         },
-        "scenarioIds": [],
-        "semanticDigest": "1be56606e01afb2d2a1d3c73c95ee5e0d291fc82011f0ae392092c0d48f4f8dd",
+        "scenarioIds": [
+          "AC-1",
+          "SEM-ID"
+        ],
+        "semanticDigest": "3bded3b81bed3e46f4b55357b32c4ec0ab946b6446ca9e1b4b5b5909d00fa71a",
         "semantics": {
           "schema": "aegis.contract_semantics.v1",
           "scope": [
@@ -732,11 +1120,18 @@
           "risk": "normal",
           "scenarios": [
             {
-              "id": "",
-              "title": "",
-              "given": "valor positivo finito valor negativo ou NaN",
-              "when": "calculateTax é chamado calculateTax é chamado",
-              "then": "retorna 10% do valor retorna 0"
+              "id": "AC-1",
+              "title": "valor positivo",
+              "given": "valor positivo finito",
+              "when": "calculateTax é chamado",
+              "then": "retorna 10% do valor"
+            },
+            {
+              "id": "SEM-ID",
+              "title": "valor negativo",
+              "given": "valor negativo ou NaN",
+              "when": "calculateTax é chamado",
+              "then": "retorna 0"
             }
           ]
         }
@@ -749,12 +1144,51 @@
         "src/calc.ts": "export function calculateTax(amount: number): number {\n  if (!Number.isFinite(amount) || amount < 0) return 0;\n  return amount * 0.1;\n}\n",
         "src/calc.test.ts": "export const ok = true;\n"
       },
-      "contract": "# Contrato\n\n## Escopo\n- Ajustar `calculateTax` em `src/calc.ts` para TBD rejeitar negativos (100) na porta `http:8080`.\n\n## Arquivos\n- `src/calc.ts`\n- `src/calc.test.ts`\n\n## Fora do escopo\n- `src/billing.ts`\n- Documentação externa\n\n## Decisões\n- Risco: normal\n- Manter zero dependências externas.\n\n## Casos de prova\n### AC-1: valor positivo\n- Dado: valor positivo finito\n- Quando: calculateTax é chamado\n- Então: retorna 10% do valor\n### AC-2: valor negativo\n- Dado: valor negativo ou NaN\n- Quando: calculateTax é chamado\n- Então: retorna 0\n",
+      "data": {
+        "schema": "aegis.contract_semantics.v1",
+        "scope": [
+          "Ajustar calculateTax em src/calc.ts para TBD rejeitar negativos (100) na porta http:8080."
+        ],
+        "authorizedFiles": [
+          {
+            "path": "src/calc.test.ts",
+            "isNew": false
+          },
+          {
+            "path": "src/calc.ts",
+            "isNew": false
+          }
+        ],
+        "outOfScope": [
+          "Documentação externa",
+          "src/billing.ts"
+        ],
+        "decisions": [
+          "Manter zero dependências externas."
+        ],
+        "risk": "normal",
+        "scenarios": [
+          {
+            "id": "AC-1",
+            "title": "valor positivo",
+            "given": "valor positivo finito",
+            "when": "calculateTax é chamado",
+            "then": "retorna 10% do valor"
+          },
+          {
+            "id": "AC-2",
+            "title": "valor negativo",
+            "given": "valor negativo ou NaN",
+            "when": "calculateTax é chamado",
+            "then": "retorna 0"
+          }
+        ]
+      },
       "expected": {
         "outcome": {
           "ok": false,
           "code": "CONTRACT_PENDING_MARKER",
-          "fixHint": "Resolva ou remova o marcador pendente (linha 4 do contrato legado; prefira migrar e corrigir o decision JSON) e reenvie pela ação projetada de ./aegis observe via act.",
+          "fixHint": "Resolva ou remova o marcador pendente no campo /scope/0 do decision JSON e reenvie pela ação projetada de ./aegis observe via act.",
           "risk": "normal",
           "declaredRisk": "normal",
           "inferredRisk": "normal",
@@ -821,9 +1255,49 @@
       "group": "negative",
       "files": {
         "src/calc.ts": "export function calculateTax(amount: number): number {\n  if (!Number.isFinite(amount) || amount < 0) return 0;\n  return amount * 0.1;\n}\n",
-        "src/calc.test.ts": "export const ok = true;\n"
+        "src/calc.test.ts": "export const ok = true;\n",
+        "README.md": "# readme\n"
       },
-      "contract": "# Contrato\n\n## Escopo\n- Ajustar `calculateTax` em `src/calc.ts` para rejeitar valores negativos (100) na porta `http:8080`.\n\n## Arquivos\n- `src/calc.ts`\n- `README.md`\n\n## Fora do escopo\n- `src/billing.ts`\n- Documentação externa\n\n## Decisões\n- Risco: normal\n- Manter zero dependências externas.\n\n## Casos de prova\n### AC-1: valor positivo\n- Dado: valor positivo finito\n- Quando: calculateTax é chamado\n- Então: retorna 10% do valor\n### AC-2: valor negativo\n- Dado: valor negativo ou NaN\n- Quando: calculateTax é chamado\n- Então: retorna 0\n",
+      "data": {
+        "schema": "aegis.contract_semantics.v1",
+        "scope": [
+          "Ajustar calculateTax em src/calc.ts para rejeitar valores negativos (100) na porta http:8080."
+        ],
+        "authorizedFiles": [
+          {
+            "path": "README.md",
+            "isNew": false
+          },
+          {
+            "path": "src/calc.ts",
+            "isNew": false
+          }
+        ],
+        "outOfScope": [
+          "Documentação externa",
+          "src/billing.ts"
+        ],
+        "decisions": [
+          "Manter zero dependências externas."
+        ],
+        "risk": "normal",
+        "scenarios": [
+          {
+            "id": "AC-1",
+            "title": "valor positivo",
+            "given": "valor positivo finito",
+            "when": "calculateTax é chamado",
+            "then": "retorna 10% do valor"
+          },
+          {
+            "id": "AC-2",
+            "title": "valor negativo",
+            "given": "valor negativo ou NaN",
+            "when": "calculateTax é chamado",
+            "then": "retorna 0"
+          }
+        ]
+      },
       "expected": {
         "outcome": {
           "ok": false,
@@ -896,7 +1370,46 @@
         "src/calc.ts": "export function calculateTax(amount: number): number {\n  if (!Number.isFinite(amount) || amount < 0) return 0;\n  return amount * 0.1;\n}\n",
         "src/calc.test.ts": "export const ok = true;\n"
       },
-      "contract": "# Contrato\n\n## Escopo\n- Ajustar `calculateTax` em `src/calc.ts` para rejeitar valores negativos (100) na porta `http:8080`.\n\n## Arquivos\n- `src/calc.ts`\n- `src/`\n\n## Fora do escopo\n- `src/billing.ts`\n- Documentação externa\n\n## Decisões\n- Risco: normal\n- Manter zero dependências externas.\n\n## Casos de prova\n### AC-1: valor positivo\n- Dado: valor positivo finito\n- Quando: calculateTax é chamado\n- Então: retorna 10% do valor\n### AC-2: valor negativo\n- Dado: valor negativo ou NaN\n- Quando: calculateTax é chamado\n- Então: retorna 0\n",
+      "data": {
+        "schema": "aegis.contract_semantics.v1",
+        "scope": [
+          "Ajustar calculateTax em src/calc.ts para rejeitar valores negativos (100) na porta http:8080."
+        ],
+        "authorizedFiles": [
+          {
+            "path": "src/",
+            "isNew": false
+          },
+          {
+            "path": "src/calc.ts",
+            "isNew": false
+          }
+        ],
+        "outOfScope": [
+          "Documentação externa",
+          "src/billing.ts"
+        ],
+        "decisions": [
+          "Manter zero dependências externas."
+        ],
+        "risk": "normal",
+        "scenarios": [
+          {
+            "id": "AC-1",
+            "title": "valor positivo",
+            "given": "valor positivo finito",
+            "when": "calculateTax é chamado",
+            "then": "retorna 10% do valor"
+          },
+          {
+            "id": "AC-2",
+            "title": "valor negativo",
+            "given": "valor negativo ou NaN",
+            "when": "calculateTax é chamado",
+            "then": "retorna 0"
+          }
+        ]
+      },
       "expected": {
         "outcome": {
           "ok": false,
@@ -969,18 +1482,48 @@
         "src/calc.ts": "export function calculateTax(amount: number): number {\n  if (!Number.isFinite(amount) || amount < 0) return 0;\n  return amount * 0.1;\n}\n",
         "src/calc.test.ts": "export const ok = true;\n"
       },
-      "contract": "# Contrato\n\n## Escopo\n- Ajustar `calculateTax` em `src/calc.ts` para rejeitar valores negativos (100) na porta `http:8080`.\n\n## Arquivos\n- Nenhum caminho listado\n\n## Fora do escopo\n- `src/billing.ts`\n- Documentação externa\n\n## Decisões\n- Risco: normal\n- Manter zero dependências externas.\n\n## Casos de prova\n### AC-1: valor positivo\n- Dado: valor positivo finito\n- Quando: calculateTax é chamado\n- Então: retorna 10% do valor\n### AC-2: valor negativo\n- Dado: valor negativo ou NaN\n- Quando: calculateTax é chamado\n- Então: retorna 0\n",
+      "data": {
+        "schema": "aegis.contract_semantics.v1",
+        "scope": [
+          "Ajustar calculateTax em src/calc.ts para rejeitar valores negativos (100) na porta http:8080."
+        ],
+        "authorizedFiles": [],
+        "outOfScope": [
+          "Documentação externa",
+          "src/billing.ts"
+        ],
+        "decisions": [
+          "Manter zero dependências externas."
+        ],
+        "risk": "normal",
+        "scenarios": [
+          {
+            "id": "AC-1",
+            "title": "valor positivo",
+            "given": "valor positivo finito",
+            "when": "calculateTax é chamado",
+            "then": "retorna 10% do valor"
+          },
+          {
+            "id": "AC-2",
+            "title": "valor negativo",
+            "given": "valor negativo ou NaN",
+            "when": "calculateTax é chamado",
+            "then": "retorna 0"
+          }
+        ]
+      },
       "expected": {
         "outcome": {
           "ok": false,
           "code": "CONTRACT_EMPTY_FILES",
-          "fixHint": "Liste ao menos 1 arquivo autorizado dentro da fronteira de produto em authorizedFiles e reenvie pela ação projetada de ./aegis observe via act.",
-          "risk": "normal",
-          "declaredRisk": "normal",
-          "inferredRisk": "normal",
+          "fixHint": "Corrija o campo /authorizedFiles no decision JSON e reenvie pela ação projetada de ./aegis observe via act.",
+          "risk": null,
+          "declaredRisk": null,
+          "inferredRisk": null,
           "riskSignals": [],
           "authorizedPaths": [],
-          "scenarioCount": 2,
+          "scenarioCount": 0,
           "diagnosticCodes": [
             "CONTRACT_EMPTY_FILES"
           ],
@@ -1031,21 +1574,57 @@
         "src/calc.ts": "export function calculateTax(amount: number): number {\n  if (!Number.isFinite(amount) || amount < 0) return 0;\n  return amount * 0.1;\n}\n",
         "src/calc.test.ts": "export const ok = true;\n"
       },
-      "contract": "# Contrato\n\n## Escopo\n- Ajustar `calculateTax` em `src/calc.ts` para rejeitar valores negativos (100) na porta `http:8080`.\n\n## Arquivos\n- `src/calc.ts`\n- `src/calc.test.ts`\n\n## Fora do escopo\n- `src/billing.ts`\n- Documentação externa\n\n## Decisões\n- Risco: critico\n- Manter zero dependências externas.\n\n## Casos de prova\n### AC-1: valor positivo\n- Dado: valor positivo finito\n- Quando: calculateTax é chamado\n- Então: retorna 10% do valor\n### AC-2: valor negativo\n- Dado: valor negativo ou NaN\n- Quando: calculateTax é chamado\n- Então: retorna 0\n",
+      "data": {
+        "schema": "aegis.contract_semantics.v1",
+        "scope": [
+          "Ajustar calculateTax em src/calc.ts para rejeitar valores negativos (100) na porta http:8080."
+        ],
+        "authorizedFiles": [
+          {
+            "path": "src/calc.test.ts",
+            "isNew": false
+          },
+          {
+            "path": "src/calc.ts",
+            "isNew": false
+          }
+        ],
+        "outOfScope": [
+          "Documentação externa",
+          "src/billing.ts"
+        ],
+        "decisions": [
+          "Manter zero dependências externas."
+        ],
+        "risk": "critico",
+        "scenarios": [
+          {
+            "id": "AC-1",
+            "title": "valor positivo",
+            "given": "valor positivo finito",
+            "when": "calculateTax é chamado",
+            "then": "retorna 10% do valor"
+          },
+          {
+            "id": "AC-2",
+            "title": "valor negativo",
+            "given": "valor negativo ou NaN",
+            "when": "calculateTax é chamado",
+            "then": "retorna 0"
+          }
+        ]
+      },
       "expected": {
         "outcome": {
           "ok": false,
           "code": "CONTRACT_INVALID_RISK",
-          "fixHint": "Declare risk omitido (normal) ou \"high\" (risco alto) no decision JSON, sem linha de risco em decisions e reenvie pela ação projetada de ./aegis observe via act.",
-          "risk": "normal",
-          "declaredRisk": "normal",
-          "inferredRisk": "normal",
+          "fixHint": "Corrija o campo /risk no decision JSON e reenvie pela ação projetada de ./aegis observe via act.",
+          "risk": null,
+          "declaredRisk": null,
+          "inferredRisk": null,
           "riskSignals": [],
-          "authorizedPaths": [
-            "src/calc.test.ts",
-            "src/calc.ts"
-          ],
-          "scenarioCount": 2,
+          "authorizedPaths": [],
+          "scenarioCount": 0,
           "diagnosticCodes": [
             "CONTRACT_INVALID_RISK"
           ],
@@ -1055,7 +1634,7 @@
           "AC-1",
           "AC-2"
         ],
-        "semanticDigest": "7f27c4a535428c0a142fbe605587958f14940b3874ba30067cb654d02e9f3b8b",
+        "semanticDigest": "cab70840b7c474ec2f2497f5ce628fe7d83ed508d452c1b35430dc687ccf4110",
         "semantics": {
           "schema": "aegis.contract_semantics.v1",
           "scope": [
@@ -1076,10 +1655,9 @@
             "src/billing.ts"
           ],
           "decisions": [
-            "Risco: critico",
             "Manter zero dependências externas."
           ],
-          "risk": "invalid:Risco inválido \"critico\": use normal ou alto em Decisões.",
+          "risk": "normal",
           "scenarios": [
             {
               "id": "AC-1",
@@ -1106,7 +1684,46 @@
         "src/calc.ts": "export function calculateTax(amount: number): number {\n  if (!Number.isFinite(amount) || amount < 0) return 0;\n  return amount * 0.1;\n}\n",
         "src/calc.test.ts": "export const ok = true;\n"
       },
-      "contract": "# Contrato\n\n## Escopo\n- Ajustar `calculateTax` em `src/calc.ts` para rejeitar valores negativos (100) na porta `http:8080`.\n\n## Arquivos\n- `src/calc.ts`\n- `src/does_not_exist.ts`\n\n## Fora do escopo\n- `src/billing.ts`\n- Documentação externa\n\n## Decisões\n- Risco: normal\n- Manter zero dependências externas.\n\n## Casos de prova\n### AC-1: valor positivo\n- Dado: valor positivo finito\n- Quando: calculateTax é chamado\n- Então: retorna 10% do valor\n### AC-2: valor negativo\n- Dado: valor negativo ou NaN\n- Quando: calculateTax é chamado\n- Então: retorna 0\n",
+      "data": {
+        "schema": "aegis.contract_semantics.v1",
+        "scope": [
+          "Ajustar calculateTax em src/calc.ts para rejeitar valores negativos (100) na porta http:8080."
+        ],
+        "authorizedFiles": [
+          {
+            "path": "src/calc.ts",
+            "isNew": false
+          },
+          {
+            "path": "src/does_not_exist.ts",
+            "isNew": false
+          }
+        ],
+        "outOfScope": [
+          "Documentação externa",
+          "src/billing.ts"
+        ],
+        "decisions": [
+          "Manter zero dependências externas."
+        ],
+        "risk": "normal",
+        "scenarios": [
+          {
+            "id": "AC-1",
+            "title": "valor positivo",
+            "given": "valor positivo finito",
+            "when": "calculateTax é chamado",
+            "then": "retorna 10% do valor"
+          },
+          {
+            "id": "AC-2",
+            "title": "valor negativo",
+            "given": "valor negativo ou NaN",
+            "when": "calculateTax é chamado",
+            "then": "retorna 0"
+          }
+        ]
+      },
       "expected": {
         "outcome": {
           "ok": false,
@@ -1180,7 +1797,46 @@
         "src/calc.ts": "export function calculateTax(amount: number): number {\n  if (!Number.isFinite(amount) || amount < 0) return 0;\n  return amount * 0.1;\n}\n",
         "src/calc.test.ts": "export const ok = true;\n"
       },
-      "contract": "# Contrato\n\n## Escopo\n- Atualizar `ghostSymbolFn` (`src/calc.ts`) para rejeitar valores negativos (100) na porta `http:8080`.\n\n## Arquivos\n- `src/calc.ts`\n- `src/calc.test.ts`\n\n## Fora do escopo\n- `src/billing.ts`\n- Documentação externa\n\n## Decisões\n- Risco: normal\n- Manter zero dependências externas.\n\n## Casos de prova\n### AC-1: valor positivo\n- Dado: valor positivo finito\n- Quando: calculateTax é chamado\n- Então: retorna 10% do valor\n### AC-2: valor negativo\n- Dado: valor negativo ou NaN\n- Quando: calculateTax é chamado\n- Então: retorna 0\n",
+      "data": {
+        "schema": "aegis.contract_semantics.v1",
+        "scope": [
+          "Atualizar `ghostSymbolFn` (`src/calc.ts`) para rejeitar valores negativos (100) na porta `http:8080`."
+        ],
+        "authorizedFiles": [
+          {
+            "path": "src/calc.test.ts",
+            "isNew": false
+          },
+          {
+            "path": "src/calc.ts",
+            "isNew": false
+          }
+        ],
+        "outOfScope": [
+          "Documentação externa",
+          "src/billing.ts"
+        ],
+        "decisions": [
+          "Manter zero dependências externas."
+        ],
+        "risk": "normal",
+        "scenarios": [
+          {
+            "id": "AC-1",
+            "title": "valor positivo",
+            "given": "valor positivo finito",
+            "when": "calculateTax é chamado",
+            "then": "retorna 10% do valor"
+          },
+          {
+            "id": "AC-2",
+            "title": "valor negativo",
+            "given": "valor negativo ou NaN",
+            "when": "calculateTax é chamado",
+            "then": "retorna 0"
+          }
+        ]
+      },
       "expected": {
         "outcome": {
           "ok": false,
@@ -1255,7 +1911,46 @@
         "src/calc.test.ts": "export const ok = true;\n"
       },
       "architecture": "# Arquitetura\n## Regras\n- `NO-EVAL` [hard] [forbid: eval]: Proibido usar eval.\n",
-      "contract": "# Contrato\n\n## Escopo\n- Ajustar `calculateTax` em `src/calc.ts` para usar eval para calcular (100) na porta `http:8080`.\n\n## Arquivos\n- `src/calc.ts`\n- `src/calc.test.ts`\n\n## Fora do escopo\n- `src/billing.ts`\n- Documentação externa\n\n## Decisões\n- Risco: normal\n- Manter zero dependências externas.\n\n## Casos de prova\n### AC-1: valor positivo\n- Dado: valor positivo finito\n- Quando: calculateTax é chamado\n- Então: retorna 10% do valor\n### AC-2: valor negativo\n- Dado: valor negativo ou NaN\n- Quando: calculateTax é chamado\n- Então: retorna 0\n",
+      "data": {
+        "schema": "aegis.contract_semantics.v1",
+        "scope": [
+          "Ajustar calculateTax em src/calc.ts para usar eval para calcular (100) na porta http:8080."
+        ],
+        "authorizedFiles": [
+          {
+            "path": "src/calc.test.ts",
+            "isNew": false
+          },
+          {
+            "path": "src/calc.ts",
+            "isNew": false
+          }
+        ],
+        "outOfScope": [
+          "Documentação externa",
+          "src/billing.ts"
+        ],
+        "decisions": [
+          "Manter zero dependências externas."
+        ],
+        "risk": "normal",
+        "scenarios": [
+          {
+            "id": "AC-1",
+            "title": "valor positivo",
+            "given": "valor positivo finito",
+            "when": "calculateTax é chamado",
+            "then": "retorna 10% do valor"
+          },
+          {
+            "id": "AC-2",
+            "title": "valor negativo",
+            "given": "valor negativo ou NaN",
+            "when": "calculateTax é chamado",
+            "then": "retorna 0"
+          }
+        ]
+      },
       "expected": {
         "outcome": {
           "ok": false,

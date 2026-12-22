@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import process from 'node:process';
-import { parseContractJson, renderContractMarkdown, toCompactContractAuthoring } from '../../lib/lib/contract_json.mjs';
+import { parseContractJson, toCompactContractAuthoring } from '../../lib/lib/contract_json.mjs';
 import { buildAdaptiveHandoff } from '../../lib/lib/flow_control.mjs';
 import { parseGateEvents } from '../../lib/lib/gate_event.mjs';
 import { executeVerifyContract } from '../../lib/lib/human_seal.mjs';
@@ -221,12 +221,6 @@ function invalidDecision(task) {
   return decision;
 }
 
-function decisionMarkdown(decision) {
-  const parsed = parseContractJson(`${JSON.stringify(decision, null, 2)}\n`);
-  if (!parsed.ok) throw new Error(`invalid_fixture_decision:${decision.scope?.[0] ?? ''}`);
-  return renderContractMarkdown(parsed.data).markdown;
-}
-
 function summarizeInvalid(result) {
   const payload = result.payload ?? {};
   const diagnostics = Array.isArray(payload.diagnostics) ? payload.diagnostics : [];
@@ -245,8 +239,8 @@ function fileBytes(repo, relPath) {
   return existsSync(abs) ? readFileSync(abs).length : null;
 }
 
-function runMode(task, mode) {
-  const repo = mkdtempSync(resolve(tmpdir(), `aegis-ab-${task.id}-${mode}-`));
+function runMode(task) {
+  const repo = mkdtempSync(resolve(tmpdir(), `aegis-ab-${task.id}-data-`));
   try {
     writeFixture(repo, task);
     initRepo(repo);
@@ -254,28 +248,8 @@ function runMode(task, mode) {
     if (brief.status !== 0) throw new Error(`brief_failed:${task.id}:${brief.stderr}`);
     const briefBytes = fileBytes(repo, '.harness/runtime/brief.md');
     const invalid = invalidDecision(task);
-    let invalidResult;
-    if (mode === 'legacy') {
-      writeFileSync(resolve(repo, '.harness/runtime/contract.md'), decisionMarkdown(invalid));
-      invalidResult = runCli(repo, ['verify-contract', '--dry-run', '--json']);
-      writeFileSync(resolve(repo, '.harness/runtime/contract.md'), decisionMarkdown(task.decision));
-      const valid = runCli(repo, ['verify-contract', '--dry-run', '--json']);
-      const next = runCli(repo, ['next', '--json']);
-      return {
-        briefBytes,
-        artifactBytes: { contractMd: fileBytes(repo, '.harness/runtime/contract.md') },
-        invalid: summarizeInvalid(invalidResult),
-        valid: {
-          status: valid.status,
-          code: valid.payload?.code ?? null,
-          semanticDigest: valid.payload?.contractSemanticDigest ?? null,
-        },
-        next: { state: next.payload?.state ?? null, actor: next.payload?.actor ?? null },
-        commandCount: 4,
-      };
-    }
     writeFileSync(resolve(repo, '.harness/runtime/decision.json'), `${JSON.stringify(invalid, null, 2)}\n`);
-    invalidResult = runCli(repo, ['apply', '--json']);
+    const invalidResult = runCli(repo, ['apply', '--json']);
     const compactDecision = toCompactContractAuthoring(parseContractJson(JSON.stringify(task.decision)).data);
     writeFileSync(resolve(repo, '.harness/runtime/decision.json'), `${JSON.stringify(compactDecision)}\n`);
     const decisionJsonBytes = fileBytes(repo, '.harness/runtime/decision.json');
@@ -371,23 +345,19 @@ function rewriteRedesignBrief(repo) {
   writeFileSync(briefPath, `${body.trimEnd()}\n${footer}`);
 }
 
-function preparePilot(taskId, targetDir, arm) {
+function preparePilot(taskId, targetDir) {
   const task = tasks.find((item) => item.id === taskId);
   if (!task) throw new Error(`unknown_task:${taskId}`);
-  if (arm !== 'legacy' && arm !== 'redesign') throw new Error(`unknown_arm:${arm}`);
   const repo = resolve(targetDir);
   mkdirSync(repo, { recursive: true });
   writeFixture(repo, task);
   initRepo(repo);
   const brief = runCli(repo, ['brief', task.demand]);
   if (brief.status !== 0) throw new Error(`brief_failed:${taskId}:${brief.stderr}`);
-  if (arm === 'redesign') {
-    rewriteRedesignBrief(repo);
-    writeFileSync(resolve(repo, '.harness/runtime/decision.json'), `${JSON.stringify(pilotDecisionTemplate(), null, 2)}\n`);
-  }
+  rewriteRedesignBrief(repo);
+  writeFileSync(resolve(repo, '.harness/runtime/decision.json'), `${JSON.stringify(pilotDecisionTemplate(), null, 2)}\n`);
   process.stdout.write(`${JSON.stringify({
     taskId: task.id,
-    arm,
     demand: task.demand,
     directory: repo,
     briefBytes: fileBytes(repo, '.harness/runtime/brief.md'),
@@ -424,52 +394,39 @@ async function sealPilot(taskId, targetDir) {
   })}\n`);
 }
 
-async function prepareSealed(taskId, targetDir, mode) {
+async function prepareSealed(taskId, targetDir) {
   const task = tasks.find((item) => item.id === taskId);
   if (!task) throw new Error(`unknown_task:${taskId}`);
-  if (mode !== 'legacy' && mode !== 'data') throw new Error(`unknown_mode:${mode}`);
   const repo = resolve(targetDir);
   mkdirSync(repo, { recursive: true });
   writeFixture(repo, task);
   initRepo(repo);
   const brief = runCli(repo, ['brief', task.demand]);
   if (brief.status !== 0) throw new Error(`brief_failed:${taskId}:${brief.stderr}`);
-  if (mode === 'legacy') {
-    writeFileSync(resolve(repo, '.harness/runtime/contract.md'), decisionMarkdown(task.decision));
-  } else {
-    const compactDecision = toCompactContractAuthoring(parseContractJson(JSON.stringify(task.decision)).data);
-    writeFileSync(resolve(repo, '.harness/runtime/decision.json'), `${JSON.stringify(compactDecision)}\n`);
-    const applied = runCli(repo, ['apply', '--json']);
-    if (applied.status !== 0) throw new Error(`apply_failed:${taskId}:${applied.stderr}${applied.stdout}`);
-  }
-  let dry = { payload: null };
-  if (mode === 'legacy') {
-    dry = runCli(repo, ['verify-contract', '--dry-run', '--json']);
-    if (dry.status !== 0) throw new Error(`dry_run_failed:${taskId}:${dry.stderr}${dry.stdout}`);
-    const review = runCli(repo, ['record-review', 'PASS']);
-    if (review.status !== 0) throw new Error(`review_failed:${taskId}:${review.stderr}${review.stdout}`);
-  }
+  const compactDecision = toCompactContractAuthoring(parseContractJson(JSON.stringify(task.decision)).data);
+  writeFileSync(resolve(repo, '.harness/runtime/decision.json'), `${JSON.stringify(compactDecision)}\n`);
+  const applied = runCli(repo, ['apply', '--json']);
+  if (applied.status !== 0) throw new Error(`apply_failed:${taskId}:${applied.stderr}${applied.stdout}`);
   await sealFixtureForBenchmark(repo);
   const next = runCli(repo, ['next', '--json']);
   if (next.status !== 0) throw new Error(`next_failed:${taskId}:${next.stderr}`);
   process.stdout.write(`${JSON.stringify({
     taskId: task.id,
     demand: task.demand,
-    mode,
     directory: repo,
     briefBytes: fileBytes(repo, '.harness/runtime/brief.md'),
     contractMdBytes: fileBytes(repo, '.harness/runtime/contract.md'),
     contractJsonBytes: fileBytes(repo, '.harness/runtime/contract.json'),
     decisionJsonBytes: fileBytes(repo, '.harness/runtime/decision.json'),
-    semanticDigest: dry.payload?.contractSemanticDigest ?? null,
+    semanticDigest: applied.payload?.contractSemanticDigest ?? null,
     state: next.payload?.state ?? null,
     actor: next.payload?.actor ?? null,
     nextKind: next.payload?.next?.kind ?? null,
   })}\n`);
 }
 
-// --- Factorial protocol A/B (H1-H3): legacy / legacy+close / compact+close / compact+handoff ---
-const factorialArms = ['legacy', 'legacy-close', 'compact-close', 'compact-handoff'];
+// --- Factorial protocol A/B (H1-H3): compact+close / compact+handoff (legacy arms removed; historical metrics kept) ---
+const factorialArms = ['compact-close', 'compact-handoff'];
 const baselineAssert = {
   'invoice-total': "assert.equal(calculateInvoiceTotal([{ amount: 100 }], 0.1), 110)",
   'config-merge': "assert.equal(mergeConfig({}, { mode: 'safe' }).mode, 'safe')",
@@ -510,38 +467,21 @@ async function runFactorialArm(task, arm) {
     initRepo(repo);
     const brief = cli(['brief', task.demand]);
     if (brief.status !== 0) throw new Error(`brief_failed:${brief.stderr}`);
-    const compact = arm.startsWith('compact');
-    if (compact) rewriteRedesignBrief(repo);
+    rewriteRedesignBrief(repo);
     const briefBytes = fileBytes(repo, '.harness/runtime/brief.md');
     const invalid = invalidDecision(task);
-    let invalidResult;
-    let digest = null;
-    if (!compact) {
-      const invalidMd = decisionMarkdown(invalid);
-      authoringBytes += Buffer.byteLength(invalidMd);
-      writeFileSync(resolve(repo, '.harness/runtime/contract.md'), invalidMd);
-      invalidResult = cli(['verify-contract', '--dry-run', '--json']);
-      const validMd = decisionMarkdown(task.decision);
-      authoringBytes += Buffer.byteLength(validMd);
-      writeFileSync(resolve(repo, '.harness/runtime/contract.md'), validMd);
-      const valid = cli(['verify-contract', '--dry-run', '--json']);
-      digest = valid.payload?.contractSemanticDigest ?? null;
-      const review = cli(['record-review', 'PASS']);
-      if (valid.status !== 0 || review.status !== 0) throw new Error(`legacy_preseal_failed:${valid.stdout}${review.stdout}`);
-    } else {
-      const invalidCompact = toCompactContractAuthoring(parseContractJson(JSON.stringify(invalid)).data);
-      const invalidText = `${JSON.stringify(invalidCompact)}\n`;
-      authoringBytes += Buffer.byteLength(invalidText);
-      writeFileSync(resolve(repo, '.harness/runtime/decision.json'), invalidText);
-      invalidResult = cli(['apply', '--json']);
-      const validCompact = toCompactContractAuthoring(parseContractJson(JSON.stringify(task.decision)).data);
-      const validText = `${JSON.stringify(validCompact)}\n`;
-      authoringBytes += Buffer.byteLength(validText);
-      writeFileSync(resolve(repo, '.harness/runtime/decision.json'), validText);
-      const applied = cli(['apply', '--json']);
-      digest = applied.payload?.contractSemanticDigest ?? null;
-      if (applied.status !== 0) throw new Error(`apply_failed:${applied.stdout}${applied.stderr}`);
-    }
+    const invalidCompact = toCompactContractAuthoring(parseContractJson(JSON.stringify(invalid)).data);
+    const invalidText = `${JSON.stringify(invalidCompact)}\n`;
+    authoringBytes += Buffer.byteLength(invalidText);
+    writeFileSync(resolve(repo, '.harness/runtime/decision.json'), invalidText);
+    const invalidResult = cli(['apply', '--json']);
+    const validCompact = toCompactContractAuthoring(parseContractJson(JSON.stringify(task.decision)).data);
+    const validText = `${JSON.stringify(validCompact)}\n`;
+    authoringBytes += Buffer.byteLength(validText);
+    writeFileSync(resolve(repo, '.harness/runtime/decision.json'), validText);
+    const applied = cli(['apply', '--json']);
+    const digest = applied.payload?.contractSemanticDigest ?? null;
+    if (applied.status !== 0) throw new Error(`apply_failed:${applied.stdout}${applied.stderr}`);
     await sealFixtureForBenchmark(repo);
     let handoffBytes = 0;
     let handoffSmallSession = null;
@@ -564,16 +504,7 @@ async function runFactorialArm(task, arm) {
     writeFileSync(resolve(repo, fixPath), readFileSync(resolve(repo, fixPath), 'utf8').replace(from, to));
     const acTests = task.decision.scenarios.map((sc) => `test('${sc.id} ${sc.title}', () => ${baselineAssert[task.id]});\n`).join('');
     writeFileSync(resolve(repo, testFile), `${readFileSync(resolve(repo, testFile), 'utf8')}${acTests}`);
-    let closeStatus;
-    if (arm === 'legacy') {
-      const check = cli(['check']);
-      commands += 1; // git add (model-facing command, no CLI output counted beyond git)
-      execFileSync('git', ['add', ...task.decision.authorizedFiles.map((f) => f.path)], { cwd: repo });
-      const staged = cli(['verify-staged']);
-      closeStatus = check.status === 0 && staged.status === 0 ? 0 : 1;
-    } else {
-      closeStatus = cli(['close']).status;
-    }
+    const closeStatus = cli(['close']).status;
     const stagedFiles = execFileSync('git', ['diff', '--cached', '--name-only'], { cwd: repo, encoding: 'utf8' }).trim().split('\n').filter(Boolean);
     const invalidSummary = summarizeInvalid(invalidResult);
     const quality = {
@@ -652,12 +583,12 @@ function parseArgs(argv) {
     return { materializeTask: argv[1], materializeDir: argv[2] };
   }
   if (argv[0] === '--prepare-sealed') {
-    if (argv.length !== 4) throw new Error('usage: --prepare-sealed <taskId> <dir> <legacy|data>');
-    return { prepareSealed: { taskId: argv[1], dir: argv[2], mode: argv[3] } };
+    if (argv.length !== 3) throw new Error('usage: --prepare-sealed <taskId> <dir>');
+    return { prepareSealed: { taskId: argv[1], dir: argv[2] } };
   }
   if (argv[0] === '--prepare-pilot') {
-    if (argv.length !== 4) throw new Error('usage: --prepare-pilot <taskId> <dir> <legacy|redesign>');
-    return { preparePilot: { taskId: argv[1], dir: argv[2], arm: argv[3] } };
+    if (argv.length !== 3) throw new Error('usage: --prepare-pilot <taskId> <dir>');
+    return { preparePilot: { taskId: argv[1], dir: argv[2] } };
   }
   if (argv[0] === '--seal-pilot') {
     if (argv.length !== 3) throw new Error('usage: --seal-pilot <taskId> <dir>');
@@ -688,11 +619,11 @@ async function main() {
     return;
   }
   if (args.prepareSealed) {
-    await prepareSealed(args.prepareSealed.taskId, args.prepareSealed.dir, args.prepareSealed.mode);
+    await prepareSealed(args.prepareSealed.taskId, args.prepareSealed.dir);
     return;
   }
   if (args.preparePilot) {
-    preparePilot(args.preparePilot.taskId, args.preparePilot.dir, args.preparePilot.arm);
+    preparePilot(args.preparePilot.taskId, args.preparePilot.dir);
     return;
   }
   if (args.sealPilot) {
@@ -702,7 +633,7 @@ async function main() {
   const results = tasks.map((task) => ({
     id: task.id,
     demand: task.demand,
-    modes: { legacy: runMode(task, 'legacy'), data: runMode(task, 'data') },
+    modes: { data: runMode(task) },
   }));
   const output = {
     schema: 'aegis.ab_mechanical.v1',

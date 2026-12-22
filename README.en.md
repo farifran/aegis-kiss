@@ -46,7 +46,6 @@ aegis brief "<demand>"          # compact brief in .harness/runtime/brief.md
 # source of truth; contract.md is a deterministic read-only render for sealing.
 aegis next --json               # next legal step + compact Decision template
 aegis apply                     # decision.json -> contract.json + rendered contract.md
-aegis migrate-contract          # legacy contract.md -> contract.json, same digest/seal
 aegis verify-contract --dry-run # validates current contract (no seal written)
 aegis verify-contract           # human seal in an interactive terminal (TTY + [s/N])
 aegis check                     # full mechanical gate; writes treeSha-bound pass stamp
@@ -66,14 +65,14 @@ writing `.harness/runtime/decision.json` and running `aegis apply` expands it
 to the canonical `contract.json` source plus a rendered read-only
 `contract.md` with the same semantic digest (normal risk also records the
 self-review; high risk still requires an independent reviewer). Existing
-legacy `contract.md` contracts keep verifying through the deprecated legacy
-reader and migrate with `aegis migrate-contract`, preserving digest and seal;
-the prose parser retires only after legacy contracts are migrated and a
-retirement date is announced. For long
+a `contract.md` without a sibling `contract.json` is not a contract (orphan
+render only) and is rejected with `CONTRACT_MD_ONLY`; there is no prose
+parser and no migration command — submit a `decision.json` via
+`observe`/`act`. v1 stamps are invalid; re-record review and re-seal. For long
 sessions, `aegis handoff` stays in the same session by default and only
 writes a handoff file above its context threshold, carrying the contract and
 authorized file contents instead of repeating the brief. `aegis close` works
-for both the Markdown and JSON paths.
+on the JSON contract path.
 
 `aegis check --targeted` runs only tests affected by the diff and declares
 what was skipped; it never writes the pass stamp — run the full check before

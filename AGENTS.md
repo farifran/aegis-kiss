@@ -2,7 +2,7 @@
 
 ## Fluxo
 - Subagente somente-leitura: ignore o fluxo; responda ao pai.
-- Não trivial: brief injetado pelo hook/plugin já conta; sem ele, `./aegis "..." && cat .harness/runtime/brief.md` antes de buscar código; opere pelo protocolo caixa-preta: `./aegis observe` entrega estado e única ação legal, execute-a via `./aegis act` (JSON é o padrão, `contract.md` é render somente leitura, legado migra pela ação projetada); selo humano no terminal (TTY + `[s/N]`); mesma sessão pós-selo, handoff só com contexto grande (`./aegis handoff --context-bytes N`).
+- Não trivial: brief injetado pelo hook/plugin já conta; sem ele, `./aegis "..." && cat .harness/runtime/brief.md` antes de buscar código; opere pelo protocolo caixa-preta: `./aegis observe` entrega estado e única ação legal, execute-a via `./aegis act` (JSON é a única autoria, `contract.md` é render somente leitura de `contract.json`; `contract.md` sem JSON é rejeitado); selo humano no terminal (TTY + `[s/N]`); mesma sessão pós-selo, handoff só com contexto grande (`./aegis handoff --context-bytes N`).
 - Trivial, bem especificada, 1–2 arquivos, sem risco/conflito: dispense brief/contrato/selo; teste focal e `./aegis check --allow <arquivos>` (se o hook exigir contrato ou o escopo crescer, fluxo completo).
 - Economize turnos: agrupe chamadas independentes e feche com `./aegis close` (stage dos autorizados + check + gate staged/S4.2).
 
