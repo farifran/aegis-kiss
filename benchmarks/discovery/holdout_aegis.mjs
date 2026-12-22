@@ -11,7 +11,7 @@ const rootDir = resolve(import.meta.dirname, '../..');
 const libDir = resolve(rootDir, 'lib');
 
 const cases = [
-  { id: 'H1', cat: 'Holdout-PT', intent: 'O bloqueio automático de edição fora dos arquivos autorizados deixa passar caminhos com letra maiúscula diferente no macOS', expected: ['lib/lib/workspace_observer.mjs', 'lib/lib/path_guard.mjs'] },
+  { id: 'H1', cat: 'Holdout-PT', intent: 'O bloqueio automático de edição fora dos arquivos autorizados deixa passar caminhos com letra maiúscula diferente no macOS', expected: ['lib/lib/hook_runtime.mjs', 'lib/lib/path_guard.mjs'] },
   { id: 'H2', cat: 'Holdout-PT', intent: 'O verificador do contrato está reclamando falsamente de pendência quando o texto usa a palavra todo em português', expected: ['lib/lib/contract_verifier.mjs'] },
   { id: 'H3', cat: 'Holdout-PT', intent: 'Adicionar suporte para detectar comandos de teste e setup do projeto automaticamente durante o onboarding', expected: ['lib/lib/project_onboarding.mjs'] },
   { id: 'H4', cat: 'Holdout-PT', intent: 'Ao importar uma demanda longa de um bug report do GitHub o limite de tamanho falha', expected: ['lib/lib/issue_intake.mjs'] },
