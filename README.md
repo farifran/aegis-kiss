@@ -114,9 +114,10 @@ Foco de linguagens: **TypeScript/JavaScript e Python** com parser oficial e degr
 
 **Integração via hooks (`--json` agnóstico) e plugin OpenCode (camada consultiva):**
 - **Bootstrap canônico via CLI:** `./aegis brief "<demanda>"` é sempre a entrada canônica; plugins e hooks de IDE são otimizações opcionais que economizam turnos — se a IDE não carregar o adaptador, perde-se conveniência, nunca o gate (`check`/`verify-staged`/`--ci`).
-- **Plugin OpenCode ([`.opencode/plugins/aegis-brief.js`](.opencode/plugins/aegis-brief.js) → [`.opencode/plugins/aegis-brief.mjs`](.opencode/plugins/aegis-brief.mjs)):** compartilha `lib/lib/brief_injection.mjs` (fail-open + dedupe por demanda+`HEAD` + resolução de `node` fora de Bun).
+- **Plugin OpenCode ([`.opencode/plugins/aegis-brief.js`](.opencode/plugins/aegis-brief.js) → [`.opencode/plugins/aegis-brief.mjs`](.opencode/plugins/aegis-brief.mjs)):** compartilha `lib/lib/brief_injection.mjs` (fail-open + dedupe por demanda+`HEAD` + resolução de `node` fora de Bun) e, no V1, nega anti-bypass em `tool.execute.before` com a mesma avaliação do hook.
 - **`UserPromptSubmit`:** injeta `brief.md` antes do 1º turno sem gastar turno do modelo (pula quando já há contrato ativo, prompt trivial, `--skip-brief` ou arquivo existente nomeado sem exclusão).
 - **`PreToolUse`:** bloqueia *fail-closed* edições fora de `.harness/runtime/decision.json`/`contract.json` e dos arquivos selados (`guard-path`; `contract.md` é render somente leitura), e bloqueia via shell `verify-contract` sem `--dry-run` e escrita direta em `contract-verified.json` / `last-check.json` (reforçado pela detecção de variáveis de sessão de agente em `aegis_cli.mjs`).
+- **Anti-bypass Fase 4 (caixa-preta na leitura):** no repo consumidor, o hook (Antigravity/Claude/Cursor, matcher inclui leitura/busca) e o plugin OpenCode V1 (`tool.execute.before`) negam ao modelo ler/editar internos do Aegis — `node_modules/@farifran/aegis/**`, harness vendorizado (`lib/aegis_cli.mjs`, `lib/lib/**`), shims de adaptador e a fonte pública via web — por ferramenta de leitura/busca/glob/web ou shell (`cat`/`grep`/`find` recursivo na raiz, import direto), e negam escrever nos arquivos de governança que ligam o hook (`.harness/config/project.json`, `.agents/hooks.json`, `.claude/settings.json`, `.cursor/hooks.json`, plugin/shim). Executar o canal oficial (`npx @farifran/aegis observe`/`act`, `./aegis`, bin do pacote, MCP `aegis_observe`/`aegis_act`), ler o produto, outros pacotes e a config continua permitido; leitura permitida no Claude não é auto-aprovada (o hook se abstém e a permissão nativa julga). A única exceção é declarada: quem desenvolve o próprio Aegis põe `"selfDev": true` em `.harness/config/project.json` (humano, fora do fluxo do modelo); config inválida nega por *fail-closed*. Limite honesto: hook não é cofre nem sandbox — IDE sem hook carregado (Codex, que só recebe MCP; caminho V2 do plugin OpenCode, que só expõe hook de prompt), busca sem caminho declarado (depende do ignore da IDE), ofuscação/codificação de caminho, symlink de shell pré-existente e processo fora da sessão não são contidos; contenção forte exige sandbox do SO/permissões de filesystem.
 - **`Stop`:** roda `./aegis check --json` uma vez ao concluir turno sob contrato selado (pula se `last-check.json` já comprova PASS fresco; proteção anti-loop) e cobra carimbo S4.1 em contratos de risco alto pré-selo.
 - **`PreCompact`:** re-injeta o resumo compacto do contrato selado (digest, arquivos autorizados e `AC-*`) ao compactar contexto em Claude Code e Cursor.
 
@@ -127,7 +128,7 @@ Exemplo no **Antigravity** ([`.agents/hooks.json`](.agents/hooks.json) + [`.agen
   "aegis-integrity-gate": {
     "PreToolUse": [
       {
-        "matcher": "edit_file|write_file|write_to_file|replace_file_content|multi_replace_file_content|run_command",
+        "matcher": "edit_file|write_file|write_to_file|replace_file_content|multi_replace_file_content|run_command|view_file|read_file|grep_search|list_dir|find_by_name|search_files",
         "hooks": [{ "type": "command", "command": "node ./aegis_hook.mjs", "timeout": 15 }]
       }
     ],
