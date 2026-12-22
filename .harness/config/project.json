@@ -1,4 +1,5 @@
 {
+  "selfDev": true,
   "sourceRoots": ["lib"],
   "protectedPaths": [
     "package.json",

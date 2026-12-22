@@ -6,14 +6,18 @@ import { evaluateEffectiveContractRisk, readSafeContract } from '../lib/lib/cont
 import {
   buildPreCompactContext,
   detectHookDialect,
+  evaluateAntiBypass,
   evaluatePostCheckDiffReviewGate,
   evaluatePreSealReviewGate,
   evaluateShellSafety,
   extractHookPromptText,
+  extractHookTargetPaths,
   extractHookToolInfo,
   formatContextResponse,
   formatPreToolUseResponse,
   formatStopResponse,
+  isEditHookTool,
+  isOfficialAegisHookTool,
   isReadOnlyHookTool,
   normalizeHookEventName,
   resolveHookRepoRoot,
@@ -52,12 +56,54 @@ function isInsideArtifactDir(p, targetPath) {
 
 function handlePreToolUse(p, ctx) {
   const { toolName, command, targetPath, isShellTool } = extractHookToolInfo(p);
+  if (isOfficialAegisHookTool(toolName)) {
+    return emit(formatPreToolUseResponse(ctx.dialect, { allowed: true, defer: true }));
+  }
+  // Fase 4 anti-bypass fail-closed: sem config legível não dá para saber se
+  // há exceção selfDev declarada — nega em vez de liberar leitura de internos.
+  let projectConfig;
+  try {
+    projectConfig = loadProjectConfig(ctx.repoRoot);
+  } catch {
+    const reason = formatDenyReason(
+      'AEGIS_CONFIG_INVALID',
+      'Configuração do projeto ilegível/inválida; hook nega por fail-closed até a config ser corrigida.',
+      'Humano corrige .harness/config/project.json (JSON válido; selfDev booleano quando declarado).',
+    );
+    return emit(formatPreToolUseResponse(ctx.dialect, { allowed: false, reason }));
+  }
+  const antiBypass = evaluateAntiBypass({
+    repositoryRoot: ctx.repoRoot,
+    packageRoot,
+    toolName,
+    command: isShellTool ? command : null,
+    targetPaths: extractHookTargetPaths(p),
+    selfDev: projectConfig.selfDev,
+  });
   if (isShellTool) {
-    const denyReason = evaluateShellTool(command, ctx.repoRoot);
-    return emit(formatPreToolUseResponse(ctx.dialect, { allowed: denyReason === null, reason: denyReason }));
+    const shellDenyReason = evaluateShellTool(command, ctx.repoRoot);
+    if (shellDenyReason !== null) {
+      return emit(formatPreToolUseResponse(ctx.dialect, { allowed: false, reason: shellDenyReason }));
+    }
+    if (!antiBypass.allowed) {
+      const reason = formatDenyReason(antiBypass.code, antiBypass.reason, antiBypass.fixHint);
+      return emit(formatPreToolUseResponse(ctx.dialect, { allowed: false, reason }));
+    }
+    return emit(formatPreToolUseResponse(ctx.dialect, { allowed: true }));
+  }
+  if (!antiBypass.allowed) {
+    // Edição em caminho já protegido mantém o código PROTECTED_PATH do
+    // guard-path; o anti-bypass cobre o que o atalho pré-contrato liberaria.
+    const rel = targetPath ? normalizeRepoRelativePath(ctx.repoRoot, targetPath) : null;
+    const preserveProtectedCode = isEditHookTool(toolName) && rel !== null
+      && isProtectedPath(rel, projectConfig.protectedPaths);
+    if (!preserveProtectedCode) {
+      const reason = formatDenyReason(antiBypass.code, antiBypass.reason, antiBypass.fixHint);
+      return emit(formatPreToolUseResponse(ctx.dialect, { allowed: false, reason }));
+    }
   }
   if (isReadOnlyHookTool(toolName)) {
-    return emit(formatPreToolUseResponse(ctx.dialect, { allowed: true }));
+    return emit(formatPreToolUseResponse(ctx.dialect, { allowed: true, defer: true }));
   }
   if (!targetPath) {
     const reason = formatDenyReason(
@@ -73,13 +119,9 @@ function handlePreToolUse(p, ctx) {
   const rel = normalizeRepoRelativePath(ctx.repoRoot, targetPath);
   const roots = resolveSourceRoots(ctx.repoRoot);
   if (rel && !isInsideProductRoots(rel, roots) && !existsSync(ctx.paths.contractJsonPath)) {
-    let protectedPaths = null;
-    try {
-      protectedPaths = loadProjectConfig(ctx.repoRoot).protectedPaths;
-    } catch {
-      protectedPaths = null;
-    }
-    if (protectedPaths !== null && !isProtectedPath(rel, protectedPaths)) {
+    // Internos/governança já foram negados pelo anti-bypass acima; o atalho
+    // pré-contrato só libera o restante fora das raízes e não protegido.
+    if (!isProtectedPath(rel, projectConfig.protectedPaths)) {
       return emit(formatPreToolUseResponse(ctx.dialect, { allowed: true }));
     }
   }
