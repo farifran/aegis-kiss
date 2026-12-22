@@ -27,5 +27,5 @@ a pergunta já elimina tautologia e cobertura decorativa.
 
 Risco alto exige reviewer independente (identidade + digest no
 `record-review`). Sem subagente de IDE, use o adaptador opcional
-`tools/external-reviewer.mjs` (OpenAI-compatível/Ollama, fora do core) e
+`tools/external-reviewer.mjs` (OpenAI-compatível/Ollama, fora do core e do pacote npm; exemplo no repositório) e
 registre só identidade e digest — nunca a saída bruta nem chaves.
