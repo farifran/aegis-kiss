@@ -4,9 +4,31 @@
   "type": "module",
   "description": "Local-first IDE discovery, lean contract verification, and mechanical code gate.",
   "license": "Apache-2.0",
+  "author": "Rafael Farias <farifran@gmail.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/farifran/aegis-kiss.git"
+  },
+  "homepage": "https://github.com/farifran/aegis-kiss#readme",
+  "bugs": {
+    "url": "https://github.com/farifran/aegis-kiss/issues"
+  },
+  "keywords": [
+    "ai",
+    "ide",
+    "mcp",
+    "contract",
+    "verification",
+    "local-first",
+    "agent",
+    "code-review"
+  ],
   "bin": {
     "aegis": "bin/aegis.mjs",
     "aegis-mcp": "bin/aegis_mcp.mjs"
+  },
+  "exports": {
+    "./package.json": "./package.json"
   },
   "files": [
     "bin",
@@ -14,11 +36,9 @@
     "lib/lib",
     "eslint.config.js",
     ".agents",
-    ".opencode",
+    ".opencode/plugins/aegis-brief.mjs",
     "README.md",
-    "LICENSE",
-    "README.en.md",
-    "docs"
+    "LICENSE"
   ],
   "engines": {
     "node": ">=22"
@@ -39,7 +59,8 @@
     "aegis:bench:holdout": "node benchmarks/discovery/holdout_aegis.mjs",
     "aegis:test:legacy-imports": "node lib/substrates/test/test_legacy_imports.test.mjs",
     "test:fast": "node --test --test-concurrency=4 lib/substrates/test/test_unit_fast.test.mjs lib/substrates/test/test_workspace_skeleton.test.mjs lib/substrates/test/test_ts_resolver.test.mjs lib/substrates/test/test_issue_intake.test.mjs",
-    "test:full": "npm run aegis:test"
+    "test:full": "npm run aegis:test",
+    "prepublishOnly": "node --test lib/substrates/test/test_unit_fast.test.mjs"
   },
   "dependencies": {
     "@eslint/js": "^9.0.0",

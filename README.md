@@ -7,15 +7,17 @@
 
 ---
 
-## Instalação (pré-1.0, tarball)
+## Instalação (pré-1.0)
 
-Requer **Node >= 22** e **git**. A partir de um tarball local:
+Requer **Node >= 22** e **git**. O pacote `@farifran/aegis` ainda **não foi publicado** no npm; até lá, instale a partir de um tarball local (`npm pack` neste repo):
 
 ```bash
 # projeto Node/TypeScript
 npm i -D ./farifran-aegis-0.1.0.tgz && npx aegis init --yes
 # projeto Python (sem criar package.json no repo)
 npm exec --yes --package=./farifran-aegis-0.1.0.tgz -- aegis init --yes
+# após a publicação no npm, o equivalente será:
+# npm i -D @farifran/aegis && npx aegis init --yes
 ```
 
 - **Idempotente e orientado à IDE:** `aegis init --dry-run --json` inspeciona o repo (0 tokens), emite o plano e `questions` de intenção (dados, dependências, fronteiras) quando ainda não há `ARCHITECTURE.md`; o agente pergunta no chat e grava com `aegis init --yes --answers respostas.json`. Sem `--yes`, o `init` só mostra o preview e sai. Não sobrescreve arquivos existentes sem `--force`.
@@ -23,7 +25,7 @@ npm exec --yes --package=./farifran-aegis-0.1.0.tgz -- aegis init --yes
 - **Diagnósticos locais:** rode `aegis doctor [--json]` (0 tokens, somente-leitura) para validar Node >= 22, Git, `project.json`, `ARCHITECTURE.md`, higiene de `.gitignore` (symlink `node_modules/`), integridade dos adaptadores/extensão OpenCode `.js` e segurança do `pre-commit`; recomendações também aparecem no `init` e no `status` — nunca atualização automática.
 - **Raiz sem `src/`:** projetos com código na raiz detectam `"sourceRoots": ["."]`, protegendo `.harness/`, adaptadores, configs e build.
 
-Links rápidos: resumo em inglês em [README.en.md](README.en.md) · contrato de risco alto (adversarial/mutation) em [docs/contrato-risco-alto.md](docs/contrato-risco-alto.md) · reviewer externo opcional (OpenAI-compatível/Ollama, fora do core) em [`tools/external-reviewer.mjs`](tools/external-reviewer.mjs) · licença Apache-2.0 ([LICENSE](LICENSE)).
+Links rápidos: resumo em inglês em [README.en.md](https://github.com/farifran/aegis-kiss/blob/main/README.en.md) · contrato de risco alto (adversarial/mutation) em [docs/contrato-risco-alto.md](https://github.com/farifran/aegis-kiss/blob/main/docs/contrato-risco-alto.md) · MCP em [docs/mcp.md](https://github.com/farifran/aegis-kiss/blob/main/docs/mcp.md) · reviewer externo opcional (OpenAI-compatível/Ollama, fora do core) em [`tools/external-reviewer.mjs`](https://github.com/farifran/aegis-kiss/blob/main/tools/external-reviewer.mjs) · licença Apache-2.0 ([LICENSE](LICENSE)).
 
 *(Nos exemplos abaixo, `./aegis` é a forma dogfooding deste repo; em projetos instalados via pacote, o comando é `npx @farifran/aegis`.)*
 
@@ -104,6 +106,7 @@ Foco de linguagens: **TypeScript/JavaScript e Python** com parser oficial e degr
 ./aegis guard-path <alvo> [--json]       # Exit 0 só se a IA puder editar o caminho (hooks PreToolUse)
 ./aegis status [--audit|--explain]       # Estado derivado, confiança VERIFIED/ATTESTED, árvore --explain e diagnósticos
 ./aegis doctor [--json]                  # Valida ambiente, .gitignore, adaptadores e hooks (0 tokens)
+./aegis view [--out <arquivo.html>|-]    # HTML estático somente-leitura de contrato/estado/evidência (padrão: .harness/runtime/viewer.html)
 ./aegis clean                            # Limpa .harness/runtime/ (preserva produto e .harness/config/)
 ./aegis help                             # Lista completa de comandos e flags (fonte da verdade)
 ```
