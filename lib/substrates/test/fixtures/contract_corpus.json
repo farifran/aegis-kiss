@@ -34,6 +34,7 @@
         "scenarios": [
           {
             "id": "AC-1",
+            "kind": "main",
             "title": "valor positivo",
             "given": "valor positivo finito",
             "when": "calculateTax é chamado",
@@ -41,6 +42,7 @@
           },
           {
             "id": "AC-2",
+            "kind": "failure",
             "title": "valor negativo",
             "given": "valor negativo ou NaN",
             "when": "calculateTax é chamado",
@@ -69,7 +71,7 @@
           "AC-1",
           "AC-2"
         ],
-        "semanticDigest": "cab70840b7c474ec2f2497f5ce628fe7d83ed508d452c1b35430dc687ccf4110",
+        "semanticDigest": "3830715b206a45196f7eebaece7f0597df64597ccf5fbf61cf37aebb380a909c",
         "semantics": {
           "schema": "aegis.contract_semantics.v1",
           "scope": [
@@ -95,6 +97,7 @@
           "risk": "normal",
           "scenarios": [
             {
+              "kind": "main",
               "id": "AC-1",
               "title": "valor positivo",
               "given": "valor positivo finito",
@@ -102,6 +105,7 @@
               "then": "retorna 10% do valor"
             },
             {
+              "kind": "failure",
               "id": "AC-2",
               "title": "valor negativo",
               "given": "valor negativo ou NaN",
@@ -144,18 +148,20 @@
         "risk": "normal",
         "scenarios": [
           {
-            "id": "AC-2",
-            "title": "valor negativo",
-            "given": "valor negativo ou NaN",
-            "when": "calculateTax é chamado",
-            "then": "retorna 0"
-          },
-          {
             "id": "AC-1",
+            "kind": "main",
             "title": "valor positivo",
             "given": "valor positivo finito",
             "when": "calculateTax é chamado",
             "then": "retorna 10% do valor"
+          },
+          {
+            "id": "AC-2",
+            "kind": "failure",
+            "title": "valor negativo",
+            "given": "valor negativo ou NaN",
+            "when": "calculateTax é chamado",
+            "then": "retorna 0"
           }
         ]
       },
@@ -177,10 +183,10 @@
           "warnings": []
         },
         "scenarioIds": [
-          "AC-2",
-          "AC-1"
+          "AC-1",
+          "AC-2"
         ],
-        "semanticDigest": "cab70840b7c474ec2f2497f5ce628fe7d83ed508d452c1b35430dc687ccf4110",
+        "semanticDigest": "3830715b206a45196f7eebaece7f0597df64597ccf5fbf61cf37aebb380a909c",
         "semantics": {
           "schema": "aegis.contract_semantics.v1",
           "scope": [
@@ -206,6 +212,7 @@
           "risk": "normal",
           "scenarios": [
             {
+              "kind": "main",
               "id": "AC-1",
               "title": "valor positivo",
               "given": "valor positivo finito",
@@ -213,6 +220,7 @@
               "then": "retorna 10% do valor"
             },
             {
+              "kind": "failure",
               "id": "AC-2",
               "title": "valor negativo",
               "given": "valor negativo ou NaN",
@@ -260,6 +268,7 @@
         "scenarios": [
           {
             "id": "AC-1",
+            "kind": "main",
             "title": "valor positivo",
             "given": "valor positivo finito",
             "when": "calculateTax é chamado",
@@ -267,6 +276,7 @@
           },
           {
             "id": "AC-2",
+            "kind": "failure",
             "title": "valor negativo",
             "given": "valor negativo ou NaN",
             "when": "calculateTax é chamado",
@@ -296,7 +306,7 @@
           "AC-1",
           "AC-2"
         ],
-        "semanticDigest": "d20d5628884ac66b5db7e0381e7d2f0c40b2253463a9359773ff66c5eb6a4a12",
+        "semanticDigest": "c8258b363ffbc4762bf335772f59bdcb8852956654f354399260fd89f6fd155b",
         "semantics": {
           "schema": "aegis.contract_semantics.v1",
           "scope": [
@@ -326,6 +336,7 @@
           "risk": "normal",
           "scenarios": [
             {
+              "kind": "main",
               "id": "AC-1",
               "title": "valor positivo",
               "given": "valor positivo finito",
@@ -333,6 +344,7 @@
               "then": "retorna 10% do valor"
             },
             {
+              "kind": "failure",
               "id": "AC-2",
               "title": "valor negativo",
               "given": "valor negativo ou NaN",
@@ -376,6 +388,7 @@
         "scenarios": [
           {
             "id": "AC-1",
+            "kind": "main",
             "title": "valor positivo",
             "given": "valor positivo finito",
             "when": "calculateTax é chamado",
@@ -383,6 +396,7 @@
           },
           {
             "id": "AC-2",
+            "kind": "failure",
             "title": "valor negativo",
             "given": "valor negativo ou NaN",
             "when": "calculateTax é chamado",
@@ -413,7 +427,7 @@
           "AC-1",
           "AC-2"
         ],
-        "semanticDigest": "3c8dcaf5a6a7c67bde47fb434f5b62e9b07e8c6fc44b407546079b71e42eb6ed",
+        "semanticDigest": "b5b8cf5a9dae5b8c42bab649ba40782f82f4455609901a7b25a617d9b28b011f",
         "semantics": {
           "schema": "aegis.contract_semantics.v1",
           "scope": [
@@ -439,6 +453,7 @@
           "risk": "normal",
           "scenarios": [
             {
+              "kind": "main",
               "id": "AC-1",
               "title": "valor positivo",
               "given": "valor positivo finito",
@@ -446,6 +461,7 @@
               "then": "retorna 10% do valor"
             },
             {
+              "kind": "failure",
               "id": "AC-2",
               "title": "valor negativo",
               "given": "valor negativo ou NaN",
@@ -489,6 +505,7 @@
         "scenarios": [
           {
             "id": "AC-1",
+            "kind": "main",
             "title": "valor positivo",
             "given": "valor positivo finito",
             "when": "calculateTax é chamado",
@@ -496,6 +513,7 @@
           },
           {
             "id": "AC-2",
+            "kind": "failure",
             "title": "valor negativo",
             "given": "valor negativo ou NaN",
             "when": "calculateTax é chamado",
@@ -524,7 +542,7 @@
           "AC-1",
           "AC-2"
         ],
-        "semanticDigest": "aa6a7354951617334027afaf5ad01311b03e0f65ab761eeac3f040fa8f43af7d",
+        "semanticDigest": "e80d0df52192205e3024d16977a41f6b71d574ed26d61b12a92a297d472a6256",
         "semantics": {
           "schema": "aegis.contract_semantics.v1",
           "scope": [
@@ -550,6 +568,7 @@
           "risk": "high",
           "scenarios": [
             {
+              "kind": "main",
               "id": "AC-1",
               "title": "valor positivo",
               "given": "valor positivo finito",
@@ -557,6 +576,7 @@
               "then": "retorna 10% do valor"
             },
             {
+              "kind": "failure",
               "id": "AC-2",
               "title": "valor negativo",
               "given": "valor negativo ou NaN",
@@ -601,6 +621,7 @@
         "scenarios": [
           {
             "id": "AC-1",
+            "kind": "main",
             "title": "valor positivo",
             "given": "valor positivo finito",
             "when": "calculateTax é chamado",
@@ -608,6 +629,7 @@
           },
           {
             "id": "AC-2",
+            "kind": "failure",
             "title": "valor negativo",
             "given": "valor negativo ou NaN",
             "when": "calculateTax é chamado",
@@ -643,7 +665,7 @@
           "AC-1",
           "AC-2"
         ],
-        "semanticDigest": "8c37210ef7db7cffa02dff865eb7a295ea28a900223175d7dcc3f17d2194b261",
+        "semanticDigest": "faa0d5bf40a58cb5b9c806ed878e7aa30b4a999f3ea4f4cc13196cbdae514aa5",
         "semantics": {
           "schema": "aegis.contract_semantics.v1",
           "scope": [
@@ -670,6 +692,7 @@
           "risk": "normal",
           "scenarios": [
             {
+              "kind": "main",
               "id": "AC-1",
               "title": "valor positivo",
               "given": "valor positivo finito",
@@ -677,6 +700,7 @@
               "then": "retorna 10% do valor"
             },
             {
+              "kind": "failure",
               "id": "AC-2",
               "title": "valor negativo",
               "given": "valor negativo ou NaN",
@@ -756,6 +780,7 @@
         "scenarios": [
           {
             "id": "AC-1",
+            "kind": "main",
             "title": "valor positivo",
             "given": "valor positivo finito",
             "when": "calculateTax é chamado",
@@ -763,6 +788,7 @@
           },
           {
             "id": "AC-2",
+            "kind": "failure",
             "title": "valor negativo",
             "given": "valor negativo ou NaN",
             "when": "calculateTax é chamado",
@@ -807,7 +833,7 @@
           "AC-1",
           "AC-2"
         ],
-        "semanticDigest": "64b64abe37a6025537077edac315baa4f8fc36709de64762e33d53a57292b548",
+        "semanticDigest": "f9b6980e6f209a425d56ef496f2917e7ada54e179e51bf11f8b419216003b163",
         "semantics": {
           "schema": "aegis.contract_semantics.v1",
           "scope": [
@@ -869,6 +895,7 @@
           "risk": "normal",
           "scenarios": [
             {
+              "kind": "main",
               "id": "AC-1",
               "title": "valor positivo",
               "given": "valor positivo finito",
@@ -876,6 +903,7 @@
               "then": "retorna 10% do valor"
             },
             {
+              "kind": "failure",
               "id": "AC-2",
               "title": "valor negativo",
               "given": "valor negativo ou NaN",
@@ -966,6 +994,7 @@
         "scenarios": [
           {
             "id": "AC-1",
+            "kind": "main",
             "title": "valor positivo",
             "given": "valor positivo finito",
             "when": "calculateTax é chamado",
@@ -995,7 +1024,7 @@
         "scenarioIds": [
           "AC-1"
         ],
-        "semanticDigest": "238152865e174671d0e79fbb01993445f61724bb700548850acb428138be04d6",
+        "semanticDigest": "87dc86d895ecd3a23b34c9887c585668125e9638a247d250b1b1c33d8c539b7c",
         "semantics": {
           "schema": "aegis.contract_semantics.v1",
           "scope": [
@@ -1021,124 +1050,12 @@
           "risk": "normal",
           "scenarios": [
             {
+              "kind": "main",
               "id": "AC-1",
               "title": "valor positivo",
               "given": "valor positivo finito",
               "when": "calculateTax é chamado",
               "then": "retorna 10% do valor"
-            }
-          ]
-        }
-      }
-    },
-    {
-      "id": "negative-missing-scenario-ids",
-      "group": "negative",
-      "files": {
-        "src/calc.ts": "export function calculateTax(amount: number): number {\n  if (!Number.isFinite(amount) || amount < 0) return 0;\n  return amount * 0.1;\n}\n",
-        "src/calc.test.ts": "export const ok = true;\n"
-      },
-      "data": {
-        "schema": "aegis.contract_semantics.v1",
-        "scope": [
-          "Ajustar calculateTax em src/calc.ts para rejeitar valores negativos (100) na porta http:8080."
-        ],
-        "authorizedFiles": [
-          {
-            "path": "src/calc.test.ts",
-            "isNew": false
-          },
-          {
-            "path": "src/calc.ts",
-            "isNew": false
-          }
-        ],
-        "outOfScope": [
-          "Documentação externa",
-          "src/billing.ts"
-        ],
-        "decisions": [
-          "Manter zero dependências externas."
-        ],
-        "risk": "normal",
-        "scenarios": [
-          {
-            "id": "AC-1",
-            "title": "valor positivo",
-            "given": "valor positivo finito",
-            "when": "calculateTax é chamado",
-            "then": "retorna 10% do valor"
-          },
-          {
-            "id": "sem-id",
-            "title": "valor negativo",
-            "given": "valor negativo ou NaN",
-            "when": "calculateTax é chamado",
-            "then": "retorna 0"
-          }
-        ]
-      },
-      "expected": {
-        "outcome": {
-          "ok": false,
-          "code": "CONTRACT_MISSING_SCENARIO_IDS",
-          "fixHint": "Corrija o campo /scenarios/1/id no decision JSON e reenvie pela ação projetada de ./aegis observe via act.",
-          "risk": "normal",
-          "declaredRisk": "normal",
-          "inferredRisk": "normal",
-          "riskSignals": [],
-          "authorizedPaths": [
-            "src/calc.test.ts",
-            "src/calc.ts"
-          ],
-          "scenarioCount": 1,
-          "diagnosticCodes": [
-            "CONTRACT_MISSING_SCENARIO_IDS"
-          ],
-          "warnings": []
-        },
-        "scenarioIds": [
-          "AC-1",
-          "SEM-ID"
-        ],
-        "semanticDigest": "3bded3b81bed3e46f4b55357b32c4ec0ab946b6446ca9e1b4b5b5909d00fa71a",
-        "semantics": {
-          "schema": "aegis.contract_semantics.v1",
-          "scope": [
-            "Ajustar calculateTax em src/calc.ts para rejeitar valores negativos (100) na porta http:8080."
-          ],
-          "authorizedFiles": [
-            {
-              "path": "src/calc.test.ts",
-              "isNew": false
-            },
-            {
-              "path": "src/calc.ts",
-              "isNew": false
-            }
-          ],
-          "outOfScope": [
-            "Documentação externa",
-            "src/billing.ts"
-          ],
-          "decisions": [
-            "Manter zero dependências externas."
-          ],
-          "risk": "normal",
-          "scenarios": [
-            {
-              "id": "AC-1",
-              "title": "valor positivo",
-              "given": "valor positivo finito",
-              "when": "calculateTax é chamado",
-              "then": "retorna 10% do valor"
-            },
-            {
-              "id": "SEM-ID",
-              "title": "valor negativo",
-              "given": "valor negativo ou NaN",
-              "when": "calculateTax é chamado",
-              "then": "retorna 0"
             }
           ]
         }
@@ -1177,6 +1094,7 @@
         "scenarios": [
           {
             "id": "AC-1",
+            "kind": "main",
             "title": "valor positivo",
             "given": "valor positivo finito",
             "when": "calculateTax é chamado",
@@ -1184,6 +1102,7 @@
           },
           {
             "id": "AC-2",
+            "kind": "failure",
             "title": "valor negativo",
             "given": "valor negativo ou NaN",
             "when": "calculateTax é chamado",
@@ -1214,7 +1133,7 @@
           "AC-1",
           "AC-2"
         ],
-        "semanticDigest": "405ea66d58ec99db0ce6a562390722a0ab639a10ad12bfc00efb2033a41276c8",
+        "semanticDigest": "b188e7a145b8aa340b066e92cedfded7ae5722b72e32ba10479b3e8e7a7e3d2d",
         "semantics": {
           "schema": "aegis.contract_semantics.v1",
           "scope": [
@@ -1240,6 +1159,7 @@
           "risk": "normal",
           "scenarios": [
             {
+              "kind": "main",
               "id": "AC-1",
               "title": "valor positivo",
               "given": "valor positivo finito",
@@ -1247,6 +1167,7 @@
               "then": "retorna 10% do valor"
             },
             {
+              "kind": "failure",
               "id": "AC-2",
               "title": "valor negativo",
               "given": "valor negativo ou NaN",
@@ -1291,6 +1212,7 @@
         "scenarios": [
           {
             "id": "AC-1",
+            "kind": "main",
             "title": "valor positivo",
             "given": "valor positivo finito",
             "when": "calculateTax é chamado",
@@ -1298,6 +1220,7 @@
           },
           {
             "id": "AC-2",
+            "kind": "failure",
             "title": "valor negativo",
             "given": "valor negativo ou NaN",
             "when": "calculateTax é chamado",
@@ -1327,7 +1250,7 @@
           "AC-1",
           "AC-2"
         ],
-        "semanticDigest": "887de7edb62cca790eba540b6ba75990d6daca78a5dd9c51fbb82cc8ca44e8a7",
+        "semanticDigest": "11306c4a5b16f25387d16c8056e34666e25f2c169e3d20e245e5b542cf89c318",
         "semantics": {
           "schema": "aegis.contract_semantics.v1",
           "scope": [
@@ -1353,6 +1276,7 @@
           "risk": "normal",
           "scenarios": [
             {
+              "kind": "main",
               "id": "AC-1",
               "title": "valor positivo",
               "given": "valor positivo finito",
@@ -1360,6 +1284,7 @@
               "then": "retorna 10% do valor"
             },
             {
+              "kind": "failure",
               "id": "AC-2",
               "title": "valor negativo",
               "given": "valor negativo ou NaN",
@@ -1403,6 +1328,7 @@
         "scenarios": [
           {
             "id": "AC-1",
+            "kind": "main",
             "title": "valor positivo",
             "given": "valor positivo finito",
             "when": "calculateTax é chamado",
@@ -1410,6 +1336,7 @@
           },
           {
             "id": "AC-2",
+            "kind": "failure",
             "title": "valor negativo",
             "given": "valor negativo ou NaN",
             "when": "calculateTax é chamado",
@@ -1439,7 +1366,7 @@
           "AC-1",
           "AC-2"
         ],
-        "semanticDigest": "0b5351257f5bf1473b3e6737c83b4410b8335d2831a471d7aadafc929ea70b3e",
+        "semanticDigest": "e7e5e0fe23cdbf18f95be1597c9c6e03aa009fa56925ddea0ffff4cf8673f1c6",
         "semantics": {
           "schema": "aegis.contract_semantics.v1",
           "scope": [
@@ -1465,6 +1392,7 @@
           "risk": "normal",
           "scenarios": [
             {
+              "kind": "main",
               "id": "AC-1",
               "title": "valor positivo",
               "given": "valor positivo finito",
@@ -1472,6 +1400,7 @@
               "then": "retorna 10% do valor"
             },
             {
+              "kind": "failure",
               "id": "AC-2",
               "title": "valor negativo",
               "given": "valor negativo ou NaN",
@@ -1506,6 +1435,7 @@
         "scenarios": [
           {
             "id": "AC-1",
+            "kind": "main",
             "title": "valor positivo",
             "given": "valor positivo finito",
             "when": "calculateTax é chamado",
@@ -1513,6 +1443,7 @@
           },
           {
             "id": "AC-2",
+            "kind": "failure",
             "title": "valor negativo",
             "given": "valor negativo ou NaN",
             "when": "calculateTax é chamado",
@@ -1541,7 +1472,7 @@
           "AC-1",
           "AC-2"
         ],
-        "semanticDigest": "3993bb80d79ac1a5f1d3a9b9b1a099b6efba82af1c2192582dea4a8afa693e28",
+        "semanticDigest": "5662eef7647e59a81046bf76b1dcd59dd0f7edaef2f9b7b1f51a227128604e8d",
         "semantics": {
           "schema": "aegis.contract_semantics.v1",
           "scope": [
@@ -1558,6 +1489,7 @@
           "risk": "normal",
           "scenarios": [
             {
+              "kind": "main",
               "id": "AC-1",
               "title": "valor positivo",
               "given": "valor positivo finito",
@@ -1565,6 +1497,7 @@
               "then": "retorna 10% do valor"
             },
             {
+              "kind": "failure",
               "id": "AC-2",
               "title": "valor negativo",
               "given": "valor negativo ou NaN",
@@ -1608,6 +1541,7 @@
         "scenarios": [
           {
             "id": "AC-1",
+            "kind": "main",
             "title": "valor positivo",
             "given": "valor positivo finito",
             "when": "calculateTax é chamado",
@@ -1615,6 +1549,7 @@
           },
           {
             "id": "AC-2",
+            "kind": "failure",
             "title": "valor negativo",
             "given": "valor negativo ou NaN",
             "when": "calculateTax é chamado",
@@ -1645,7 +1580,7 @@
           "AC-1",
           "AC-2"
         ],
-        "semanticDigest": "cab70840b7c474ec2f2497f5ce628fe7d83ed508d452c1b35430dc687ccf4110",
+        "semanticDigest": "3830715b206a45196f7eebaece7f0597df64597ccf5fbf61cf37aebb380a909c",
         "semantics": {
           "schema": "aegis.contract_semantics.v1",
           "scope": [
@@ -1671,6 +1606,7 @@
           "risk": "normal",
           "scenarios": [
             {
+              "kind": "main",
               "id": "AC-1",
               "title": "valor positivo",
               "given": "valor positivo finito",
@@ -1678,6 +1614,7 @@
               "then": "retorna 10% do valor"
             },
             {
+              "kind": "failure",
               "id": "AC-2",
               "title": "valor negativo",
               "given": "valor negativo ou NaN",
@@ -1721,6 +1658,7 @@
         "scenarios": [
           {
             "id": "AC-1",
+            "kind": "main",
             "title": "valor positivo",
             "given": "valor positivo finito",
             "when": "calculateTax é chamado",
@@ -1728,6 +1666,7 @@
           },
           {
             "id": "AC-2",
+            "kind": "failure",
             "title": "valor negativo",
             "given": "valor negativo ou NaN",
             "when": "calculateTax é chamado",
@@ -1758,7 +1697,7 @@
           "AC-1",
           "AC-2"
         ],
-        "semanticDigest": "854a6c74623027081cfbe762ea3129eea62c33aa8559930ca3207c15eeabd1c8",
+        "semanticDigest": "2a19cb425fda7ef1ad9e21efbbef208b98d5c81338fe74dedb0f1b71ce1002d9",
         "semantics": {
           "schema": "aegis.contract_semantics.v1",
           "scope": [
@@ -1784,6 +1723,7 @@
           "risk": "normal",
           "scenarios": [
             {
+              "kind": "main",
               "id": "AC-1",
               "title": "valor positivo",
               "given": "valor positivo finito",
@@ -1791,6 +1731,7 @@
               "then": "retorna 10% do valor"
             },
             {
+              "kind": "failure",
               "id": "AC-2",
               "title": "valor negativo",
               "given": "valor negativo ou NaN",
@@ -1834,6 +1775,7 @@
         "scenarios": [
           {
             "id": "AC-1",
+            "kind": "main",
             "title": "valor positivo",
             "given": "valor positivo finito",
             "when": "calculateTax é chamado",
@@ -1841,6 +1783,7 @@
           },
           {
             "id": "AC-2",
+            "kind": "failure",
             "title": "valor negativo",
             "given": "valor negativo ou NaN",
             "when": "calculateTax é chamado",
@@ -1871,7 +1814,7 @@
           "AC-1",
           "AC-2"
         ],
-        "semanticDigest": "2240ec7a37ef2434b609e2ccfc06937ad75bb141e9d016882c79cbb929e782f0",
+        "semanticDigest": "2e1642a4f8e17690b9b928836257337bc9caeb7455052ac192d636bdef14bf50",
         "semantics": {
           "schema": "aegis.contract_semantics.v1",
           "scope": [
@@ -1897,6 +1840,7 @@
           "risk": "normal",
           "scenarios": [
             {
+              "kind": "main",
               "id": "AC-1",
               "title": "valor positivo",
               "given": "valor positivo finito",
@@ -1904,6 +1848,7 @@
               "then": "retorna 10% do valor"
             },
             {
+              "kind": "failure",
               "id": "AC-2",
               "title": "valor negativo",
               "given": "valor negativo ou NaN",
@@ -1948,6 +1893,7 @@
         "scenarios": [
           {
             "id": "AC-1",
+            "kind": "main",
             "title": "valor positivo",
             "given": "valor positivo finito",
             "when": "calculateTax é chamado",
@@ -1955,6 +1901,7 @@
           },
           {
             "id": "AC-2",
+            "kind": "failure",
             "title": "valor negativo",
             "given": "valor negativo ou NaN",
             "when": "calculateTax é chamado",
@@ -1985,7 +1932,7 @@
           "AC-1",
           "AC-2"
         ],
-        "semanticDigest": "b795a4d9cc37222ede5910163ffb3dad82e97f91bc4d95c398a2a8b29af5304b",
+        "semanticDigest": "7bd099018dff1797235a53cb1dbdc442cfc616db227239ab3e5c70ceb3524132",
         "semantics": {
           "schema": "aegis.contract_semantics.v1",
           "scope": [
@@ -2011,6 +1958,7 @@
           "risk": "normal",
           "scenarios": [
             {
+              "kind": "main",
               "id": "AC-1",
               "title": "valor positivo",
               "given": "valor positivo finito",
@@ -2018,6 +1966,7 @@
               "then": "retorna 10% do valor"
             },
             {
+              "kind": "failure",
               "id": "AC-2",
               "title": "valor negativo",
               "given": "valor negativo ou NaN",

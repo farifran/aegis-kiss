@@ -40,11 +40,11 @@ the `init` preview and `status` diagnostics — never an automatic update.
 
 ```bash
 aegis brief "<demand>"          # compact brief in .harness/runtime/brief.md
-# Default contract is JSON: write compact .harness/runtime/decision.json and
+# Default contract is JSON: write .harness/runtime/decision.json and
 # run aegis apply (absorbs dry-run + normal-risk self-review; high risk needs
 # an independent reviewer + aegis record-review PASS). contract.json is the
 # source of truth; contract.md is a deterministic read-only render for sealing.
-aegis next --json               # next legal step + compact Decision template
+aegis next --json               # next legal step + Decision template
 aegis apply                     # decision.json -> contract.json + rendered contract.md
 aegis verify-contract --dry-run # validates current contract (no seal written)
 aegis verify-contract           # human seal in an interactive terminal (TTY + [s/N])
@@ -58,18 +58,20 @@ aegis doctor                    # read-only health check for env, adapters, and 
 aegis report [--explain]        # post-commit audit summary (Option A / LOCAL_NON_DRIFT)
 ```
 
-JSON is the default contract format (decision by Rafael on 2026-12-20, after
-the mechanical protocol A/B; live token gain remains unproven). `aegis next
---json` reports the next legal step and the compact Decision template;
-writing `.harness/runtime/decision.json` and running `aegis apply` expands it
-to the canonical `contract.json` source plus a rendered read-only
+JSON is the only contract format. `aegis next --json` reports the next legal
+step and the Decision template; writing `.harness/runtime/decision.json`
+(files as strings, `:novo` marks new files; scenarios as typed
+`[kind, title, given, when, then]` arrays with generated `AC-1..N` ids;
+`risk` omitted means normal, only `risk:"high"` escalates) and running
+`aegis apply` stores `contract.json` in exactly that form plus a rendered read-only
 `contract.md` with the same semantic digest (normal risk also records the
-self-review; high risk still requires an independent reviewer). Existing
-a `contract.md` without a sibling `contract.json` is not a contract (orphan
+self-review; high risk still requires an independent reviewer). A
+`contract.md` without a sibling `contract.json` is not a contract (orphan
 render only) and is rejected with `CONTRACT_MD_ONLY`; there is no prose
 parser and no migration command — submit a `decision.json` via
-`observe`/`act`. v1 stamps are invalid; re-record review and re-seal. For long
-sessions, `aegis handoff` stays in the same session by default and only
+`observe`/`act`. Object forms, kindless scenarios, explicit `risk:"normal"`,
+v1 stamps and contracts stored in older forms are invalid; re-submit and
+re-seal. For long sessions, `aegis handoff` stays in the same session by default and only
 writes a handoff file above its context threshold, carrying the contract and
 authorized file contents instead of repeating the brief. `aegis close` works
 on the JSON contract path.

@@ -38,7 +38,7 @@ Quando o alvo já é conhecido ou a tarefa é trivial, **o Aegis se retira**: o 
 Foco de linguagens: **TypeScript/JavaScript e Python** com parser oficial e degradação explícita nas demais.
 
 1. **Antes da IA pensar (`./aegis brief`):** analisa o código via TypeScript Compiler API / Python `ast`, injeta 100% das regras compactas de [`ARCHITECTURE.md`](ARCHITECTURE.md), fixa `baseCommitSha` e gera `.harness/runtime/brief.md` numerado (teto 8 KB, 1–2 arquivos de maior confiança, imports diretos de 1 salto com `tsconfig` `paths`, chamadores semânticos, testes relacionados, comandos/setup locais e mapa topográfico sob silêncio léxico).
-2. **Antes de codar (contrato JSON padrão, decisão de 2026-12-20):** a IA escreve `decision.json` compacto e roda `./aegis apply`, que grava `contract.json` como fonte da verdade e renderiza `contract.md` somente leitura para o selo humano (fronteira de produto, regras `[hard]` de `ARCHITECTURE.md`, zero pendências, paths/símbolos AST reais e cenários com ID único `AC-1..N`); o humano sela com `./aegis verify-contract` em terminal interativo (TTY + `[s/N]`), gravando `contract-verified.json` v2 ancorado no `contractSemanticDigest`. `contract.md` sem `contract.json` não é contrato (só render órfão) e é rejeitado com `CONTRACT_MD_ONLY`; não há parser de prosa nem comando de migração — submeta um `decision.json` via `observe`/`act`. Em risco `normal`, `record-review PASS` é dispensado (`NOT_REQUIRED`); em risco `alto`, exige reviewer independente (`S4.1`).
+2. **Antes de codar (contrato JSON padrão, decisão de 2026-12-20):** a IA escreve `decision.json` e roda `./aegis apply`, que grava `contract.json` na mesma forma como fonte da verdade e renderiza `contract.md` somente leitura para o selo humano (fronteira de produto, regras `[hard]` de `ARCHITECTURE.md`, zero pendências, paths/símbolos AST reais e cenários com ID único `AC-1..N`); o humano sela com `./aegis verify-contract` em terminal interativo (TTY + `[s/N]`), gravando `contract-verified.json` v2 ancorado no `contractSemanticDigest`. `contract.md` sem `contract.json` não é contrato (só render órfão) e é rejeitado com `CONTRACT_MD_ONLY`; não há parser de prosa nem comando de migração — submeta um `decision.json` via `observe`/`act`. Em risco `normal`, `record-review PASS` é dispensado (`NOT_REQUIRED`); em risco `alto`, exige reviewer independente (`S4.1`).
 3. **Depois da implementação (`./aegis check`):** valida escopo git ancorado em `baseCommitSha` (bloqueia alterações fora da fronteira, `amend`/`rebase`, symlinks, renames e exclusão de testes alheios), `DEPENDENCY-FREEZE`, `diff_guard` AST (bloqueia supressões cegas), `tsc --noEmit`, `eslint` universal ou `lintCommand` + `eslint_diff` nas linhas novas, checagens estáticas (imports não declarados + segredos) e suíte de testes estruturada (bloqueia `.only`, `skip`/`todo`, testes ocos, tautologias e exige 1 teste folha aprovado distinto por `AC-1..N`), usando bracket pré/pós com `treeSha` oficial do Git em diretório de objetos temporário e gravando `last-check.json` v3 (`scenarioTrace` + `treeSha`). Em risco `alto`, registre a auditoria S4.2 do diff com `./aegis record-review --stage S4.2 PASS --reviewer <id> --review-digest <sha256>`.
 
 ---
@@ -61,7 +61,7 @@ Foco de linguagens: **TypeScript/JavaScript e Python** com parser oficial e degr
 ./aegis brief --files src/a.ts,src/b.ts "Sua demanda"   # prioriza alvos conhecidos
 ./aegis --issue 42                                      # ou arquivo local .md
 
-# 2. A IA lê brief.md, pergunta só lacunas materiais/conflitos e escreve decision.json compacto
+# 2. A IA lê brief.md, pergunta só lacunas materiais/conflitos e escreve decision.json
 #    (defaults omitidos; arquivos como strings, cenários como arrays). apply absorve dry-run e
 #    auto-revisão em risco normal; risco alto exige reviewer independente + record-review PASS.
 #    contract.md é render somente leitura de contract.json; sem JSON, é rejeitado (CONTRACT_MD_ONLY)
@@ -86,7 +86,7 @@ Foco de linguagens: **TypeScript/JavaScript e Python** com parser oficial e degr
 ./aegis init --dry-run --json            # Inspeciona o repo (0 tokens) e emite plano + questions
 ./aegis init --yes [--git-hook]          # Gera project.json, ARCHITECTURE.md, bloco AGENTS.md e shim da IDE
 ./aegis brief "<demanda>" [--json]       # Gera .harness/runtime/brief.md (atalho: ./aegis "<demanda>")
-./aegis apply [--json]                    # Padrão JSON: decision.json compacto -> contract.json + contract.md renderizado
+./aegis apply [--json]                    # decision.json -> contract.json (mesma forma) + contract.md renderizado
 ./aegis verify-contract [--dry-run] [--json]  # Valida contrato atual ou sela no terminal (TTY + [s/N])
 ./aegis record-review PASS|SKIP [--stage S4.1|S4.2] [--reviewer id --review-digest sha256] [--json]  # Atestado S4.1 (contrato) ou S4.2 (diff/treeSha)
 ./aegis check [--json]                   # Gate mecânico completo (escopo, diff-guard, tsc, lint, AST, testes, treeSha)
@@ -146,7 +146,7 @@ Exemplo no **Antigravity** ([`.agents/hooks.json`](.agents/hooks.json) + [`.agen
 
 ## Formato do contrato (JSON padrão)
 
-Autoria compacta em `.harness/runtime/decision.json` (arquivos como strings, `:novo` marca novo; cenários como arrays `[kind, title, given, when, then]` com IDs `AC-1..N` gerados; legado `[title, given, when, then]` continua válido). O template V2a projetado pelo envelope (306 B, uma vez por sessão) segue a ordem arquivos→scope→outOfScope→decisions→cenários, omite `risk` (omitido = normal; só `risk:"high"` escala) e tipa o cenário (`main|failure|boundary|invariant`). `./aegis apply` expande para o canônico `contract.json` (fonte da verdade) e renderiza `contract.md` somente leitura com o mesmo digest semântico:
+Autoria única em `.harness/runtime/decision.json` (arquivos como strings, `:novo` marca novo; cenários como arrays `[kind, title, given, when, then]` com IDs `AC-1..N` gerados por posição). O template projetado pelo envelope (306 B, uma vez por sessão) segue a ordem arquivos→scope→outOfScope→decisions→cenários, omite `risk` (omitido = normal; só `risk:"high"` escala) e tipa o cenário (`main|failure|boundary|invariant`). Não há forma alternativa: objetos `{path,isNew}`/`{id,title,...}`, cenário sem `kind`, `schema` ou `risk:"normal"` explícito são rejeitados. `./aegis apply` grava `contract.json` exatamente nesta forma (fonte da verdade) e renderiza `contract.md` somente leitura com o mesmo digest semântico:
 
 ```json
 {
@@ -161,7 +161,7 @@ Autoria compacta em `.harness/runtime/decision.json` (arquivos como strings, `:n
 }
 ```
 
-Não há autoria em Markdown: um `contract.md` sem `contract.json` irmão (mesmo com seções `## Escopo`/`## Arquivos`/`## Casos de prova`) é rejeitado com `CONTRACT_MD_ONLY`, e carimbos v1 (`contract_verified.v1`/`contract_review_stamp.v1`) são inválidos — re-registre a revisão e re-sele. O digest semântico é derivado só dos dados JSON; o render nunca é parseado.
+Não há autoria em Markdown: um `contract.md` sem `contract.json` irmão (mesmo com seções `## Escopo`/`## Arquivos`/`## Casos de prova`) é rejeitado com `CONTRACT_MD_ONLY`, e carimbos v1 (`contract_verified.v1`/`contract_review_stamp.v1`) são inválidos — re-registre a revisão e re-sele. Contratos gravados em formas antigas também são inválidos: re-submeta a decisão e re-sele. O digest semântico é derivado só dos dados JSON; o render nunca é parseado.
 
 ---
 
