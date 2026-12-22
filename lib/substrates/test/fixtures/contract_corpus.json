@@ -978,12 +978,15 @@
           "ok": false,
           "code": "CONTRACT_INSUFFICIENT_SCENARIOS",
           "fixHint": "Corrija o campo /scenarios no decision JSON e reenvie pela ação projetada de ./aegis observe via act.",
-          "risk": null,
-          "declaredRisk": null,
-          "inferredRisk": null,
+          "risk": "normal",
+          "declaredRisk": "normal",
+          "inferredRisk": "normal",
           "riskSignals": [],
-          "authorizedPaths": [],
-          "scenarioCount": 0,
+          "authorizedPaths": [
+            "src/calc.test.ts",
+            "src/calc.ts"
+          ],
+          "scenarioCount": 1,
           "diagnosticCodes": [
             "CONTRACT_INSUFFICIENT_SCENARIOS"
           ],
@@ -1080,12 +1083,15 @@
           "ok": false,
           "code": "CONTRACT_MISSING_SCENARIO_IDS",
           "fixHint": "Corrija o campo /scenarios/1/id no decision JSON e reenvie pela ação projetada de ./aegis observe via act.",
-          "risk": null,
-          "declaredRisk": null,
-          "inferredRisk": null,
+          "risk": "normal",
+          "declaredRisk": "normal",
+          "inferredRisk": "normal",
           "riskSignals": [],
-          "authorizedPaths": [],
-          "scenarioCount": 0,
+          "authorizedPaths": [
+            "src/calc.test.ts",
+            "src/calc.ts"
+          ],
+          "scenarioCount": 1,
           "diagnosticCodes": [
             "CONTRACT_MISSING_SCENARIO_IDS"
           ],
@@ -1519,13 +1525,14 @@
           "ok": false,
           "code": "CONTRACT_EMPTY_FILES",
           "fixHint": "Corrija o campo /authorizedFiles no decision JSON e reenvie pela ação projetada de ./aegis observe via act.",
-          "risk": null,
-          "declaredRisk": null,
-          "inferredRisk": null,
+          "risk": "normal",
+          "declaredRisk": "normal",
+          "inferredRisk": "normal",
           "riskSignals": [],
           "authorizedPaths": [],
-          "scenarioCount": 0,
+          "scenarioCount": 2,
           "diagnosticCodes": [
+            "CONTRACT_EMPTY_FILES",
             "CONTRACT_EMPTY_FILES"
           ],
           "warnings": []
@@ -1620,12 +1627,15 @@
           "ok": false,
           "code": "CONTRACT_INVALID_RISK",
           "fixHint": "Corrija o campo /risk no decision JSON e reenvie pela ação projetada de ./aegis observe via act.",
-          "risk": null,
-          "declaredRisk": null,
-          "inferredRisk": null,
+          "risk": "normal",
+          "declaredRisk": "normal",
+          "inferredRisk": "normal",
           "riskSignals": [],
-          "authorizedPaths": [],
-          "scenarioCount": 0,
+          "authorizedPaths": [
+            "src/calc.test.ts",
+            "src/calc.ts"
+          ],
+          "scenarioCount": 2,
           "diagnosticCodes": [
             "CONTRACT_INVALID_RISK"
           ],
