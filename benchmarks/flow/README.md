@@ -1,0 +1,44 @@
+# Flow benchmarks — resumo e proveniência
+
+JSONs brutos históricos removidos em 2026-12-22 (decisão de Rafael: limpar tudo o que for possível). Os arquivos permanecem recuperáveis no histórico Git até o commit `ca4cded`; hashes SHA-256 abaixo identificam exatamente o conteúdo removido.
+
+## Números que sustentam as alegações
+
+- Fatorial mecânico H1–H3 / pós-migração (120 execuções): compacto+close **7.203 B / 4 comandos** vs legado 9.262 B / 7 e legado+close 8.776 B / 5; qualidade 100, fechamento 120/120, paridade de digest.
+- Piloto ao vivo JSON compacto vs legado: razão pareada de custo **0,757** (−24,3%).
+- Caixa-preta vs JSON (A×B×C contemporâneo): razão pareada **0,775**; vs legado com guidance equalizada (sem esqueleto gratuito): **0,79**, fechamento 6/6 vs 4/6. Válido para o driver/modelo testados, não universal.
+- Rodadas legadas/redesign (live_ab*, live_postseal, live_redesign*): sem ganho robusto do fluxo de dados/redesign prototipado; conclusões e limites em `simple.md` §§23–36.
+- Discovery holdout executável permanece em `benchmarks/discovery/holdout_aegis.mjs` (teste, não evidência congelada).
+
+## Ferramentas mantidas
+
+`measure_session.mjs` (medição de sessão) e `run_mechanical_ab.mjs` (fixtures mecânicas) são ferramentas, não evidência histórica. `pilot_check.mjs` removido com o piloto aposentado.
+
+## Hashes do conteúdo removido
+
+| Arquivo | SHA-256 |
+|---|---|
+| `baseline_metrics.json` | `df9036fb551227b5eff784c2feebca98c148b84b4acf8179e7bd031df2a5baf3` |
+| `baseline_tasks.json` | `b21df87d19273ea4211b9f40d6cfc6cad2f27a30df95b98a8c5749133ecef235` |
+| `clean_eval_results.json` | `33947ca24f22529b4a4cf8b6b84db2e8b3eaa3f0fc8239c54b5b0f02067c0880` |
+| `factorial_h123_metrics.json` | `952b5610e8bc05414679c64e0da347ab74e5f1e9899c9f96b5a548f6e889bc78` |
+| `factorial_post_migration_metrics.json` | `3acd3506c99dcbb74d83e92a5650f5b2a3cb40eac64bba0def1bdecaa00fba89` |
+| `live_ab2_metrics.json` | `1a2fbe79bf5ed06ccb234fa01c779900e030f4a657218550b8d3970c1d4366b5` |
+| `live_ab2_tasks.json` | `f5d3e110322ceb7c755fc1d4a79a8a478d3adcb0c10b17374dc90fe02ccdd5c9` |
+| `live_ab3_metrics.json` | `21a415d25d9503b154f4ce48bbfc711ce131fa8264650e4b7d38672b986363ce` |
+| `live_ab3_tasks.json` | `838bed8d633d2dea5dc8619c05b192b15c9a5212642b1d9b26229b7dfa1c31d4` |
+| `live_ab_metrics.json` | `5d19f36e6723a43d20b3943a67db67f1d227adb68de520bc3aaafed10c49638d` |
+| `live_ab_tasks.json` | `12eaa77d153d94b87582b2e812a35f130d5d299be64835978ec4ae3ec3e611e2` |
+| `live_postseal_metrics.json` | `74568791abb5321a9aa6e780f61b1d8766497cb80a8a61941c31238a75bdd31f` |
+| `live_postseal_tasks.json` | `3a1c2f46acc869073f54512a28468f14848ab3b1b181fc10ec9e6231d60da987` |
+| `live_redesign2_metrics.json` | `657ee58f6175f64055410bc6515b1139a62c170f03427e229d5e3610142dba23` |
+| `live_redesign2_tasks.json` | `04b22f272c3e5c224013174cf0aff5719b39efa57b86aeeb6ef6a43db729504c` |
+| `live_redesign3_metrics.json` | `666b26f2b8ead63fbc7f2a63818d74da2cea1e663a92cb76751a91f8e173927f` |
+| `live_redesign3_tasks.json` | `537fd8ec2f3148db5736317c251fcacb42c6e9fc31603edb0df630ef2987fcbb` |
+| `live_redesign_control_metrics.json` | `ab8cbd68037b970f263f37059ade891413b6fdb730b7860cbf003e278b3f2bd1` |
+| `live_redesign_control_tasks.json` | `01cd78e2f24817a8f168d4bd831af5b62fcc470fc6dc036df93122134701bee9` |
+| `live_redesign_metrics.json` | `4588bb36155825a41ead1cd128246436cd29392081404177b9931e96af8a59e9` |
+| `live_redesign_tasks.json` | `c7f2b878486cbf99ed38a074e7cffa978321a37bf288547115e923fe361fd127` |
+| `mechanical_ab.json` | `5d1fa39d50fe15b42068deb97a8282afff37f3868c20d166c6b346c4105b9567` |
+| `phase2_metrics.json` | `9d909bb13ddc1326ce41fcfd4ed03790781468e274f69324e6c3542866ea15f2` |
+| `phase2_tasks.json` | `24fe9465927b44bd5a3bf955707ab3a4634bf4f0eea2fd3df93c7a1e32ad4be0` |
