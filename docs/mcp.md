@@ -77,3 +77,8 @@ args = ["-y", "-p", "@farifran/aegis", "aegis-mcp"]
 Uso local sem publicar: troque o comando por
 `node /caminho/para/aegis/bin/aegis_mcp.mjs` (OpenCode: lista
 `["node", "/caminho/para/aegis/bin/aegis_mcp.mjs"]`).
+
+
+## ask_user (incerteza pré-contrato)
+
+No estado `submit_decision`, `action.alternatives` projeta `ask_user` (1 rodada, máx. 3 perguntas). Um agente de perguntas separado do implementador formula assumption/challenge/consequence/evidence/options/recommended/default; o envelope passa a `answer_questions` (ator humano) e a resposta entra em `decisions` com proveniência `humano: ...`, dentro do digest. A cadeia composta para em `ask_user`/`answer_questions`. Alto risco/irreversível é gatilho recomendado pelo sistema mesmo sem declaração do modelo.
