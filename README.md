@@ -155,7 +155,7 @@ Autoria única em `.harness/runtime/decision.json` (arquivos como strings, `:nov
 
 ```json
 {
-  "authorizedFiles": ["src/<arquivo>", "<novo>:novo"],
+  "authorizedFiles": ["src/atual.ts", "src/novo.ts:novo"],
   "scope": ["<mudança>"],
   "outOfScope": ["<não mexer>"],
   "decisions": ["<decisão>", "<rollback/métrica/invariante>"],

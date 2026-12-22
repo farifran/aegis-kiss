@@ -1678,7 +1678,7 @@
         "outcome": {
           "ok": false,
           "code": "CONTRACT_MISSING_FILE_REF",
-          "fixHint": "Corrija o caminho \"src/does_not_exist.ts\" ou marque-o com sufixo \":novo\" em authorizedFiles e reenvie pela ação projetada de ./aegis observe via act.",
+          "fixHint": "Se \"src/does_not_exist.ts\" é arquivo a criar, escreva exatamente \"src/does_not_exist.ts:novo\" em authorizedFiles; se é edição, corrija o caminho e reenvie pela ação projetada de ./aegis observe via act.",
           "risk": "normal",
           "declaredRisk": "normal",
           "inferredRisk": "normal",
