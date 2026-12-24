@@ -1,7 +1,7 @@
 # Aegis KISS
 
 > [!NOTE]
-> **Modo atual (*dogfooding* sobre `lib/`):** o núcleo do Aegis está em `lib/` e é auto-vigiado por `.harness/config/project.json` (`"sourceRoots": ["lib"]`) e [`ARCHITECTURE.md`](ARCHITECTURE.md), sem `src/` neste repositório.
+> **Modo atual (*dogfooding* sobre `lib/`):** o núcleo do Aegis está em `lib/` e é auto-vigiado por `.harness/config/project.json` (`"sourceRoots": ["lib"]`) e [`ARCHITECTURE.md`](ARCHITECTURE.md), sem `src/` e sem produto-alvo externo neste repositório — o alvo é só o Aegis.
 
 **Harness local-first para IDEs com agentes de IA.** Realiza descoberta local determinística e enxuta (0 tokens), combina disciplina de execução ([`AGENTS.md`](AGENTS.md)) e restrições arquiteturais do software ([`ARCHITECTURE.md`](ARCHITECTURE.md)) reduzindo *context rot*, e impõe verificações mecânicas locais (milissegundos, 0 tokens) em torno de escopo, arquitetura e provas executáveis — preservando o humano como juiz final da lógica.
 

@@ -1,5 +1,7 @@
 # Aegis
 
+Escopo deste repo: somente o Aegis KISS (`lib/`). Produtos externos são apenas fixtures/evidência de teste, nunca alvo de alteração aqui.
+
 ## Fluxo
 - Subagente somente-leitura: ignore o fluxo; responda ao pai.
 - Não trivial: brief injetado pelo hook/plugin já conta; sem ele, `./aegis "..." && cat .harness/runtime/brief.md` antes de buscar código; opere pelo protocolo caixa-preta: `./aegis observe` entrega estado e única ação legal, execute-a via `./aegis act` (JSON é a única autoria, `contract.md` é render somente leitura de `contract.json`; `contract.md` sem JSON é rejeitado); selo humano no terminal (TTY + `[s/N]`); mesma sessão pós-selo, handoff só com contexto grande (`./aegis handoff --context-bytes N`).
