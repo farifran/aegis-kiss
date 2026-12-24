@@ -50,7 +50,7 @@ try {
     const picks = brief.coverage.excerptedPaths;
     const next = brief.coverage.nextCandidates ?? [];
     const allSuggested = [...picks, ...next];
-    const codeBytes = brief.sourceEvidence.reduce((s, e) => s + e.content.length, 0);
+    const codeBytes = brief.sourceEvidence.reduce((s, e) => s + (e.content?.length ?? 0), 0);
 
     if (c.expectSilence || c.expectScan) {
       const triggeredSilence = picks.length === 0 && Boolean(brief.topography);
@@ -62,7 +62,7 @@ try {
     const hitsTop = c.expected.filter((e) => picks.includes(e));
     const hitsAll = c.expected.filter((e) => allSuggested.includes(e));
     const hitsTopo = c.expected.filter((e) => Object.hasOwn(fullTopo, e));
-    const wastedBytes = brief.sourceEvidence.filter((e) => !c.expected.includes(e.path)).reduce((s, e) => s + e.content.length, 0);
+    const wastedBytes = brief.sourceEvidence.filter((e) => !c.expected.includes(e.path)).reduce((s, e) => s + (e.content?.length ?? 0), 0);
 
     targeted.push({
       ...c,
