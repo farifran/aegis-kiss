@@ -14,7 +14,7 @@ fan-out de 11 arquivos).
 ## Rodar (offline, sem gasto)
 
 ```sh
-node --test benchmarks/corpus/corpus.test.mjs   # focal: validação + 3 casos
+node --test benchmarks/corpus/corpus.test.mjs   # focal: validação + 3 casos (também na suíte completa)
 node benchmarks/corpus/run_corpus.mjs           # 30 casos, placar no stdout
 node benchmarks/corpus/run_corpus.mjs --json    # placar + linhas por caso
 node benchmarks/corpus/run_corpus.mjs --only <id> | --stratum <nome>
@@ -42,9 +42,10 @@ Achado da primeira rodada (24/30): raiz de produto sem nenhum arquivo
 lintável (ex.: `docs/` só com Markdown, `src/` só com teste) faz o
 `close` falhar com `LINT_FAILED` — o ESLint roda sobre cada raiz e
 erra quando todos os arquivos dela são ignorados. Os fixtures ganharam
-um arquivo lintável por raiz para fechar; o comportamento em si é
-candidato a bug do gate (produto docs-only não fecha), não corrigido
-nesta branch. Referência a diretório no texto do escopo
+um arquivo lintável por raiz para fechar; o comportamento em si ficou
+registrado como candidato a bug do gate (produto docs-only não fecha)
+para verificação própria, fora deste corpus. Referência a diretório no
+texto do escopo
 (`src/modules`) também é rejeitada como referência de arquivo — os
 escopos do corpus citam só arquivos.
 
@@ -71,7 +72,7 @@ Desenho sugerido, pareado por caso:
 
 O baseline mede o piso: `estLiveTokens` por caso = (bytes de protocolo
 + semente lida + edições escritas) / 4. No baseline atual o piso é
-**67.622 tokens por braço** (30 casos). Modelo ao vivo gasta acima
+**64.570 tokens por braço** (30 casos). Modelo ao vivo gasta acima
 do piso — raciocínio, re-leituras, retries — então o orçamento deve
 assumir um multiplicador de planejamento explícito (sugerido: 3–5× o
 piso) sobre o preço do modelo escolhido:
@@ -80,9 +81,8 @@ piso) sobre o preço do modelo escolhido:
 custo ≈ braços × repetições × piso_tokens × multiplicador × preço_médio_token
 ```
 
-Nada disso roda com a margem atual do teto anterior (US$0,0178 até o
-hard stop de US$0,90): é menos que uma execução significativa. Antes de
-qualquer chamada paga, Rafael precisa aprovar: (1) teto novo em US$ com
+Nada disso roda sem aprovação nova de gasto. Antes de qualquer chamada
+paga, Rafael precisa aprovar: (1) teto novo em US$ com
 hard stop e ledger, (2) modelo/driver e preço por token, (3) braços e
 repetições, (4) regra de parada (ex.: abortar estrato após N falhas
 seguidas). Sem isso, o corpus fica como prova mecânica e pauta pronta.

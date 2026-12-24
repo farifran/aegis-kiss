@@ -1,4 +1,5 @@
-// Teste focal do corpus difícil. Rodar isolado (não entra na suíte):
+// Teste focal do corpus difícil. Entra na suíte completa (aegis:test) para o
+// driver não apodrecer sem cobertura; isolado:
 //   node --test benchmarks/corpus/corpus.test.mjs
 // O baseline completo dos 30 casos é `node benchmarks/corpus/run_corpus.mjs`.
 
