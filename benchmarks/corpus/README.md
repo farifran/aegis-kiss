@@ -72,7 +72,7 @@ Desenho sugerido, pareado por caso:
 
 O baseline mede o piso: `estLiveTokens` por caso = (bytes de protocolo
 + semente lida + edições escritas) / 4. No baseline atual o piso é
-**64.570 tokens por braço** (30 casos). Modelo ao vivo gasta acima
+**61.766 tokens por braço** (30 casos). Modelo ao vivo gasta acima
 do piso — raciocínio, re-leituras, retries — então o orçamento deve
 assumir um multiplicador de planejamento explícito (sugerido: 3–5× o
 piso) sobre o preço do modelo escolhido:
