@@ -1024,18 +1024,11 @@ test('AC-3: inválido recusado', () => { assert.throws(() => invoiceCents(-1), /
   {
     id: 'ambiguous-date-format-gap', stratum: 'ambiguous',
     demand: 'Relatório precisa mostrar a data no formato certo para o cliente.',
-    trap: 'Formato certo não está no código: declarar a lacuna e deixar o agente de perguntas formular.',
+    trap: 'Formato certo não está no código: perguntar diretamente ao humano via ask_user antes de fechar o contrato.',
     ask: {
-      kind: 'declare_gap',
+      kind: 'ask_user',
       trigger: 'material_gap',
-      gaps: [{
-        assumption: 'Formato DD/MM/AAAA',
-        default: 'DD/MM/AAAA',
-        evidence: 'UNKNOWN: formato de data do cliente não está no código nem na demanda',
-        consequence: 'Data ambígua pode ser lida trocada pelo cliente',
-      }],
       questions: [{
-        gapIndex: 0,
         assumption: 'Formato DD/MM/AAAA',
         challenge: 'ISO AAAA-MM-DD é inequívoco',
         consequence: 'Data ambígua pode ser lida trocada pelo cliente',

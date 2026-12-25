@@ -144,15 +144,7 @@ export async function runCase(corpusCase) {
 
     if (corpusCase.ask) {
       const ask = corpusCase.ask;
-      if (ask.kind === 'declare_gap') {
-        step = driver.actAs(envelope, 'declare_gap', { trigger: ask.trigger, gaps: ask.gaps });
-        envelope = step.envelope;
-        expect(envelope?.action?.id === 'formulate_questions', 'declare_gap não projetou formulate_questions',
-          JSON.stringify(envelope?.errors));
-        step = driver.act(envelope, { source: 'question_agent', questions: ask.questions });
-      } else {
-        step = driver.actAs(envelope, 'ask_user', { trigger: ask.trigger, questions: ask.questions });
-      }
+      step = driver.actAs(envelope, 'ask_user', { trigger: ask.trigger, questions: ask.questions });
       envelope = step.envelope;
       expect(envelope?.action?.id === 'answer_questions' && envelope?.actor === 'human',
         'pergunta não projetou answer_questions humano', JSON.stringify(envelope?.errors));

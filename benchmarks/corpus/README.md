@@ -7,7 +7,7 @@ registrada (`trap`), decisão dourada e edições finais que fecham pelo
 protocolo caixa-preta. Sete casos injetam uma falha recuperável
 (`stale-revision`, `bad-file`, `failing-check`, `md-only`) para medir
 recuperação por ponteiro de erro, não só o caminho feliz. Casos
-ambíguos exercitam `ask_user`/`declare_gap`; alto risco exercita review
+ambíguos exercitam `ask_user`; alto risco exercita review
 independente (declarado, inferido por caminho sensível e inferido por
 fan-out de 11 arquivos).
 
