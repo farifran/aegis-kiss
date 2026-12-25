@@ -39,7 +39,7 @@ Quando o alvo já é conhecido ou a tarefa é trivial, **o Aegis se retira**: o 
 
 Foco de linguagens: **TypeScript/JavaScript e Python** com parser oficial e degradação explícita nas demais.
 
-1. **Antes da IA pensar (`./aegis brief`):** analisa o código via TypeScript Compiler API / Python `ast`, injeta 100% das regras compactas de [`ARCHITECTURE.md`](ARCHITECTURE.md), fixa `baseCommitSha` e gera `.harness/runtime/brief.md` numerado (teto 8 KB, 1–2 arquivos de maior confiança, imports diretos de 1 salto com `tsconfig` `paths`, chamadores semânticos, testes relacionados, comandos/setup locais e mapa topográfico sob silêncio léxico).
+1. **Antes da IA pensar (`./aegis brief`):** analisa o código via TypeScript Compiler API / Python `ast`, injeta 100% das regras compactas de [`ARCHITECTURE.md`](ARCHITECTURE.md), fixa `baseCommitSha` e gera `.harness/runtime/brief.md` (teto 8 KB, caminhos com spans para leitura sob demanda, 1–2 arquivos de maior confiança, imports diretos de 1 salto com `tsconfig` `paths`, chamadores semânticos, testes relacionados, comandos/setup locais e mapa topográfico sob silêncio léxico).
 2. **Antes de codar (contrato JSON padrão, decisão de 2026-12-20):** a IA escreve `decision.json` e roda `./aegis apply`, que grava `contract.json` na mesma forma como fonte da verdade e renderiza `contract.md` somente leitura para o selo humano (fronteira de produto, regras `[hard]` de `ARCHITECTURE.md`, zero pendências, paths/símbolos AST reais e cenários com ID único `AC-1..N`); o humano sela com `./aegis verify-contract` em terminal interativo (TTY + `[s/N]`), gravando `contract-verified.json` v2 ancorado no `contractSemanticDigest`. `contract.md` sem `contract.json` não é contrato (só render órfão) e é rejeitado com `CONTRACT_MD_ONLY`; não há parser de prosa nem comando de migração — submeta um `decision.json` via `observe`/`act`. Em risco `normal`, `record-review PASS` é dispensado (`NOT_REQUIRED`); em risco `alto`, exige reviewer independente (`S4.1`).
 3. **Depois da implementação (`./aegis check`):** valida escopo git ancorado em `baseCommitSha` (bloqueia alterações fora da fronteira, `amend`/`rebase`, symlinks, renames e exclusão de testes alheios), `DEPENDENCY-FREEZE`, `diff_guard` AST (bloqueia supressões cegas), `tsc --noEmit`, `eslint` universal ou `lintCommand` + `eslint_diff` nas linhas novas, checagens estáticas (imports não declarados + segredos) e suíte de testes estruturada (bloqueia `.only`, `skip`/`todo`, testes ocos, tautologias e exige 1 teste folha aprovado distinto por `AC-1..N`), usando bracket pré/pós com `treeSha` oficial do Git em diretório de objetos temporário e gravando `last-check.json` v3 (`scenarioTrace` + `treeSha`). Em risco `alto`, registre a auditoria S4.2 do diff com `./aegis record-review --stage S4.2 PASS --reviewer <id> --review-digest <sha256>`.
 
@@ -58,7 +58,7 @@ Foco de linguagens: **TypeScript/JavaScript e Python** com parser oficial e degr
 ## Fluxo na IDE (4 Passos)
 
 ```bash
-# 1. Briefing compacto e numerado + regras de ARCHITECTURE.md (0 tokens)
+# 1. Briefing compacto (caminhos/spans) + regras de ARCHITECTURE.md (0 tokens)
 ./aegis brief "Sua demanda em linguagem natural"
 ./aegis brief --files src/a.ts,src/b.ts "Sua demanda"   # prioriza alvos conhecidos
 ./aegis --issue 42                                      # ou arquivo local .md
@@ -99,7 +99,7 @@ Foco de linguagens: **TypeScript/JavaScript e Python** com parser oficial e degr
 ./aegis close [--json]                   # Stage dos autorizados + check + gate staged/S4.2 num comando
 ./aegis observe                          # Envelope caixa-preta JSON: estado + única ação legal + schema/template/contexto
 # act (stdin JSON {action,revision,payload}): start|submit_decision|attest_review|close|attest_diff_review; human_seal é projetado ao humano
-# submit_decision: decisão completa, ou {patch:{...}} com scenarios sobre context.prefilled (pré-validada, só com discovery confiante; proveniência selada em decisions)
+# submit_decision: decisão completa em JSON canônico (sem pré-preenchimento/patch; proveniência selada em decisions)
 ./aegis act                              # Executa a ação legal; stdin JSON {action, revision, payload} (protocolo completo; human_seal projetado ao humano)
 ./aegis handoff [--context-bytes N]      # Mesma sessão abaixo do limiar; acima, handoff com contrato+autorizados (sem brief)
 ./aegis pre-commit [--json]              # Gate seguro para .git/hooks/pre-commit (libera sem contrato ativo)
@@ -143,6 +143,7 @@ Exemplo no **Antigravity** ([`.agents/hooks.json`](.agents/hooks.json) + [`.agen
 ```
 
 - **Modelo de ameaça (Opção A — `LOCAL_NON_DRIFT`):** `guard-path` (`PreToolUse`) é o controle **preventivo**; `check` (`Stop` / `verify-staged` / `git pre-commit`) é o controle **detetivo** contra edições via shell, commits antecipados e regressões de teste. Provas mecânicas (`check` com `treeSha`) são rotuladas `VERIFIED`; selo humano (TTY + `[s/N]`) e revisões `S4.1`/`S4.2` são rotulados explicitamente como `ATTESTED` (escopo `LOCAL_NON_DRIFT`, sem fingir prova adversarial — que pertence ao CI + aprovação no PR).
+- **Garantias e não-garantias:** hooks de IDE são defesa em profundidade *best-effort* (não *hard-block* de "uma ação legal" nem sandbox de SO sob o mesmo UID). O Aegis garante controles mecânicos locais (`contract.json`, allowlist de escopo, `treeSha`, `check`/`verify-staged`/CI) e **não** garante correção semântica universal, não-repúdio sob o mesmo UID sem CI/isolamento de SO, imunidade a *indirect prompt injection* nem determinismo de inferência LLM.
 - **Git pre-commit opcional (`.git/hooks/pre-commit`):** `if [ -f .harness/runtime/contract.json ]; then exec ./aegis pre-commit; fi` *(prevenção local contra esquecimento; não bloqueia commits sem contrato ativo nem `--allow`; autoridade adversarial fica no CI).*
 - **Raízes e Python:** autodetecta `src/`, `app/`, `lib/` (ou `AEGIS_SRC_DIRS=...`). Python usa `ast` da stdlib (`python3`, sem `typescript` nem deps novas) e comandos declarados em `.harness/config/project.json` (`testCommand`, `lintCommand`, `typecheckCommand`; `null` desabilita explicitamente). Discovery reconhece rotas FastAPI (`@app.get/post/...`), campos de modelos (Pydantic/dataclass), metodos `Classe.metodo`, `Protocol`/`TypedDict` como interface, `Enum`, `TypeAlias` e re-exports de `__init__.py`/`__all__`; o check aplica regras Python nos arquivos alterados (except nu/vazio, `Any` inclusive `typing.Any`, `cast()`, import curinga, default mutavel, `print`/`eval`/`exec`, anotacao de parametros/`*args`/`**kwargs` e retorno publicos inclusive metodos), em paridade com as regras JS/TS, e roda typecheck Python por default quando ha config (`pyrightconfig.json`/`[tool.pyright]` ou `mypy.ini`/`[tool.mypy]`, binario do `.venv` do projeto), como o `tsc` para TS.
 - **Portabilidade de Lint:** omita `lintCommand` para rodar [`eslint.config.js`](eslint.config.js) universal sobre 100% das raízes; defina `lintCommand` em projetos *brownfield* para manter seu linter legado + `eslint_diff` apenas nas linhas novas; defina `lintCommand: null` para desabilitar.
@@ -151,17 +152,17 @@ Exemplo no **Antigravity** ([`.agents/hooks.json`](.agents/hooks.json) + [`.agen
 
 ## Formato do contrato (JSON padrão)
 
-Autoria única em `.harness/runtime/decision.json` (arquivos como strings, `:novo` marca novo; cenários como arrays `[kind, title, given, when, then]` com IDs `AC-1..N` gerados por posição). O template projetado pelo envelope (306 B, uma vez por sessão) segue a ordem arquivos→scope→outOfScope→decisions→cenários, omite `risk` (omitido = normal; só `risk:"high"` escala) e tipa o cenário (`main|failure|boundary|invariant`). Não há forma alternativa: objetos `{path,isNew}`/`{id,title,...}`, cenário sem `kind`, `schema` ou `risk:"normal"` explícito são rejeitados. `./aegis apply` grava `contract.json` exatamente nesta forma (fonte da verdade) e renderiza `contract.md` somente leitura com o mesmo digest semântico:
+Autoria única em `.harness/runtime/decision.json` (arquivos como strings, `:novo` marca novo; cenários como arrays `[kind, title, given, when, then]` com IDs `AC-1..N` gerados por posição). O template projetado pelo envelope (348 B, uma vez por sessão) segue a ordem arquivos→scope→outOfScope→decisions→cenários, omite `risk` (omitido = normal; só `risk:"high"` escala) e tipa o cenário (`main|failure|boundary|invariant`). Não há forma alternativa: objetos `{path,isNew}`/`{id,title,...}`, cenário sem `kind`, `schema` ou `risk:"normal"` explícito são rejeitados. `./aegis apply` grava `contract.json` exatamente nesta forma (fonte da verdade) e renderiza `contract.md` somente leitura com o mesmo digest semântico:
 
 ```json
 {
   "authorizedFiles": ["src/atual.ts", "src/novo.ts:novo"],
-  "scope": ["<mudança>"],
+  "scope": ["<demanda: literais exatos>"],
   "outOfScope": ["<não mexer>"],
   "decisions": ["<decisão>", "<rollback/métrica/invariante>"],
   "scenarios": [
-    ["main", "<fluxo>", "<dado>", "<quando>", "<então>"],
-    ["failure|boundary|invariant", "<limite>", "<estado>", "<quando>", "<resultado>"]
+    ["main", "<fluxo>", "<dado literal>", "<quando>", "<resultado literal>"],
+    ["failure|boundary|invariant", "<limite>", "<estado>", "<quando>", "<erro literal>"]
   ]
 }
 ```
