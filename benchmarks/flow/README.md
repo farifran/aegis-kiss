@@ -17,22 +17,47 @@ JSONs brutos históricos removidos em 2026-12-22 (decisão de Rafael: limpar tud
 - `benchmarks/flow/driver.mjs`: orquestra execuções isoladas **Atual (`current`) × Sem Aegis (`no_aegis`)** sem variante de esquema, com ponte automatizada de selo humano (`executeVerifyContract`) no braço `current`, holdout comportamental cego (executado fora do workspace do agente) e detecção de `false_green`.
 - `benchmarks/flow/flow_driver.test.mjs`: suíte offline (zero gasto live) cobrindo hashing, pareamento, validação do ledger, guardrails fail-closed, E2E com `aegis_cli.mjs` + selo + `close`, `false_green`, `INPUT_FIELD_INVALID`, `WALL_TIME_CAP`, `USD_CAP_MIDRUN` e `USD_CAP_PREFLIGHT`.
 
+### Manifesto congelado de triagem (`diag_v1_screening.json`, `n = 6` pares)
+
+- **Arquivo:** `benchmarks/flow/tasks/diag_v1_screening.json` (`schema: aegis.flow_tasks.v1`)
+- **`manifest_hash` congelado:** `a83df890ae81919ac7aa0016de26f6bebc9a6ea35d784c28bc7aa2557e68c49d`
+- **Holdouts cegos (fora do workspace do agente):** `benchmarks/flow/tasks/holdouts/*.holdout.test.mjs`
+- **Verificação offline (`$0`):** `node --test benchmarks/flow/tasks/diag_v1_screening.test.mjs` prova `green-on-base` (testes do seed 6/6 PASS), `red-on-base` (holdouts cegos 6/6 FAIL na base), ausência de vazamento do holdout no seed e paridade de `task_hash` entre `--dry-run`, `current` e `no_aegis`.
+
+| Tarefa | Domínio inédito | Ordem pareada (`seed=aegis-diag-v1`) | `task_hash` (SHA-256) |
+|---|---|---|---|
+| `diag-01-cron-window` | Agendamento em janela temporal / fuso / bissexto | `no_aegis->current` | `8a2115eb2e1e4463b43d54a0689d81977770d7ccbb2527c7b3e8670c1f056a48` |
+| `diag-02-csv-dialect` | Lexer CSV RFC-4180 + dialeto + erros tipados | `current->no_aegis` | `b86e22b3b4b920ebe77f15749f7c0bee3929564464a9d96224ca6c9ab8179477` |
+| `diag-03-rate-bucket` | Token bucket fracionário + `retryAfterMs` + relógio | `current->no_aegis` | `e05f049479e2149d5e16cc7c97c49c6c86fd2371d3079301c0f1789f323288da` |
+| `diag-04-semver-resolver` | SemVer caret/prerelease + backtracking diamante | `no_aegis->current` | `a0104d47a0c5a66bff90e6a4cc64cc138d19af2e75dc4164ba8948624c58818a` |
+| `diag-05-ini-merge` | Deep merge imutável + proveniência + redação | `current->no_aegis` | `3ea9de5bacd24edd102ccdc6dc5f7db3ae9fd8723b38cbd1fb4dc9dcc273c36f` |
+| `diag-06-diff-patch` | Patch unificado multi-hunk + rollback atômico + CRLF | `no_aegis->current` | `b9619b9d40de6b17c50ff9a8b0fb40039b1101419072538905cc352a83534b68` |
+
 ### Uso e guardrails de gasto
 
 ```bash
 # 1) Dry-run (padrão sem --live): valida manifesto, hashes e agenda pareada com $0
-node benchmarks/flow/driver.mjs --manifest <tasks.json> --dry-run
+node benchmarks/flow/driver.mjs --manifest benchmarks/flow/tasks/diag_v1_screening.json --dry-run
 
-# 2) Diagnóstico live (exige aprovação explícita + hard-stop --max-usd > 0 + --model)
+# 2) Piloto curto (1 par) antes da triagem completa para validar cost/tokens no provedor
 node benchmarks/flow/driver.mjs \
-  --manifest <tasks.json> \
-  --ledger benchmarks/flow/runs/diag.jsonl \
+  --manifest benchmarks/flow/tasks/diag_v1_screening.json \
+  --only diag-01-cron-window \
+  --ledger benchmarks/flow/runs/pilot.jsonl \
+  --live --approve-spend --max-usd <TETO_PILOTO> \
+  --max-wall-ms 1200000 \
+  --model <provider/model>
+
+# 3) Triagem diagnóstica (n=6 pares, exige aprovação explícita + --max-usd > 0 + --model)
+node benchmarks/flow/driver.mjs \
+  --manifest benchmarks/flow/tasks/diag_v1_screening.json \
+  --ledger benchmarks/flow/runs/diag_v1_screening.jsonl \
   --live --approve-spend --max-usd <TETO_USD> \
   --max-wall-ms 1200000 \
   --model <provider/model>
 
-# 3) Resumo diagnóstico de um ledger existente
-node benchmarks/flow/driver.mjs --summarize benchmarks/flow/runs/diag.jsonl
+# 4) Resumo diagnóstico de um ledger existente
+node benchmarks/flow/driver.mjs --summarize benchmarks/flow/runs/diag_v1_screening.jsonl
 ```
 
 ### Protocolo pré-registrado do diagnóstico inicial (`Atual × Sem Aegis`)

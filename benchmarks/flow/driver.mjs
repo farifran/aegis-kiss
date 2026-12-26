@@ -126,7 +126,12 @@ function setupIsolatedWorkspace(task, arm, manifestDir) {
     execFileSync('git', ['config', 'user.email', 'bench@aegis.local'], { cwd: dir });
     execFileSync('git', ['config', 'user.name', 'Aegis Bench'], { cwd: dir });
     execFileSync('git', ['add', '.'], { cwd: dir });
-    execFileSync('git', ['commit', '-q', '-m', 'seed'], { cwd: dir });
+    const seedCommitEnv = {
+      ...stripNestedTestEnv(process.env),
+      GIT_AUTHOR_DATE: '2026-01-01T00:00:00Z',
+      GIT_COMMITTER_DATE: '2026-01-01T00:00:00Z',
+    };
+    execFileSync('git', ['commit', '-q', '-m', 'seed'], { cwd: dir, env: seedCommitEnv });
   }
 
   const originalBaseCommit = gitExec(dir, ['rev-parse', 'HEAD']);
@@ -414,7 +419,7 @@ export async function runSingleTaskArm({
     });
   }
 
-  const effectiveTaskHash = preBaseCommit
+  const effectiveTaskHash = (preBaseCommit || !task.repoPath)
     ? taskHash
     : hashTaskSpec(task, { baseCommit: workspace.originalBaseCommit, holdoutDigest });
 
@@ -589,7 +594,17 @@ export async function runSingleTaskArm({
   }
 }
 
-export function formatDryRunPlan({ manifestPath, manifestHash, schedule, config }) {
+export function formatDryRunPlan({ manifestPath, manifestHash, manifestDir = process.cwd(), schedule, config }) {
+  const hashCache = new Map();
+  const getTaskHash = (task) => {
+    if (!hashCache.has(task.id)) {
+      hashCache.set(task.id, hashTaskSpec(task, {
+        baseCommit: resolveBaseCommit(task, manifestDir),
+        holdoutDigest: computeHoldoutDigest(task, manifestDir),
+      }));
+    }
+    return hashCache.get(task.id);
+  };
   return {
     mode: 'dry-run',
     live_spend: 0,
@@ -604,6 +619,7 @@ export function formatDryRunPlan({ manifestPath, manifestHash, schedule, config 
     scheduled_runs: schedule.map((s, idx) => ({
       seq: idx + 1,
       task_id: s.task_id,
+      task_hash: getTaskHash(s.task),
       arm: s.arm,
       pair_id: s.pair_id,
       pair_order: s.pair_order,
@@ -648,6 +664,7 @@ export async function runBenchmarkSuite(options) {
       plan: formatDryRunPlan({
         manifestPath: options.manifestPath ?? '<inline>',
         manifestHash,
+        manifestDir,
         schedule,
         config,
       }),
