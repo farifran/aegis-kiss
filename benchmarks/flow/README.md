@@ -10,9 +10,37 @@ JSONs brutos históricos removidos em 2026-12-22 (decisão de Rafael: limpar tud
 - Rodadas legadas/redesign (live_ab*, live_postseal, live_redesign*): sem ganho robusto do fluxo de dados/redesign prototipado; conclusões preservadas no histórico Git até `ca4cded`.
 - Discovery holdout executável permanece em `benchmarks/discovery/holdout_aegis.mjs` (teste, não evidência congelada).
 
-## Ferramentas
+## Ferramentas (Frente 3 — Driver pareado + Ledger JSONL)
 
-Ferramentas de medição históricas também removidas na limpeza; recuperáveis no histórico Git até `ca4cded`.
+- `benchmarks/flow/ledger.mjs`: schema `aegis.flow_ledger.v1`, hashing canônico SHA-256 de tarefa e manifesto (`aegis.flow_tasks.v1`), agenda pareada determinística por seed (sem `Math.random()`), validação fail-closed, persistência JSONL append-only e agregação diagnóstica (`summarizeLedger` / `formatSummaryMarkdown`).
+- `benchmarks/flow/runners.mjs`: adaptador OpenCode (`opencode run --format json --standalone --archived --auto`) com streaming NDJSON, reconciliação opcional somente-leitura via `opencode.db` (`node:sqlite`), contagem de `INPUT_FIELD_INVALID` / `[AEGIS][EVENT]`, hard-stop de parede e hard-stop de USD em tempo real (`USD_CAP_MIDRUN`), além do runner offline `mock`.
+- `benchmarks/flow/driver.mjs`: orquestra execuções isoladas **Atual (`current`) × Sem Aegis (`no_aegis`)** sem variante de esquema, com ponte automatizada de selo humano (`executeVerifyContract`) no braço `current`, holdout comportamental cego (executado fora do workspace do agente) e detecção de `false_green`.
+- `benchmarks/flow/flow_driver.test.mjs`: suíte offline (zero gasto live) cobrindo hashing, pareamento, validação do ledger, guardrails fail-closed, E2E com `aegis_cli.mjs` + selo + `close`, `false_green`, `INPUT_FIELD_INVALID`, `WALL_TIME_CAP`, `USD_CAP_MIDRUN` e `USD_CAP_PREFLIGHT`.
+
+### Uso e guardrails de gasto
+
+```bash
+# 1) Dry-run (padrão sem --live): valida manifesto, hashes e agenda pareada com $0
+node benchmarks/flow/driver.mjs --manifest <tasks.json> --dry-run
+
+# 2) Diagnóstico live (exige aprovação explícita + hard-stop --max-usd > 0 + --model)
+node benchmarks/flow/driver.mjs \
+  --manifest <tasks.json> \
+  --ledger benchmarks/flow/runs/diag.jsonl \
+  --live --approve-spend --max-usd <TETO_USD> \
+  --max-wall-ms 1200000 \
+  --model <provider/model>
+
+# 3) Resumo diagnóstico de um ledger existente
+node benchmarks/flow/driver.mjs --summarize benchmarks/flow/runs/diag.jsonl
+```
+
+### Protocolo pré-registrado do diagnóstico inicial (`Atual × Sem Aegis`)
+
+- **Objetivo:** localizar onde existe ao menos **15% de dólar (`minLeveragePct = 0.15`)** entre `current` e `no_aegis` (overhead total ou parcela `pre_seal_usd_share`) antes de testar qualquer variável de esquema isolada.
+- **Controles:** tarefas externas inéditas congeladas por `task_hash`/`manifest_hash`, holdout comportamental cego, ordem pareada randomizada por `--seed`, teto de **20 min de parede por run** (`1_200_000 ms`) e hard-stop `--max-usd` aprovado pelo humano.
+- **Honestidade amostral:** `n < 6` pares completos = `INSUFFICIENT_DATA`; `6 <= n < 12` = `SCREENING_ONLY` (triagem, nunca prova); confirmação exige `n >= 12` pares completos (`DIAGNOSTIC_LEVER_FOUND` vs `NO_15PCT_LEVER` vs `INCONCLUSIVE`).
+- Ferramentas históricas anteriores permanecem recuperáveis no histórico Git até `ca4cded`.
 
 ## Hashes do conteúdo removido
 
