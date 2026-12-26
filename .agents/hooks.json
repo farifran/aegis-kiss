@@ -12,15 +12,11 @@
         ]
       }
     ],
-    "UserPromptSubmit": [
+    "PreInvocation": [
       {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node ./aegis_hook.mjs",
-            "timeout": 30
-          }
-        ]
+        "type": "command",
+        "command": "node ./aegis_hook.mjs",
+        "timeout": 30
       }
     ],
     "Stop": [

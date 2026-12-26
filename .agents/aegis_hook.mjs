@@ -22,6 +22,7 @@ import {
   normalizeHookEventName,
   resolveHookRepoRoot,
   runStopCheck,
+  shouldInjectPreInvocation,
   shouldSkipStopHook,
 } from '../lib/lib/hook_runtime.mjs';
 import { evaluateGuardPath } from '../lib/lib/path_guard.mjs';
@@ -285,6 +286,13 @@ function handleStop(p, ctx) {
   return emit(formatStopResponse(ctx.dialect, { reason: evaluatePostCheckStopReason(ctx) }));
 }
 
+function handlePreInvocation(p, ctx) {
+  if (!shouldInjectPreInvocation(p)) return emit({});
+  const raw = extractHookPromptText(p);
+  const brief = raw ? injectEnvelope(ctx.repoRoot, raw) : null;
+  return emit(formatContextResponse(ctx.dialect, 'PreInvocation', brief));
+}
+
 function handleUserPromptSubmit(p, ctx) {
   const raw = extractHookPromptText(p);
   const brief = raw ? injectEnvelope(ctx.repoRoot, raw) : null;
@@ -338,6 +346,7 @@ const eventName = normalizeHookEventName(payload?.hookEventName ?? payload?.hook
 
 if (eventName === 'PreToolUse') handlePreToolUse(payload, ctx);
 else if (eventName === 'Stop') handleStop(payload, ctx);
+else if (eventName === 'PreInvocation') handlePreInvocation(payload, ctx);
 else if (eventName === 'UserPromptSubmit') handleUserPromptSubmit(payload, ctx);
 else if (eventName === 'PreCompact') handlePreCompact(ctx);
 else emit({});

@@ -85,11 +85,16 @@ No estado `submit_decision`, `action.alternatives` projeta `ask_user` direto (1 
 
 ## Host: pré-injeção e preservação de cache
 
-O hook `UserPromptSubmit`/plugin OpenCode pré-injeta brief + envelope
-vigente (`[AEGIS_ENVELOPE] {...}`): o host já executou `observe`+`start`
-antes do 1º turno, então o modelo executa `submit_decision` direto, sem
-gastar chamadas de governança. Não reescreva nem substitua envelopes
-antigos no histórico já enviado: mutar turnos passados invalida o prefixo
-de *prompt caching* dos provedores e pode encarecer a fatura real. Para
-manter o custo baixo sem quebrar cache, o Aegis emite envelopes compactos
-na origem e omite schemas repetidos em `mcp_server.mjs`.
+O hook `PreInvocation` (Antigravity, apenas `invocationNum === 0` via
+`injectSteps`), `UserPromptSubmit` (Claude Code,
+`hookSpecificOutput.additionalContext`) ou plugin OpenCode pré-injeta
+brief + envelope vigente (`[AEGIS_ENVELOPE] {...}`): o host já executou
+`observe`+`start` antes do 1º turno, então o modelo executa
+`submit_decision` direto, sem gastar chamadas de governança (no Cursor,
+`beforeSubmitPrompt` e `preCompact` não suportam injeção de contexto,
+então o adaptador usa só `preToolUse` + `stop` e o modelo inicia via
+MCP/CLI). Não reescreva nem substitua envelopes antigos no histórico já
+enviado: mutar turnos passados invalida o prefixo de *prompt caching*
+dos provedores e pode encarecer a fatura real. Para manter o custo baixo
+sem quebrar cache, o Aegis emite envelopes compactos na origem e omite
+schemas repetidos em `mcp_server.mjs`.
