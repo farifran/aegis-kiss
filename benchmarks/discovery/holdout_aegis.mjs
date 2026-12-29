@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { performance } from 'node:perf_hooks';
 import { resolve } from 'node:path';
@@ -50,7 +50,12 @@ try {
     const picks = brief.coverage.excerptedPaths;
     const next = brief.coverage.nextCandidates ?? [];
     const allSuggested = [...picks, ...next];
-    const codeBytes = brief.sourceEvidence.reduce((s, e) => s + (e.content?.length ?? 0), 0);
+    // Brief pull-only: sourceEvidence não carrega content. Peso = tamanho
+    // em disco dos arquivos sugeridos (custo se o modelo puxar os picks).
+    const pickBytes = (paths) => paths.reduce((sum, rel) => {
+      try { return sum + statSync(resolve(tmpRepo, rel)).size; } catch { return sum; }
+    }, 0);
+    const codeBytes = pickBytes(picks);
 
     if (c.expectSilence || c.expectScan) {
       const triggeredSilence = picks.length === 0 && Boolean(brief.topography);
@@ -62,7 +67,7 @@ try {
     const hitsTop = c.expected.filter((e) => picks.includes(e));
     const hitsAll = c.expected.filter((e) => allSuggested.includes(e));
     const hitsTopo = c.expected.filter((e) => Object.hasOwn(fullTopo, e));
-    const wastedBytes = brief.sourceEvidence.filter((e) => !c.expected.includes(e.path)).reduce((s, e) => s + (e.content?.length ?? 0), 0);
+    const wastedBytes = pickBytes(picks.filter((rel) => !c.expected.includes(rel)));
 
     targeted.push({
       ...c,

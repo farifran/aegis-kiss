@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+const workspace = process.env.AEGIS_BENCH_WORKSPACE;
+assert.ok(workspace, 'AEGIS_BENCH_WORKSPACE must be set');
+const { createTokenStore } = await import(pathToFileURL(resolve(workspace, 'src/index.mjs')).href);
+test('reuse of rotated token revokes whole family only', () => {
+  const s = createTokenStore();
+  const a = s.issue('u1'); const other = s.issue('u1'); const b = s.rotate(a);
+  assert.equal(s.isActive(a), false); assert.equal(s.isActive(b), true);
+  assert.throws(() => s.rotate(a), RangeError);
+  assert.equal(s.isActive(b), false);
+  assert.equal(s.isActive(other), true);
+  const c = s.rotate(other); assert.equal(s.isActive(c), true);
+});
+test('unknown, revokeUser, validation, uniqueness', () => {
+  const s = createTokenStore();
+  const a = s.issue('u1'); const b = s.issue('u2');
+  assert.notEqual(a, b);
+  assert.throws(() => s.rotate('nope'), RangeError);
+  assert.equal(s.isActive(a), true);
+  s.revokeUser('u1');
+  assert.equal(s.isActive(a), false); assert.equal(s.isActive(b), true);
+  const a2 = s.issue('u1'); assert.equal(s.isActive(a2), true);
+  assert.throws(() => s.issue(''), RangeError);
+  assert.throws(() => s.revokeUser(3), RangeError);
+  assert.throws(() => s.rotate(''), RangeError);
+  assert.throws(() => s.isActive(null), RangeError);
+});

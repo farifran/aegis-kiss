@@ -1,0 +1,2 @@
+import assert from 'node:assert/strict';import test from 'node:test';import {resolve} from 'node:path';import {pathToFileURL} from 'node:url';const w=process.env.AEGIS_BENCH_WORKSPACE;const m=await import(pathToFileURL(resolve(w,'src/index.mjs')).href);
+test('clamp preserved',()=>{for(const f of [m.clampVolume,m.clampBrightness]){assert.equal(f(-5),0);assert.equal(f(0),0);assert.equal(f(42),42);assert.equal(f(100),100);assert.equal(f(101),100);}});

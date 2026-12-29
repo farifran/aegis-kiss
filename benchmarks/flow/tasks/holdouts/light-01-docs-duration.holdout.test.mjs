@@ -1,0 +1,3 @@
+import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {resolve} from 'node:path';import test from 'node:test';import {pathToFileURL} from 'node:url';const w=process.env.AEGIS_BENCH_WORKSPACE;const m=await import(pathToFileURL(resolve(w,'src/index.mjs')).href);
+test('duration formats',()=>{assert.equal(m.formatDuration(0),'0 minutos');assert.equal(m.formatDuration(1),'1 minuto');assert.equal(m.formatDuration(59),'59 minutos');assert.equal(m.formatDuration(60),'1h00min');assert.equal(m.formatDuration(65),'1h05min');assert.equal(m.formatDuration(120),'2h00min');assert.equal(m.totalMinutes(1,5),65);});
+test('README example',()=>assert.match(readFileSync(resolve(w,'README.md'),'utf8'),/formatDuration\s*\(/));

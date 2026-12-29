@@ -1,0 +1,93 @@
+{
+  "schema": "aegis.flow_tasks.v1",
+  "id": "fresh-light-v2",
+  "description": "Demandas frescas light iter8: docs, refactor, feature pequena x2; holdouts cegos.",
+  "tasks": [
+    {
+      "id": "light-01-docs-duration",
+      "domain": "docs-multifile",
+      "demand": "Adicione uma forma pública de formatar uma duração em minutos como texto curto e documente o uso no README com um exemplo chamando formatDuration. Menos de 60 minutos mostra só minutos, usando '1 minuto' no singular e 'N minutos' nos demais casos, inclusive zero. Sessenta ou mais mostra horas e minutos restantes no formato '1h05min' e '2h00min', sempre com minutos em dois dígitos. Exporte a nova função pelo ponto de entrada público sem quebrar a exportação existente.",
+      "holdoutFile": "holdouts/light-01-docs-duration.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "."
+        ]
+      },
+      "seed": {
+        "package.json": "{\"name\":\"fresh-light\",\"private\":true,\"type\":\"module\"}\n",
+        "README.md": "# Painel\n\nUso interno.\n",
+        "src/duration.mjs": "export function totalMinutes(hours,minutes){return hours*60+minutes;}\n",
+        "src/duration.test.mjs": "import test from 'node:test';import assert from 'node:assert/strict';import {totalMinutes} from './duration.mjs';test('total',()=>assert.equal(totalMinutes(1,5),65));\n",
+        "src/index.mjs": "export {totalMinutes} from './duration.mjs';\n"
+      }
+    },
+    {
+      "id": "light-02-refactor-clamp",
+      "domain": "refactor-dedupe",
+      "demand": "Refatore a limitação duplicada de volume e de brilho para uma única implementação compartilhada, preservando exatamente as APIs públicas atuais e o comportamento observável. Valores abaixo de zero continuam virando zero, acima de cem continuam virando cem, e valores dentro do intervalo não mudam. A duplicação não deve permanecer nas duas implementações antigas.",
+      "holdoutFile": "holdouts/light-02-refactor-clamp.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "src"
+        ]
+      },
+      "seed": {
+        "package.json": "{\"name\":\"fresh-light\",\"private\":true,\"type\":\"module\"}\n",
+        "src/volume.mjs": "export function clampVolume(v){return Math.min(100,Math.max(0,v));}\n",
+        "src/brightness.mjs": "export function clampBrightness(v){return Math.min(100,Math.max(0,v));}\n",
+        "src/clamp.test.mjs": "import test from 'node:test';import assert from 'node:assert/strict';import {clampVolume} from './volume.mjs';test('clamp',()=>assert.equal(clampVolume(120),100));\n",
+        "src/index.mjs": "export {clampVolume} from './volume.mjs';export {clampBrightness} from './brightness.mjs';\n"
+      }
+    },
+    {
+      "id": "light-03-initials",
+      "domain": "small-feature-prose",
+      "demand": "Adicione uma forma pública de gerar iniciais com a função initials de um nome para avatar. Use a primeira letra do primeiro nome e a primeira letra do último sobrenome, sempre em maiúsculas e preservando acentos. Nome com uma palavra só gera uma inicial, espaços repetidos nas pontas e no meio não criam iniciais vazias, e texto vazio ou só espaços retorna texto vazio. Exporte pelo ponto de entrada público sem quebrar a exportação existente.",
+      "holdoutFile": "holdouts/light-03-initials.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "src"
+        ]
+      },
+      "seed": {
+        "package.json": "{\"name\":\"fresh-light\",\"private\":true,\"type\":\"module\"}\n",
+        "src/avatar.mjs": "export function avatarLabel(name){return String(name??'').trim();}\n",
+        "src/avatar.test.mjs": "import test from 'node:test';import assert from 'node:assert/strict';import {avatarLabel} from './avatar.mjs';test('label',()=>assert.equal(avatarLabel(' Ana '),'Ana'));\n",
+        "src/index.mjs": "export {avatarLabel} from './avatar.mjs';\n"
+      }
+    },
+    {
+      "id": "light-04-status-counts",
+      "domain": "small-feature-prose",
+      "demand": "Adicione uma forma pública de contar pedidos com a função countByStatus por situação para o painel. O resultado sempre traz as chaves pendente, enviado e entregue, mesmo quando alguma contagem é zero, e pedidos com situação desconhecida são ignorados sem quebrar a contagem. Lista vazia retorna as três chaves zeradas. Exporte pelo ponto de entrada público sem quebrar a exportação existente.",
+      "holdoutFile": "holdouts/light-04-status-counts.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "src"
+        ]
+      },
+      "seed": {
+        "package.json": "{\"name\":\"fresh-light\",\"private\":true,\"type\":\"module\"}\n",
+        "src/orders.mjs": "export function totalOrders(orders){return orders.length;}\n",
+        "src/orders.test.mjs": "import test from 'node:test';import assert from 'node:assert/strict';import {totalOrders} from './orders.mjs';test('total',()=>assert.equal(totalOrders([{}]),1));\n",
+        "src/index.mjs": "export {totalOrders} from './orders.mjs';\n"
+      }
+    }
+  ]
+}

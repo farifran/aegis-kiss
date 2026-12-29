@@ -1,0 +1,2 @@
+import assert from 'node:assert/strict';import test from 'node:test';import {resolve} from 'node:path';import {pathToFileURL} from 'node:url';const w=process.env.AEGIS_BENCH_WORKSPACE;const m=await import(pathToFileURL(resolve(w,'src/index.mjs')).href);
+test('counts',()=>{assert.deepEqual(m.countByStatus([{status:'pendente'},{status:'pendente'},{status:'entregue'},{status:'cancelado'}]),{pendente:2,enviado:0,entregue:1});assert.deepEqual(m.countByStatus([]),{pendente:0,enviado:0,entregue:0});assert.equal(m.totalOrders([{},{}]),2);});

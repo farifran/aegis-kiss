@@ -1,0 +1,91 @@
+{
+  "schema": "aegis.flow_tasks.v1",
+  "id": "fresh-basic-model-v3",
+  "description": "Demandas frescas standard/high para modelo mais basico Go (hy4-flash): intervalos, cache LRU TTL, split pagamento, rotacao sessao; holdouts cegos.",
+  "tasks": [
+    {
+      "id": "basic-01-interval-merge",
+      "domain": "interval-merge",
+      "demand": "Corrija `mergeIntervals` em `src/intervals.mjs`: (1) recebe array de intervalos `[inicio, fim]` de números finitos com `inicio <= fim` e devolve novo array ordenado por início (desempate por fim), fundindo intervalos que se sobrepõem ou apenas se tocam (`fim === próximo início` funde); (2) intervalos contidos não encolhem o resultado e cadeias transitivas fundem num só; (3) entrada vazia devolve `[]`, um intervalo devolve cópia dele; (4) não mute a entrada nem os intervalos internos: os arrays devolvidos devem ser novos; (5) lance `TypeError` se a entrada não for array ou algum item não for array de exatamente 2 números finitos, e `RangeError` se `inicio > fim`. Valores negativos e fracionários são válidos e devem ser preservados exatamente, sem arredondamento. A ordenação é numérica, nunca lexicográfica, mesmo com inícios de magnitudes muito diferentes.",
+      "holdoutFile": "holdouts/basic-01-interval-merge.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "src"
+        ]
+      },
+      "seed": {
+        "package.json": "{\n  \"name\": \"bench\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+        "src/intervals.mjs": "export function mergeIntervals(intervals){return intervals.slice().sort();}\n",
+        "src/index.mjs": "export { mergeIntervals } from './intervals.mjs';\n",
+        "src/intervals.test.mjs": "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport {mergeIntervals} from './index.mjs';\ntest('basic',()=>{assert.deepEqual(mergeIntervals([[1,3],[2,4]]),[[1,4]]);});\n"
+      }
+    },
+    {
+      "id": "basic-02-lru-ttl",
+      "domain": "lru-cache-ttl",
+      "demand": "Corrija `createCache` em `src/cache.mjs`: (1) `createCache({capacity, ttlMs, now})` retorna `{get(key), set(key,value), has(key), size()}` com relógio injetável `now` (padrão `Date.now`); (2) uma entrada expira quando `now() - gravadoEm >= ttlMs`, e entradas expiradas contam como ausentes em `get`, `has` e `size` e são removidas ao serem observadas; (3) `get` bem-sucedido e `set` em chave existente renovam a recência LRU, mas só `set` renova o TTL; (4) ao inserir além de `capacity`, expurgue primeiro expiradas e depois a menos recentemente usada, nunca a recém-inserida; (5) `get` ausente devolve `undefined`, mas valor gravado `undefined` continua presente via `has`; (6) lance `RangeError` se `capacity` não for inteiro positivo ou `ttlMs` não for finito positivo, e `TypeError` se `key` não for string. Chaves vazias são strings válidas.",
+      "holdoutFile": "holdouts/basic-02-lru-ttl.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "src"
+        ]
+      },
+      "seed": {
+        "package.json": "{\n  \"name\": \"bench\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+        "src/cache.mjs": "export function createCache({capacity,ttlMs,now=Date.now}){const m=new Map();return{get(k){return m.get(k);},set(k,v){m.set(k,v);},has(k){return m.has(k);},size(){return m.size;}};}\n",
+        "src/index.mjs": "export { createCache } from './cache.mjs';\n",
+        "src/cache.test.mjs": "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport {createCache} from './index.mjs';\ntest('basic',()=>{const c=createCache({capacity:2,ttlMs:1000,now:()=>0});c.set('a',1);assert.equal(c.get('a'),1);});\n"
+      }
+    },
+    {
+      "id": "basic-03-payment-split",
+      "domain": "payment-split-cents",
+      "demand": "Corrija `splitPayment` em `src/split.mjs` para pagamento em centavos inteiros: (1) `splitPayment(totalCents, weights)` devolve array de inteiros, um por peso, cuja soma é exatamente `totalCents`; (2) cada parcela é proporcional ao peso pelo método do maior resto: piso da cota exata e centavos restantes um a um para os maiores restos fracionários, desempate pela menor posição; (3) peso zero recebe zero e nunca recebe resto, mesmo se todos os restos forem zero; (4) `totalCents` zero devolve zeros; (5) lance `RangeError` se `totalCents` não for inteiro >= 0, se `weights` for vazio, algum peso não for finito >= 0 ou todos forem zero. Nunca use arredondamento simples por parcela, pois a soma quebraria; pesos fracionários são válidos e a comparação de restos deve ser estável para cotas como 1/3 repetidas.",
+      "holdoutFile": "holdouts/basic-03-payment-split.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "src"
+        ]
+      },
+      "seed": {
+        "package.json": "{\n  \"name\": \"bench\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+        "src/split.mjs": "export function splitPayment(total,weights){const s=weights.reduce((a,b)=>a+b,0);return weights.map(w=>Math.round(total*w/s));}\n",
+        "src/index.mjs": "export { splitPayment } from './split.mjs';\n",
+        "src/split.test.mjs": "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport {splitPayment} from './index.mjs';\ntest('basic',()=>{assert.deepEqual(splitPayment(100,[1,1]),[50,50]);});\n"
+      }
+    },
+    {
+      "id": "basic-04-session-rotation",
+      "domain": "session-token-rotation",
+      "demand": "Corrija `createSessions` em `src/sessions.mjs` para rotação de token de sessão auth: (1) `createSessions()` retorna `{issue(userId), rotate(token), validate(token), revokeUser(userId)}`, onde `issue` cria token opaco único por chamada e `validate` devolve o `userId` ou `null`; (2) `rotate(token)` com token atual válido invalida esse token e devolve novo token da mesma família e usuário; (3) reutilizar um token já rotacionado em `rotate` ou `validate` é reuso: revoga a família inteira, incluindo o token atual, e devolve `null`; (4) token desconhecido devolve `null` sem revogar nada; (5) `revokeUser` revoga todas as famílias daquele usuário e nenhuma de outro; (6) lance `TypeError` se `userId` não for string não vazia em `issue`/`revokeUser`. Tokens de famílias distintas do mesmo usuário são independentes até um reuso ou `revokeUser`.",
+      "holdoutFile": "holdouts/basic-04-session-rotation.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "src"
+        ]
+      },
+      "seed": {
+        "package.json": "{\n  \"name\": \"bench\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+        "src/sessions.mjs": "let n=0;export function createSessions(){const m=new Map();return{issue(u){const t='t'+(++n);m.set(t,u);return t;},rotate(t){return m.has(t)?'t'+(++n):null;},validate(t){return m.get(t)??null;},revokeUser(u){}};}\n",
+        "src/index.mjs": "export { createSessions } from './sessions.mjs';\n",
+        "src/sessions.test.mjs": "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport {createSessions} from './index.mjs';\ntest('basic',()=>{const s=createSessions();const t=s.issue('u1');assert.equal(s.validate(t),'u1');});\n"
+      }
+    }
+  ]
+}

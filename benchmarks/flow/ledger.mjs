@@ -193,6 +193,7 @@ export function validateLedgerRecord(record) {
   if (!record.gate_errors_by_code || typeof record.gate_errors_by_code !== 'object' || Array.isArray(record.gate_errors_by_code)) {
     errors.push('invalid_gate_errors_by_code');
   }
+  if (record.turn_log !== undefined && !Array.isArray(record.turn_log)) errors.push('invalid_turn_log');
   const pb = record.phase_breakdown;
   if (!pb || typeof pb !== 'object') {
     errors.push('missing_phase_breakdown');
@@ -247,6 +248,7 @@ export function buildLedgerRecord(input) {
     input_field_invalid: Math.trunc(input.input_field_invalid ?? 0),
     gate_errors_by_code: input.gate_errors_by_code ?? {},
     abort_reason: input.abort_reason ?? null,
+    provider_error: typeof input.provider_error === 'string' && input.provider_error ? input.provider_error.slice(0, 2000) : null,
     phase_breakdown: {
       pre_seal_usd: roundUsd(pb.pre_seal_usd ?? 0),
       post_seal_usd: roundUsd(pb.post_seal_usd ?? 0),
@@ -255,6 +257,11 @@ export function buildLedgerRecord(input) {
       pre_seal_wall_ms: Math.trunc(pb.pre_seal_wall_ms ?? 0),
       post_seal_wall_ms: Math.trunc(pb.post_seal_wall_ms ?? 0),
     },
+    turn_log: Array.isArray(input.turn_log) ? input.turn_log : [],
+    allowance_usd: isFiniteNonNegNumber(input.allowance_usd) ? roundUsd(input.allowance_usd) : null,
+    list_cost_usd: isFiniteNonNegNumber(input.list_cost_usd) ? roundUsd(input.list_cost_usd) : null,
+    cash_cost_usd: isFiniteNonNegNumber(input.cash_cost_usd) ? roundUsd(input.cash_cost_usd) : null,
+    billing_source: typeof input.billing_source === 'string' ? input.billing_source : null,
     aegis_head_sha: input.aegis_head_sha ?? null,
   };
   const errors = validateLedgerRecord(record);

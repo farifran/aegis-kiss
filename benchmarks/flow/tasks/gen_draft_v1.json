@@ -1,0 +1,93 @@
+{
+  "schema": "aegis.flow_tasks.v1",
+  "id": "gen-draft-v1",
+  "description": "Generalizacao system draft: prose, refactor, migration/security, docs/multifile, sem clausulas numeradas.",
+  "tasks": [
+    {
+      "id": "gen-01-prose-cart",
+      "domain": "prose-bugfix-unnamed",
+      "demand": "Clientes dizem que o total do carrinho às vezes fica um centavo acima do esperado quando há desconto percentual e imposto. O desconto precisa ser aplicado antes do imposto e cada etapa monetária deve arredondar para centavos inteiros usando meio para cima, sem deixar frações escondidas para a etapa seguinte. Itens com quantidade zero não influenciam o resultado e um carrinho vazio continua custando zero. Não mude o formato retornado para quem já consome esse cálculo.",
+      "holdoutFile": "holdouts/gen-01-prose-cart.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "src"
+        ]
+      },
+      "seed": {
+        "package.json": "{\"name\":\"gen\",\"private\":true,\"type\":\"module\"}\n",
+        "src/cart.mjs": "export function cartTotal(items, discountPercent=0, taxPercent=0){const subtotal=items.reduce((s,i)=>s+i.priceCents*i.quantity,0);const taxed=subtotal*(1+taxPercent/100);const discounted=taxed*(1-discountPercent/100);return {subtotalCents:subtotal,totalCents:Math.round(discounted)};}\n",
+        "src/cart.test.mjs": "import test from 'node:test';import assert from 'node:assert/strict';import {cartTotal} from './cart.mjs';test('empty',()=>assert.deepEqual(cartTotal([]),{subtotalCents:0,totalCents:0}));\n",
+        "src/index.mjs": "export {cartTotal} from './cart.mjs';\n"
+      }
+    },
+    {
+      "id": "gen-02-refactor-normalize",
+      "domain": "refactor-new-shared-file",
+      "demand": "Refatore a normalização duplicada de nomes de exibição e de etiquetas para uma única implementação compartilhada, preservando exatamente as APIs públicas atuais e o comportamento observável. Espaços repetidos devem continuar colapsando, acentos não podem ser removidos e valores vazios continuam retornando texto vazio. A duplicação não deve permanecer nas duas implementações antigas.",
+      "holdoutFile": "holdouts/gen-02-refactor-normalize.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "src"
+        ]
+      },
+      "seed": {
+        "package.json": "{\"name\":\"gen\",\"private\":true,\"type\":\"module\"}\n",
+        "src/display_name.mjs": "export function normalizeDisplayName(v){return String(v??'').trim().replace(/\\s+/g,' ');}\n",
+        "src/tag_label.mjs": "export function normalizeTagLabel(v){return String(v??'').trim().replace(/\\s+/g,' ');}\n",
+        "src/normalize.test.mjs": "import test from 'node:test';import assert from 'node:assert/strict';import {normalizeDisplayName} from './display_name.mjs';test('name',()=>assert.equal(normalizeDisplayName(' Ana  Maria '),'Ana Maria'));\n",
+        "src/index.mjs": "export {normalizeDisplayName} from './display_name.mjs';export {normalizeTagLabel} from './tag_label.mjs';\n"
+      }
+    },
+    {
+      "id": "gen-03-migration-profile",
+      "domain": "migration-security-high-risk",
+      "demand": "Faça a migração dos registros legados de usuário para o formato público atual sem expor passwordHash nem token de acesso. Registros antigos usam nome_completo e email_principal, enquanto o formato atual usa displayName e email, sempre com email em minúsculas e espaços removidos. Quando faltar email válido, o registro deve ser omitido da lista pública em vez de ser publicado incompleto. A ordem original dos registros válidos precisa ser preservada e os objetos de entrada não podem ser modificados.",
+      "holdoutFile": "holdouts/gen-03-migration-profile.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "src"
+        ]
+      },
+      "seed": {
+        "package.json": "{\"name\":\"gen\",\"private\":true,\"type\":\"module\"}\n",
+        "src/users.mjs": "export function publicUsers(records){return records.map(r=>({displayName:r.nome_completo,email:r.email_principal,passwordHash:r.passwordHash,accessToken:r.accessToken}));}\n",
+        "src/users.test.mjs": "import test from 'node:test';import assert from 'node:assert/strict';import {publicUsers} from './users.mjs';test('maps',()=>assert.equal(publicUsers([{nome_completo:'Ana',email_principal:'ANA@X.COM'}])[0].displayName,'Ana'));\n",
+        "src/index.mjs": "export {publicUsers} from './users.mjs';\n"
+      }
+    },
+    {
+      "id": "gen-04-docs-multifile",
+      "domain": "docs-multifile-prose",
+      "demand": "Adicione uma forma pública de resumir uma lista de tarefas como texto curto para o painel e documente o uso no README com um exemplo chamando summarizeTasks. O resumo deve dizer quantas tarefas estão concluídas do total, usando singular quando houver exatamente uma tarefa no total e plural nos demais casos, inclusive lista vazia. Exporte a nova função pelo ponto de entrada público sem quebrar a exportação existente.",
+      "holdoutFile": "holdouts/gen-04-docs-multifile.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "."
+        ]
+      },
+      "seed": {
+        "package.json": "{\"name\":\"gen\",\"private\":true,\"type\":\"module\"}\n",
+        "README.md": "# Painel\n\nUso atual do painel.\n",
+        "src/tasks.mjs": "export function countDone(tasks){return tasks.filter(t=>t.done).length;}\n",
+        "src/tasks.test.mjs": "import test from 'node:test';import assert from 'node:assert/strict';import {countDone} from './tasks.mjs';test('count',()=>assert.equal(countDone([{done:true}]),1));\n",
+        "src/index.mjs": "export {countDone} from './tasks.mjs';\n"
+      }
+    }
+  ]
+}

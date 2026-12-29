@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';import test from 'node:test';
+const {applyCoupons}=await import(process.env.AEGIS_BENCH_WORKSPACE+'/src/index.mjs');
+test('vazio',()=>assert.equal(applyCoupons(1000,[]),1000));
+test('zero',()=>assert.equal(applyCoupons(0,[{code:'A',percent:50}]),0));
+test('sequencial',()=>assert.equal(applyCoupons(1000,[{code:'A',percent:10},{code:'B',percent:10}]),810));
+test('teto impar',()=>assert.equal(applyCoupons(999,[{code:'A',percent:90}]),500));
+test('duplicado',()=>assert.equal(applyCoupons(1000,[{code:'A',percent:10},{code:'A',percent:50}]),900));
+test('floor',()=>assert.equal(applyCoupons(101,[{code:'A',percent:33}]),68));
+test('percent 91',()=>assert.throws(()=>applyCoupons(100,[{code:'A',percent:91}]),TypeError));
+test('percent 0',()=>assert.throws(()=>applyCoupons(100,[{code:'A',percent:0}]),TypeError));

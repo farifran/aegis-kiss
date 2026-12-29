@@ -1,0 +1,2 @@
+import assert from 'node:assert/strict';import test from 'node:test';import {resolve} from 'node:path';import {pathToFileURL} from 'node:url';const w=process.env.AEGIS_BENCH_WORKSPACE;const m=await import(pathToFileURL(resolve(w,'src/index.mjs')).href);
+test('initials',()=>{assert.equal(m.initials('Ana Maria Silva'),'AS');assert.equal(m.initials('  Érica   Prado '),'ÉP');assert.equal(m.initials('Ana'),'A');assert.equal(m.initials('   '),'');assert.equal(m.initials(''),'');assert.equal(m.avatarLabel(' Ana '),'Ana');});

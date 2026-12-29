@@ -1,0 +1,91 @@
+{
+  "schema": "aegis.flow_tasks.v1",
+  "id": "fresh-hard-expensive-v5",
+  "description": "4 demandas high de erro caro: pagamento idempotente, migracao permissoes, rotacao sessao, retencao dados; holdouts cegos.",
+  "tasks": [
+    {
+      "id": "hard-01-payment-ledger",
+      "domain": "payment-idempotency",
+      "demand": "Corrija `applyPayment` em `src/payment.mjs` (pagamento, erro caro: nunca cobre duas vezes). Assinatura `applyPayment(state, event)` pura, sem mutar entradas. `state={balanceCents, processedIds:[], refundsCents}`; `event={id, type:'charge'|'refund', amountCents, originalId?}`. Regras: (1) `id` string nao vazia, `amountCents` inteiro positivo seguro; senao TypeError. (2) Se `event.id` ja esta em `processedIds`, devolva `{state: copia profunda igual, status:'duplicate'}` sem alterar saldo, mesmo se tipo/valor divergirem do original. (3) charge: balanceCents += amountCents, status 'applied'. (4) refund: exige `originalId` presente em processedIds e diferente de event.id, senao status 'rejected' com state inalterado (e NAO registra event.id); exige amountCents <= balanceCents (nunca reembolsar mais que o saldo liquido atual), senao 'rejected' inalterado sem registrar; se ok balanceCents -= amountCents, refundsCents += amountCents, status 'applied'. (5) applied registra event.id em processedIds preservando ordem, sem duplicar. (6) type invalido: TypeError. (7) state invalido (balance/refunds nao inteiros >=0, processedIds nao array de strings unicas): TypeError. Devolva sempre `{state, status}` com objetos/arrays novos.",
+      "holdoutFile": "holdouts/hard-01-payment-ledger.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "src"
+        ]
+      },
+      "seed": {
+        "package.json": "{\n  \"name\": \"bench\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+        "src/payment.mjs": "export function applyPayment(){throw new Error('todo');}\n",
+        "src/index.mjs": "export { applyPayment } from './payment.mjs';\n",
+        "src/payment.test.mjs": "import assert from 'node:assert/strict';import test from 'node:test';import {applyPayment} from './index.mjs';test('charge',()=>{assert.equal(applyPayment({balanceCents:0,processedIds:[],refundsCents:0},{id:'a',type:'charge',amountCents:100}).state.balanceCents,100);});\n"
+      }
+    },
+    {
+      "id": "hard-02-permission-migration",
+      "domain": "permission-migration-security",
+      "demand": "Corrija `migratePermissions` em `src/permissions.mjs` (migracao de permissoes, erro caro: nunca conceda acesso a mais). Assinatura `migratePermissions(v1)` pura. Entrada: objeto mapa recurso->array de acoes legadas dentre 'read','write','admin','owner','none'. Saida: objeto mapa recurso->array ordenado e sem duplicados de permissoes v2 dentre 'view','edit','manage','own'. Mapeamento: read->view; write->view+edit; admin->view+edit+manage; owner->view+edit+manage+own; none->nenhuma (recurso some da saida se ficar vazio). Regras de seguranca: (1) acao legada desconhecida em qualquer recurso: lance TypeError (fail-closed, nao ignore). (2) recurso com nome vazio ou nao-string, valor nao-array, ou entrada nao-objeto/array/null: TypeError. (3) 'none' combinado com qualquer outra acao no mesmo recurso: TypeError (conflito ambiguo). (4) duplicados na entrada sao tolerados e deduplicados. (5) nao mute a entrada; ordem das chaves da saida segue a ordem de insercao da entrada, omitindo vazios. (6) objeto vazio devolve {}.",
+      "holdoutFile": "holdouts/hard-02-permission-migration.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "src"
+        ]
+      },
+      "seed": {
+        "package.json": "{\n  \"name\": \"bench\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+        "src/permissions.mjs": "export function migratePermissions(){throw new Error('todo');}\n",
+        "src/index.mjs": "export { migratePermissions } from './permissions.mjs';\n",
+        "src/permissions.test.mjs": "import assert from 'node:assert/strict';import test from 'node:test';import {migratePermissions} from './index.mjs';test('read',()=>{assert.deepEqual(migratePermissions({doc:['read']}),{doc:['view']});});\n"
+      }
+    },
+    {
+      "id": "hard-03-session-rotation",
+      "domain": "session-token-security",
+      "demand": "Corrija `rotateSession` em `src/session.mjs` (sessao, erro caro: reuso de token revoga familia). Assinatura `rotateSession(family, presentedTokenId, nowMs)` pura. `family={currentId, previousIds:[], revoked:boolean, expiresAtMs}`. Devolva `{status, family}` com copia nova, sem mutar entrada. Regras em ordem: (1) valide: currentId string nao vazia, previousIds array de strings unicas nao incluindo currentId, revoked boolean, expiresAtMs inteiro seguro, presentedTokenId string nao vazia, nowMs inteiro seguro; senao TypeError. (2) Se family.revoked: status 'revoked', familia igual (copia). (3) Se presentedTokenId esta em previousIds (reuso de token antigo): status 'reuse_detected', familia com revoked=true, currentId e previousIds preservados. (4) Se presentedTokenId !== currentId (desconhecido): status 'unknown', familia inalterada, NAO revoga. (5) Se nowMs >= expiresAtMs: status 'expired', familia inalterada (nao revoga, nao rotaciona). (6) Caso valido: status 'rotated', previousIds ganha o antigo currentId ao final, currentId vira presentedTokenId+':next' se ainda nao terminar em ':next', ou acrescenta outro ':next' se ja terminar (deterministico), expiresAtMs inalterado, revoked=false.",
+      "holdoutFile": "holdouts/hard-03-session-rotation.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "src"
+        ]
+      },
+      "seed": {
+        "package.json": "{\n  \"name\": \"bench\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+        "src/session.mjs": "export function rotateSession(){throw new Error('todo');}\n",
+        "src/index.mjs": "export { rotateSession } from './session.mjs';\n",
+        "src/session.test.mjs": "import assert from 'node:assert/strict';import test from 'node:test';import {rotateSession} from './index.mjs';test('rotate',()=>{assert.equal(rotateSession({currentId:'a',previousIds:[],revoked:false,expiresAtMs:1000},'a',10).status,'rotated');});\n"
+      }
+    },
+    {
+      "id": "hard-04-retention-purge",
+      "domain": "data-retention-privacy",
+      "demand": "Corrija `retentionDecision` em `src/retention.mjs` (retencao de dados pessoais, erro caro: nao apague o que lei manda guardar, nao guarde o que deve apagar). Assinatura `retentionDecision(record, nowMs)` pura. `record={createdAtMs, legalHold:boolean, category:'billing'|'support'|'marketing', consentWithdrawnAtMs:number|null}`. Prazos de retencao a partir de createdAtMs: billing 5 anos, support 2 anos, marketing 6 meses; ano=365 dias, mes=30 dias, em ms. Devolva `{action:'keep'|'purge'|'anonymize', reason}`. Regras em ordem: (1) valide tipos: createdAtMs/nowMs inteiros seguros, nowMs>=createdAtMs, legalHold boolean, category valida, consentWithdrawnAtMs null ou inteiro seguro entre createdAtMs e nowMs; senao TypeError. (2) legalHold=true: sempre keep, reason 'legal_hold', mesmo vencido ou consentimento retirado. (3) marketing com consentimento retirado (consentWithdrawnAtMs nao null): purge, reason 'consent_withdrawn', independente do prazo. (4) billing/support com consentimento retirado NAO apaga antes do prazo legal: se nowMs < createdAtMs+prazo: keep reason 'legal_retention'; se vencido: anonymize reason 'retention_expired'. (5) sem retirada: se nowMs < createdAtMs+prazo: keep reason 'within_retention'; se nowMs >= createdAtMs+prazo: billing/support anonymize, marketing purge, reason 'retention_expired'. Fronteira exata do prazo conta como vencido.",
+      "holdoutFile": "holdouts/hard-04-retention-purge.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "src"
+        ]
+      },
+      "seed": {
+        "package.json": "{\n  \"name\": \"bench\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+        "src/retention.mjs": "export function retentionDecision(){throw new Error('todo');}\n",
+        "src/index.mjs": "export { retentionDecision } from './retention.mjs';\n",
+        "src/retention.test.mjs": "import assert from 'node:assert/strict';import test from 'node:test';import {retentionDecision} from './index.mjs';test('keep',()=>{assert.equal(retentionDecision({createdAtMs:0,legalHold:false,category:'billing',consentWithdrawnAtMs:null},1000).action,'keep');});\n"
+      }
+    }
+  ]
+}
