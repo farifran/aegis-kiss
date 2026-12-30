@@ -1,0 +1,95 @@
+{
+  "schema": "aegis.flow_tasks.v1",
+  "id": "fresh-standard-high-v2",
+  "description": "Demandas frescas standard/high iter9: janela deslizante, importação CSV, rotação de token auth, reembolso pagamento idempotente; holdouts cegos.",
+  "tasks": [
+    {
+      "id": "std-01-sliding-window",
+      "domain": "rate-limit-sliding-window",
+      "demand": "Corrija o limitador de taxa por janela deslizante (`createLimiter` em `src/limiter.mjs`, relógio injetável em `src/clock.mjs`): (1) `createLimiter({ limit, windowMs, now })` retorna `{ tryAcquire(key), remaining(key), retryAfterMs(key) }`, onde `now` é função que devolve milissegundos e, se omitida, usa `Date.now`; (2) cada chave tem sua própria janela: um acesso conta enquanto `now() - timestamp < windowMs` e expira exatamente quando a diferença é igual a `windowMs`; (3) `tryAcquire` registra o acesso e retorna `true` somente se, após expirar acessos velhos daquela chave, houver menos de `limit` acessos ativos, caso contrário retorna `false` sem registrar; (4) `remaining` devolve quantos acessos ainda cabem na janela atual sem registrar nada, e `retryAfterMs` devolve 0 se houver vaga ou, se estiver cheio, quantos milissegundos faltam para o acesso ativo mais antigo expirar; (5) lance `RangeError` se `limit` não for inteiro positivo, se `windowMs` não for número finito positivo, ou se `key` não for string não vazia em qualquer método.",
+      "holdoutFile": "holdouts/std-01-sliding-window.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "src"
+        ]
+      },
+      "seed": {
+        "package.json": "{\n  \"name\": \"bench\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+        "src/clock.mjs": "export const systemNow = () => Date.now();\n",
+        "src/limiter.mjs": "import { systemNow } from './clock.mjs';\n// Ingênuo: janela fixa global, sem expiração por acesso nem por chave correta.\nexport function createLimiter({ limit, windowMs, now = systemNow }) {\n  const hits = new Map();\n  return {\n    tryAcquire(key) { const arr = hits.get(key) ?? []; if (arr.length >= limit) return false; arr.push(now()); hits.set(key, arr); return true; },\n    remaining(key) { return Math.max(0, limit - (hits.get(key) ?? []).length); },\n    retryAfterMs(key) { return 0; },\n  };\n}\n",
+        "src/index.mjs": "export { createLimiter } from './limiter.mjs';\n",
+        "src/limiter.test.mjs": "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport { createLimiter } from './index.mjs';\ntest('allows up to limit', () => { let t=0; const l=createLimiter({limit:2,windowMs:1000,now:()=>t}); assert.equal(l.tryAcquire('a'),true); assert.equal(l.tryAcquire('a'),true); assert.equal(l.tryAcquire('a'),false); });\n"
+      }
+    },
+    {
+      "id": "std-02-csv-import",
+      "domain": "csv-import-dedupe-report",
+      "demand": "Corrija a importação de contatos CSV (`importContacts` em `src/import_contacts.mjs`, normalização em `src/normalize.mjs`): (1) a entrada é texto com cabeçalho obrigatório `name,email,tag` na primeira linha, exatamente nessa ordem e sem espaços, senão lance `RangeError`; linhas vazias são ignoradas e cada linha de dados tem exatamente 3 campos separados por vírgula, sem aspas nem vírgulas dentro dos campos; (2) normalize nome e tag removendo espaços das bordas e colapsando espaços internos repetidos em um só, e normalize email removendo espaços das bordas e convertendo para minúsculas; (3) uma linha é inválida se nome ficar vazio, email não casar com o padrão simples algo@algo.algo sem espaços, ou número de campos for diferente de 3, e linhas inválidas não entram no resultado mas geram `{ line, reason }` em `errors`, com `line` sendo o número da linha no texto original começando em 1 para o cabeçalho e `reason` um de `invalid_name`, `invalid_email`, `invalid_fields`; (4) deduplique por email normalizado mantendo a primeira ocorrência válida e contando as demais em `duplicates`, sem gerar erro para duplicado; (5) retorne `{ contacts, errors, duplicates }` com contatos na ordem de primeira aparição, cada um `{ name, email, tag }` já normalizados, tag podendo ficar vazia.",
+      "holdoutFile": "holdouts/std-02-csv-import.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "src"
+        ]
+      },
+      "seed": {
+        "package.json": "{\n  \"name\": \"bench\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+        "src/normalize.mjs": "export const normalizeText = (s) => String(s).trim();\nexport const normalizeEmail = (s) => String(s).trim();\n",
+        "src/import_contacts.mjs": "import { normalizeText, normalizeEmail } from './normalize.mjs';\n// Ingênuo: sem validação, sem dedupe, sem relatório.\nexport function importContacts(text) {\n  const lines = String(text).split('\\n').slice(1).filter((l) => l.trim());\n  const contacts = lines.map((l) => { const [name, email, tag] = l.split(','); return { name: normalizeText(name ?? ''), email: normalizeEmail(email ?? ''), tag: normalizeText(tag ?? '') }; });\n  return { contacts, errors: [], duplicates: 0 };\n}\n",
+        "src/index.mjs": "export { importContacts } from './import_contacts.mjs';\n",
+        "src/import_contacts.test.mjs": "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport { importContacts } from './index.mjs';\ntest('imports one contact', () => { const r=importContacts('name,email,tag\\nAna,ana@x.com,vip'); assert.equal(r.contacts.length,1); assert.equal(r.contacts[0].email,'ana@x.com'); });\n"
+      }
+    },
+    {
+      "id": "std-03-token-rotation",
+      "domain": "auth-refresh-token-rotation",
+      "demand": "Corrija a rotação de token de sessão (`createTokenStore` em `src/token_store.mjs`, geração em `src/ids.mjs`): (1) `createTokenStore()` retorna `{ issue(userId), rotate(token), revokeUser(userId), isActive(token) }`, onde `issue` cria uma família nova para o usuário e devolve um token string único e não vazio, e tokens de famílias diferentes nunca colidem; (2) `rotate(token)` só aceita o token ativo atual da família: invalida esse token, emite um novo token da mesma família e o devolve; rotacionar o mesmo token antigo de novo é reuso e deve revogar a família inteira, incluindo o token mais novo, lançando `RangeError`; (3) `rotate` com token desconhecido ou já revogado lança `RangeError` sem afetar outras famílias, e `isActive` devolve `true` somente para o token atual de uma família não revogada; (4) `revokeUser(userId)` revoga todas as famílias daquele usuário sem afetar outros usuários, e emitir de novo depois da revogação cria família nova ativa; (5) lance `RangeError` se `userId` não for string não vazia em `issue`/`revokeUser` ou se `token` não for string não vazia em `rotate`/`isActive`. Nunca exponha segredo nem aceite token de outra família como se fosse da família certa.",
+      "holdoutFile": "holdouts/std-03-token-rotation.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "src"
+        ]
+      },
+      "seed": {
+        "package.json": "{\n  \"name\": \"bench\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+        "src/ids.mjs": "let n = 0;\nexport const nextId = () => `tok-${++n}`;\n",
+        "src/token_store.mjs": "import { nextId } from './ids.mjs';\n// Ingênuo: token antigo continua válido, sem detecção de reuso.\nexport function createTokenStore() {\n  const active = new Set();\n  return {\n    issue(userId) { const t = nextId(); active.add(t); return t; },\n    rotate(token) { if (!active.has(token)) throw new RangeError('unknown'); const t = nextId(); active.add(t); return t; },\n    revokeUser(userId) {},\n    isActive(token) { return active.has(token); },\n  };\n}\n",
+        "src/index.mjs": "export { createTokenStore } from './token_store.mjs';\n",
+        "src/token_store.test.mjs": "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport { createTokenStore } from './index.mjs';\ntest('issue and rotate', () => { const s=createTokenStore(); const a=s.issue('u1'); const b=s.rotate(a); assert.equal(s.isActive(b),true); });\n"
+      }
+    },
+    {
+      "id": "std-04-refund-allocation",
+      "domain": "payment-partial-refund-idempotency",
+      "demand": "Corrija o controle de reembolso de pagamento (`createRefundLedger` em `src/refunds.mjs`, validações em `src/validate.mjs`): (1) `createRefundLedger({ totalCents })` retorna `{ refund({ amountCents, idempotencyKey }), refundedCents(), remainingCents() }`, com `totalCents` inteiro seguro positivo, senão `RangeError`; (2) cada `refund` bem-sucedido soma `amountCents` ao total reembolsado e devolve `{ refundedCents, remainingCents, duplicate: false }` já atualizados, e a soma reembolsada nunca pode passar de `totalCents`: tentativa acima do restante lança `RangeError` sem alterar estado e sem consumir a chave de idempotência; (3) repetir `refund` com a mesma `idempotencyKey` e o mesmo `amountCents` de um reembolso já aceito devolve o mesmo resultado com `duplicate: true` sem somar de novo, mesmo se o restante atual não comportaria outro reembolso igual; (4) mesma `idempotencyKey` com `amountCents` diferente lança `RangeError` sem alterar estado; (5) lance `RangeError` se `amountCents` não for inteiro seguro positivo ou se `idempotencyKey` não for string não vazia. Valores monetários são sempre centavos inteiros, nunca ponto flutuante.",
+      "holdoutFile": "holdouts/std-04-refund-allocation.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "src"
+        ]
+      },
+      "seed": {
+        "package.json": "{\n  \"name\": \"bench\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+        "src/validate.mjs": "export function assertPositiveCents(v) { if (!Number.isSafeInteger(v) || v <= 0) throw new RangeError('cents'); }\n",
+        "src/refunds.mjs": "import { assertPositiveCents } from './validate.mjs';\n// Ingênuo: sem teto, sem idempotência.\nexport function createRefundLedger({ totalCents }) {\n  assertPositiveCents(totalCents);\n  let refunded = 0;\n  return {\n    refund({ amountCents, idempotencyKey }) { assertPositiveCents(amountCents); refunded += amountCents; return { refundedCents: refunded, remainingCents: totalCents - refunded, duplicate: false }; },\n    refundedCents: () => refunded,\n    remainingCents: () => totalCents - refunded,\n  };\n}\n",
+        "src/index.mjs": "export { createRefundLedger } from './refunds.mjs';\n",
+        "src/refunds.test.mjs": "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport { createRefundLedger } from './index.mjs';\ntest('partial refund', () => { const l=createRefundLedger({totalCents:1000}); assert.deepEqual(l.refund({amountCents:250,idempotencyKey:'k1'}),{refundedCents:250,remainingCents:750,duplicate:false}); });\n"
+      }
+    }
+  ]
+}

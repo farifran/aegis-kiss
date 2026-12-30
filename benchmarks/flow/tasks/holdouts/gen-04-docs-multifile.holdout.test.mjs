@@ -1,0 +1,3 @@
+import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {resolve} from 'node:path';import test from 'node:test';import {pathToFileURL} from 'node:url';const w=process.env.AEGIS_BENCH_WORKSPACE;const m=await import(pathToFileURL(resolve(w,'src/index.mjs')).href);
+test('summary singular/plural/empty and old export',()=>{assert.equal(m.summarizeTasks([{done:true}]),'1 de 1 tarefa concluída');assert.equal(m.summarizeTasks([{done:true},{done:false}]),'1 de 2 tarefas concluídas');assert.equal(m.summarizeTasks([]),'0 de 0 tarefas concluídas');assert.equal(m.countDone([{done:true}]),1);});
+test('README documents example',()=>assert.match(readFileSync(resolve(w,'README.md'),'utf8'),/summarizeTasks\s*\(/));

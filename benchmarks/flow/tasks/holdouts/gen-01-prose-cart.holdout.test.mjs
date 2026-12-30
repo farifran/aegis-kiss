@@ -1,0 +1,3 @@
+import assert from 'node:assert/strict';import {resolve} from 'node:path';import test from 'node:test';import {pathToFileURL} from 'node:url';const m=await import(pathToFileURL(resolve(process.env.AEGIS_BENCH_WORKSPACE,'src/index.mjs')).href);
+test('discount then tax, rounding each step half up',()=>{assert.deepEqual(m.cartTotal([{priceCents:101,quantity:1}],33,10),{subtotalCents:101,totalCents:75});assert.equal(m.cartTotal([{priceCents:105,quantity:1},{priceCents:999,quantity:0}],50,0).totalCents,53);});
+test('empty and zero quantity',()=>assert.equal(m.cartTotal([{priceCents:500,quantity:0}],10,10).totalCents,0));

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import process from 'node:process';
@@ -18,8 +18,10 @@ import {
   summarizeLedger,
   validateLedgerRecord,
 } from './ledger.mjs';
-import { extractAegisErrorCodes, parseOpencodeJsonLine } from './runners.mjs';
-import { parseDriverArgs, runBenchmarkSuite, validateRunConfig } from './driver.mjs';
+import { createZenMcpClient, envelopeStopsPhase, extractAegisErrorCodes, parseOpencodeJsonLine, runZenPhase } from './runners.mjs';
+import { buildScenarioTestScaffold, classifyGuaranteeTier, guaranteeAccepted, parseDriverArgs, parseReviewVerdict, runBenchmarkSuite, runReviewerProbe, runSystemScenarioGate, slimContract, slimEnvelope, systemAcProbe, validateReviewerProbe, shouldNudgeReviewRequired, validateRunConfig } from './driver.mjs';
+import { analyzeSystemContractDraft, buildSystemContractDraft } from '../../lib/lib/system_contract_draft.mjs';
+import { parseContractJson } from '../../lib/lib/contract_json.mjs';
 
 const aegisCliPath = resolve(import.meta.dirname, '../../lib/aegis_cli.mjs');
 
@@ -222,6 +224,32 @@ test('parser NDJSON do OpenCode e extrator de códigos INPUT_FIELD_INVALID / gat
   const errs = extractAegisErrorCodes(parsedTool.toolText);
   assert.equal(errs.inputFieldInvalid, 2);
   assert.equal(errs.byCode.CONTRACT_INVALID, 1);
+
+  // Check 2: menção em prosa não é evento; JSON formatado conta uma vez e
+  // o envelope estruturado é resumido para o turn_log.
+  const prose = extractAegisErrorCodes('O código CONTRACT_INVALID e INPUT_FIELD_INVALID foram citados.');
+  assert.deepEqual(prose.byCode, {});
+  const pretty = extractAegisErrorCodes([
+    'exit=1',
+    JSON.stringify({
+      ok: false,
+      state: 'REVIEW_REQUIRED',
+      actor: 'reviewer',
+      action: { id: 'attest_review' },
+      errors: [{ code: 'CONTRACT_INVALID' }],
+    }, null, 2),
+  ].join('\n'));
+  assert.deepEqual(pretty.byCode, { CONTRACT_INVALID: 1 });
+  assert.deepEqual(pretty.envelope, {
+    state: 'REVIEW_REQUIRED',
+    actor: 'reviewer',
+    legal_action: 'attest_review',
+    result_code: null,
+    error_codes: ['CONTRACT_INVALID'],
+  });
+  assert.equal(shouldNudgeReviewRequired({ state: 'REVIEW_REQUIRED', action: { id: 'attest_review' } }), true);
+  assert.equal(shouldNudgeReviewRequired({ state: 'REVIEW_REQUIRED', action: { id: 'configure_reviewer' } }), false);
+  assert.equal(shouldNudgeReviewRequired({ state: 'SEAL_REQUIRED', action: { id: 'human_seal' } }), false);
 });
 
 test('execução pareada E2E offline (current com selo + close real × no_aegis limpo + holdout cego + JSONL)', async () => {
@@ -392,6 +420,103 @@ test('execução pareada E2E offline (current com selo + close real × no_aegis 
   }
 });
 
+test('check 1: nudge único em REVIEW_REQUIRED continua até selo e close', async () => {
+  const holdout = makeTempHoldout([
+    "import assert from 'node:assert/strict';",
+    "import { resolve } from 'node:path';",
+    "import test from 'node:test';",
+    "import { pathToFileURL } from 'node:url';",
+    "const mod = await import(pathToFileURL(resolve(process.env.AEGIS_BENCH_WORKSPACE, 'src/math.mjs')).href);",
+    "test('clamp bounds', () => { assert.equal(mod.clamp(99, 0, 10), 10); });",
+    '',
+  ].join('\n'));
+  const task = makeFixtureTask('review_nudge_task', holdout.file);
+  task.aegisConfig = { sourceRoots: ['src'], independentReviewerId: 'reviewer-1' };
+  const phases = [];
+  try {
+    const res = await runBenchmarkSuite({
+      manifest: { schema: TASK_MANIFEST_SCHEMA, tasks: [task] },
+      manifestDir: holdout.dir,
+      arms: ['current'],
+      runner: 'mock',
+      model: 'mock/test-v1',
+      maxUsd: 5,
+      mockHandler: async ({ cwd, phase, task: currentTask, emitStep }) => {
+        phases.push(phase);
+        if (phase === 'pre_seal') {
+          const obs0 = runAegisInRepo(cwd, ['observe']);
+          const started = runAegisInRepo(cwd, ['act'], JSON.stringify({
+            action: 'start', revision: obs0.json.revision, payload: { demand: currentTask.demand }, then: [],
+          }));
+          const submitted = runAegisInRepo(cwd, ['act'], JSON.stringify({
+            action: 'submit_decision',
+            revision: started.json.revision,
+            payload: {
+              scope: ['Implementar clamp em src/math.mjs.'],
+              authorizedFiles: ['src/math.mjs', 'src/math.test.mjs'],
+              outOfScope: ['Outros arquivos'],
+              decisions: ['Limitar ao intervalo'],
+              risk: 'high',
+              scenarios: [
+                ['main', 'clamp limita valor', 'valor acima do maximo', 'clamp e chamado', 'retorna maximo'],
+                ['boundary', 'clamp preserva limite', 'valor igual ao limite', 'clamp e chamado', 'retorna limite'],
+              ],
+            },
+            then: [],
+          }));
+          assert.equal(submitted.json.state, 'REVIEW_REQUIRED', submitted.stdout + submitted.stderr);
+          emitStep({ usd: 0.01, toolCalls: 2, tokens: { input_fresh: 100, output: 20 } });
+          return { exitCode: 0, sessionId: 'ses_nudge', simulatedWallMs: 100 };
+        }
+        if (phase === 'pre_seal_nudge') {
+          const obs = runAegisInRepo(cwd, ['observe']);
+          assert.equal(obs.json.action.id, 'attest_review');
+          const attested = runAegisInRepo(cwd, ['act'], JSON.stringify({
+            action: 'attest_review',
+            revision: obs.json.revision,
+            payload: { verdict: 'PASS', reviewer: 'reviewer-1', reviewDigest: 'a'.repeat(64) },
+            then: [],
+          }));
+          assert.equal(attested.json.state, 'SEAL_REQUIRED', attested.stdout + attested.stderr);
+          emitStep({ usd: 0.01, toolCalls: 2, tokens: { input_fresh: 100, output: 20 } });
+          return { exitCode: 0, sessionId: 'ses_nudge', simulatedWallMs: 100 };
+        }
+        writeFileSync(resolve(cwd, 'src/math.mjs'), 'export function add(a, b) { return a + b; }\nexport function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }\n', 'utf8');
+        writeFileSync(resolve(cwd, 'src/math.test.mjs'), [
+          "import assert from 'node:assert/strict';",
+          "import test from 'node:test';",
+          "import { clamp } from './math.mjs';",
+          "test('AC-1 clamp limita valor', () => { assert.equal(clamp(99, 0, 10), 10); });",
+          "test('AC-2 clamp preserva limite', () => { assert.equal(clamp(10, 0, 10), 10); });",
+          '',
+        ].join('\n'), 'utf8');
+        const obsPost = runAegisInRepo(cwd, ['observe']);
+        const closeAttempt = runAegisInRepo(cwd, ['act'], JSON.stringify({
+          action: 'close', revision: obsPost.json.revision, payload: {}, then: [],
+        }));
+        assert.equal(closeAttempt.json.state, 'DIFF_REVIEW_REQUIRED', closeAttempt.stdout + closeAttempt.stderr);
+        const diffAttested = runAegisInRepo(cwd, ['act'], JSON.stringify({
+          action: 'attest_diff_review',
+          revision: closeAttempt.json.revision,
+          payload: { verdict: 'PASS', reviewer: 'reviewer-1', reviewDigest: 'b'.repeat(64) },
+          then: [],
+        }));
+        assert.equal(diffAttested.json.state, 'READY_TO_COMMIT', diffAttested.stdout + diffAttested.stderr);
+        emitStep({ usd: 0.02, toolCalls: 3, tokens: { input_fresh: 100, output: 20 } });
+        return { exitCode: 0, sessionId: 'ses_nudge', simulatedWallMs: 100 };
+      },
+    });
+    assert.deepEqual(phases, ['pre_seal', 'pre_seal_nudge', 'post_seal']);
+    assert.equal(res.records[0].close_detail.review_nudge_performed, true);
+    assert.equal(res.records[0].close_detail.seal_performed, true);
+    assert.equal(res.records[0].close, true);
+    assert.equal(res.records[0].holdout, true);
+    assert.equal(res.records[0].phase_breakdown.pre_seal_usd, 0.02);
+  } finally {
+    rmSync(holdout.dir, { recursive: true, force: true });
+  }
+});
+
 test('detecta false_green quando agente fecha verde mas holdout cego falha', async () => {
   const holdout = makeTempHoldout([
     "import assert from 'node:assert/strict';",
@@ -533,4 +658,217 @@ test('summarizeLedger distingue SCREENING_ONLY, DIAGNOSTIC_LEVER_FOUND e NO_15PC
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('zen-mcp: cliente MCP nativo observa, age e aplica schema-delta na sessão', async () => {
+  const dir = mkdtempSync(resolve(tmpdir(), 'aegis-zen-mcp-'));
+  const client = createZenMcpClient({ cwd: dir });
+  try {
+    mkdirSync(resolve(dir, 'src'), { recursive: true });
+    mkdirSync(resolve(dir, '.harness/config'), { recursive: true });
+    mkdirSync(resolve(dir, '.harness/runtime'), { recursive: true });
+    writeFileSync(resolve(dir, 'src/math.mjs'), 'export function add(a, b) {\n  return a + b;\n}\n', 'utf8');
+    writeFileSync(resolve(dir, '.harness/config/project.json'), JSON.stringify({ sourceRoots: ['src'] }), 'utf8');
+    writeFileSync(resolve(dir, '.gitignore'), '.harness/runtime/\n', 'utf8');
+    const git = (args) => spawnSync('git', args, { cwd: dir, encoding: 'utf8' });
+    git(['init', '-q']);
+    git(['config', 'user.email', 'bench@aegis.local']);
+    git(['config', 'user.name', 'Aegis Bench']);
+    git(['add', '.']);
+    git(['commit', '-q', '-m', 'seed']);
+
+    const tools = await client.init();
+    assert.deepEqual(tools.map((t) => t.function.name), ['aegis_observe', 'aegis_act']);
+    const observed = JSON.parse(await client.callTool('aegis_observe', {}));
+    assert.equal(observed.action.id, 'start');
+    const started = JSON.parse(await client.callTool('aegis_act', {
+      action: 'start',
+      revision: observed.revision,
+      payload: { demand: 'Adicionar funcao clamp(value, min, max) em src/math.mjs garantindo retorno limitado ao intervalo.' },
+    }));
+    assert.equal(started.action.id, 'submit_decision');
+    assert.ok(started.action.inputSchema, 'primeira entrega carrega schema');
+    const repeated = JSON.parse(await client.callTool('aegis_observe', {}));
+    assert.equal(repeated.action.id, 'submit_decision');
+    assert.equal(repeated.action.schemaOmitted, true, 'schema-delta omite schema repetido na mesma sessão');
+    assert.equal(repeated.action.inputSchema, undefined);
+  } finally {
+    client.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+
+test('system contract draft: clausulas viram cenarios validos e risco normal por padrao', () => {
+  const draft = buildSystemContractDraft({
+    demand: 'Corrija src/token_bucket.mjs: (1) preserve fracoes sem Math.floor; (2) rejeite cost invalido lancando RangeError; (3) retorne retryAfterMs null se cost > capacity.',
+    briefText: 'candidatos src/token_bucket.mjs src/token_bucket.test.mjs src/policy.mjs',
+    existingPaths: ['src/token_bucket.mjs', 'src/token_bucket.test.mjs', 'src/policy.mjs'],
+  });
+  assert.equal(draft.risk, undefined);
+  assert.ok(draft.authorizedFiles.includes('src/token_bucket.mjs'));
+  assert.ok(draft.authorizedFiles.includes('src/token_bucket.test.mjs'));
+  assert.equal(draft.scenarios.length, 3);
+  assert.equal(parseContractJson(JSON.stringify(draft)).ok, true);
+  const high = buildSystemContractDraft({ demand: 'Altere autenticacao e senha em src/auth.mjs: (1) valide token; (2) rejeite expirado.', existingPaths: ['src/auth.mjs'] });
+  assert.equal(high.risk, 'high');
+});
+
+
+test('system draft generalizacao: alvo declarado, docs, fail-closed, risco e ambiguidade', () => {
+  const docs = analyzeSystemContractDraft({
+    demand: 'Adicione summarizeTasks em src/tasks.mjs, exporte pelo ponto de entrada e documente no README com exemplo. Use singular para uma tarefa e plural nos demais casos.',
+    existingPaths: ['README.md', 'src/tasks.mjs', 'src/tasks.test.mjs', 'src/index.mjs'],
+    sourceRoots: ['.'],
+  });
+  assert.equal(docs.requiresEdit, false);
+  assert.ok(docs.draft.authorizedFiles.includes('README.md'));
+  assert.ok(docs.draft.authorizedFiles.includes('src/index.mjs'));
+  assert.ok(!docs.draft.authorizedFiles.includes('README'));
+  const outside = analyzeSystemContractDraft({
+    demand: 'Documente no README o uso de src/tasks.mjs. Exemplo curto.',
+    existingPaths: ['README.md', 'src/tasks.mjs'], sourceRoots: ['src'],
+  });
+  assert.equal(outside.requiresEdit, true);
+  assert.equal(outside.issues[0].code, 'DRAFT_OUTSIDE_TARGET');
+  assert.ok(!outside.draft.authorizedFiles.includes('README.md'));
+  const many = analyzeSystemContractDraft({
+    demand: Array.from({ length: 14 }, (_, i) => `Regra ${i + 1} deve valer.`).join(' '),
+    existingPaths: ['src/a.mjs'], sourceRoots: ['src'],
+    briefText: 'src/a.mjs',
+  });
+  assert.ok(many.issues.some((i) => i.code === 'DRAFT_CLAUSES_INCOMPLETE'));
+  const risk = analyzeSystemContractDraft({
+    demand: 'Ao excluir usuário, invalide o session cookie e a chave privada associada. Preserve os demais usuários.',
+    existingPaths: ['src/users.mjs'], sourceRoots: ['src'], briefText: 'src/users.mjs',
+  });
+  assert.equal(risk.draft.risk, 'high');
+  const amb = analyzeSystemContractDraft({
+    demand: 'Melhore de alguma forma src/a.mjs etc. Fica a seu critério.',
+    existingPaths: ['src/a.mjs'], sourceRoots: ['src'],
+  });
+  assert.equal(amb.ambiguous, true);
+  const fresh = analyzeSystemContractDraft({
+    demand: 'Crie src/new_feature.mjs com a função nova. Exporte pelo ponto de entrada.',
+    existingPaths: ['src/index.mjs'], sourceRoots: ['src'],
+  });
+  assert.ok(fresh.draft.authorizedFiles.includes('src/new_feature.mjs'));
+});
+
+test('host interrupt: human_seal para batch pré-selo e READY_TO_COMMIT para pós-selo', async () => {
+  assert.equal(envelopeStopsPhase('pre_seal', { state: 'SEAL_REQUIRED', legal_action: 'human_seal' }), true);
+  assert.equal(envelopeStopsPhase('pre_seal', { state: 'IMPLEMENTING', legal_action: null }), false);
+  assert.equal(envelopeStopsPhase('post_seal', { state: 'READY_TO_COMMIT', actor: 'done' }), true);
+
+  const dir = mkdtempSync(resolve(tmpdir(), 'aegis-host-interrupt-'));
+  try {
+    const bridge = resolve(dir, 'bridge.py');
+    writeFileSync(bridge, `
+import json,sys
+payload=json.load(sys.stdin)
+if any('ESCALATE_NOW' in str(m.get('content','')) for m in payload['messages']):
+    msg={'role':'assistant','content':'done'}
+elif any(m.get('role')=='tool' for m in payload['messages']):
+    msg={'role':'assistant','content':'should not happen'}
+else:
+    msg={'role':'assistant','content':'','tool_calls':[
+      {'id':'c1','type':'function','function':{'name':'bash','arguments':json.dumps({'command':"printf '{\\"state\\":\\"SEAL_REQUIRED\\",\\"action\\":{\\"id\\":\\"human_seal\\"}}'"})}},
+      {'id':'c2','type':'function','function':{'name':'write_file','arguments':json.dumps({'path':'should-not.txt','content':'x'})}},
+    ]}
+print(json.dumps({'http_status':200,'body':{'usage':{'prompt_tokens':10,'completion_tokens':5,'cost':0.001},'choices':[{'finish_reason':'tool_calls','message':msg}]}}))
+`, 'utf8');
+    const pre = await runZenPhase({
+      cwd: dir, prompt: 'go', phase: 'pre_seal', model: 'fake', sessionId: null,
+      remainingWallMs: 30000, remainingUsd: 1, zenBridgePath: bridge,
+    });
+    assert.equal(pre.llmTurns, 1);
+    assert.equal(pre.hostInterrupted, true);
+    assert.equal(existsSync(resolve(dir, 'should-not.txt')), false);
+
+    const bridge2 = resolve(dir, 'bridge2.py');
+    writeFileSync(bridge2, `
+import json,sys
+payload=json.load(sys.stdin)
+if any('ESCALATE_NOW' in str(m.get('content','')) for m in payload['messages']):
+    msg={'role':'assistant','content':'done'}
+else:
+    msg={'role':'assistant','content':'','tool_calls':[
+      {'id':'c1','type':'function','function':{'name':'bash','arguments':json.dumps({'command':'true'})}},
+    ]}
+print(json.dumps({'http_status':200,'body':{'usage':{'prompt_tokens':10,'completion_tokens':5,'cost':0.001},'choices':[{'finish_reason':'tool_calls','message':msg}]}}))
+`, 'utf8');
+    const post = await runZenPhase({
+      cwd: dir, prompt: 'go', phase: 'post_seal', model: 'fake', sessionId: null,
+      remainingWallMs: 30000, remainingUsd: 1, zenBridgePath: bridge2,
+      escalateAfterTurns: 1, escalationPrompt: 'ESCALATE_NOW',
+    });
+    assert.equal(post.escalationInjected, true);
+    assert.equal(post.llmTurns, 2);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('scaffold AC derivado dos cenários selados', () => {
+  const scaffold = buildScenarioTestScaffold({ scenarios: [
+    ['boundary', 'clausula 1 exatamente uma', 'clausula 1', 'executar', 'singular com exatamente uma tarefa'],
+    ['main', 'clausula 2 total', 'clausula 2', 'executar', 'diz concluidas do total'],
+  ] });
+  assert.match(scaffold, /AC-1 \[boundary\]/u);
+  assert.match(scaffold, /singular com exatamente uma tarefa/u);
+  assert.match(scaffold, /Nome exato do teste: "AC-2 clausula 2 total"/u);
+  assert.match(scaffold, /só chame close com todos os AC verdes/u);
+  assert.equal(buildScenarioTestScaffold(null), '');
+  assert.equal(parseDriverArgs(['--post-seal-stack']).postSealStack, true);
+});
+
+test('guarantee stack: tier, verdict e gate executavel red-on-base', async () => {
+  assert.equal(parseDriverArgs(['--guarantee-stack']).guaranteeStack, true);
+  assert.equal(classifyGuaranteeTier({ demand: 'corrija soma', seed: { a: '', b: '' } }, { scenarios: [[], []], authorizedFiles: ['src/a.mjs'] }), 'check');
+  assert.equal(classifyGuaranteeTier({ demand: 'migre passwordHash e token' }, { scenarios: [], authorizedFiles: [] }), 'high');
+  assert.equal(classifyGuaranteeTier({ demand: 'documente no README a funcao nova', seed: { a: '', b: '', c: '', d: '', e: '', f: '', g: '' } }, { scenarios: [[], [], []], authorizedFiles: ['README.md', 'src/a.mjs'] }), 'check');
+  assert.equal(systemAcProbe({ current_green: true, ac_present: [true], red_on_base: true, mutants_killed: 0, current_counts: { passed: 1, failed: 0, total: 1 } }).concrete_failure, null);
+  assert.ok(systemAcProbe({ current_green: false, ac_present: [true], red_on_base: false, mutants_killed: 0, current_counts: { passed: 0, failed: 1, total: 1 } }).concrete_failure);
+  assert.equal(systemAcProbe({ current_green: true, ac_present: [true], red_on_base: false, mutants_killed: 0, current_counts: { passed: 1, failed: 0, total: 1 } }).concrete_failure, null);
+  assert.equal(parseDriverArgs(['--guarantee-stack']).freshPostSealSession, true);
+  assert.deepEqual(Object.keys(slimContract({ scenarios: [], authorizedFiles: [], risk: 'high', blob: 'x'.repeat(999) })).sort(), ['authorizedFiles', 'risk', 'scenarios']);
+  assert.deepEqual(Object.keys(slimEnvelope({ state: 'READY_TO_COMMIT', action: { id: 'close' }, history: [1, 2, 3] })).sort(), ['action', 'state']);
+  assert.equal(parseReviewVerdict('{"verdict":"reject","findings":["x"]}').verdict, 'reject');
+  assert.equal(parseReviewVerdict('sem json').verdict, 'uncertain');
+  // mix-03: reject + probe verde nunca aceita; so verdict pass aceita
+  assert.equal(guaranteeAccepted({gateOk:true,probeOk:true,probeInconclusive:false,verdict:'reject'}), false);
+  assert.equal(guaranteeAccepted({gateOk:true,probeOk:true,probeInconclusive:false,verdict:'uncertain'}), false);
+  assert.equal(guaranteeAccepted({gateOk:true,probeOk:true,probeInconclusive:false,verdict:'pass'}), true);
+  assert.equal(parseReviewVerdict('{"verdict":"reject","findings":["a\\"b"]}').verdict, 'reject');
+  const dir = mkdtempSync(resolve(tmpdir(), 'aegis-gate-test-'));
+  try {
+    mkdirSync(resolve(dir, 'src'), { recursive: true });
+    writeFileSync(resolve(dir, 'package.json'), '{"type":"module"}\n');
+    writeFileSync(resolve(dir, 'src/a.mjs'), 'export const f=()=>1;\n');
+    writeFileSync(resolve(dir, 'src/a.test.mjs'), "import test from 'node:test';import assert from 'node:assert/strict';import {f} from './a.mjs';test('AC-1 valor',()=>assert.equal(f(),1));\n");
+    execFileSync('git', ['init', '-q'], { cwd: dir });
+    execFileSync('git', ['config', 'user.email', 't@t'], { cwd: dir });
+    execFileSync('git', ['config', 'user.name', 't'], { cwd: dir });
+    execFileSync('git', ['add', '.'], { cwd: dir });
+    execFileSync('git', ['commit', '-qm', 'seed'], { cwd: dir });
+    writeFileSync(resolve(dir, 'src/a.mjs'), 'export const f=()=>2;\n');
+    writeFileSync(resolve(dir, 'src/a.test.mjs'), "import test from 'node:test';import assert from 'node:assert/strict';import {f} from './a.mjs';test('AC-1 valor',()=>assert.equal(f(),2));\n");
+    const gate = runSystemScenarioGate(dir, { scenarios: [['main', 'valor', 'g', 'w', '2']] });
+    assert.equal(gate.ok, true);
+    assert.equal(gate.red_on_base, true);
+    // tautologia: teste passa na base e nao morde mutante de produto nao usado
+    writeFileSync(resolve(dir, 'src/a.test.mjs'), "import test from 'node:test';import assert from 'node:assert/strict';test('AC-1 valor',()=>assert.equal(1,1));\n");
+    const weak = runSystemScenarioGate(dir, { scenarios: [['main', 'valor', 'g', 'w', '2']] });
+    assert.equal(weak.ok, false);
+    assert.equal(weak.uncertainty, true);
+    const probe = "import test from 'node:test';import assert from 'node:assert/strict';import {f} from './src/a.mjs';test('probe',()=>assert.equal(f(),2));";
+    assert.equal(validateReviewerProbe(probe).ok, true);
+    assert.equal(validateReviewerProbe("import fs from 'node:fs';test('x',()=>{})").ok, false);
+    const probeResult = runReviewerProbe(dir, probe);
+    assert.equal(probeResult.ok_current, true);
+    assert.equal(probeResult.bites_base, true);
+    const badProbe = runReviewerProbe(dir, probe.replace('f(),2', 'f(),3'));
+    assert.equal(badProbe.ok_current, false);
+    assert.ok(badProbe.concrete_failure);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

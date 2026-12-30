@@ -1,0 +1,140 @@
+{
+  "schema": "aegis.flow_tasks.v1",
+  "id": "fresh-guarantee-v1",
+  "description": "Conjunto fresco inédito (n=6) para garantia: divisão monetária, paginação por cursor, precedência de feature flag, backoff com teto, slug Unicode e expiração de reserva; demandas em PT alternando prosa e cláusulas numeradas, holdouts comportamentais cegos.",
+  "tasks": [
+    {
+      "id": "fresh-01-money-split",
+      "domain": "money-split-largest-remainder",
+      "demand": "Corrija a divisão de valores monetários em centavos (`splitMoney` em `src/money_split.mjs`, com validações em `src/validate.mjs`): (1) `splitMoney(totalCents, participants)` recebe `participants` como lista de `{ id, weight }` e retorna lista de `{ id, cents }` na mesma ordem de entrada, com `cents` inteiros cuja soma é exatamente `totalCents`; (2) a distribuição usa o método do maior resto: cada participante recebe primeiro o piso da sua cota proporcional ao peso e os centavos restantes vão, um a um, para os maiores restos fracionários, com empate resolvido pela ordem de entrada (quem aparece antes recebe antes); (3) peso zero recebe sempre zero centavos, e total negativo (estorno) é dividido simetricamente ao positivo correspondente, isto é, dividir `-100` produz os negativos de dividir `100`; (4) lista vazia com total zero retorna `[]`, e pesos todos zero com total zero retornam zero para todos; (5) lance `RangeError` para `totalCents` não inteiro seguro, participante com `id` vazio ou duplicado, peso negativo, não finito ou não numérico, lista vazia com total diferente de zero, ou pesos todos zero com total diferente de zero.",
+      "holdoutFile": "holdouts/fresh-01-money-split.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "src"
+        ]
+      },
+      "seed": {
+        "package.json": "{\n  \"name\": \"money-split-bench\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+        "src/validate.mjs": "export function assertSplitInput(totalCents, participants) {\n  if (!Array.isArray(participants)) throw new RangeError('participants_must_be_array');\n  void totalCents;\n}\n",
+        "src/money_split.mjs": "import { assertSplitInput } from './validate.mjs';\n\n// Divisão ingênua: arredonda cada cota isoladamente, sem fechar a soma.\nexport function splitMoney(totalCents, participants) {\n  assertSplitInput(totalCents, participants);\n  const totalWeight = participants.reduce((sum, p) => sum + p.weight, 0);\n  return participants.map((p) => ({\n    id: p.id,\n    cents: Math.round((totalCents * p.weight) / totalWeight),\n  }));\n}\n",
+        "src/index.mjs": "export { splitMoney } from './money_split.mjs';\nexport { assertSplitInput } from './validate.mjs';\n",
+        "src/money_split.test.mjs": "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport { splitMoney } from './index.mjs';\n\ntest('splits evenly between two participants', () => {\n  assert.deepEqual(\n    splitMoney(100, [{ id: 'ana', weight: 1 }, { id: 'bia', weight: 1 }]),\n    [{ id: 'ana', cents: 50 }, { id: 'bia', cents: 50 }],\n  );\n});\n\ntest('splits proportionally when weights divide exactly', () => {\n  assert.deepEqual(\n    splitMoney(90, [{ id: 'ana', weight: 2 }, { id: 'bia', weight: 1 }]),\n    [{ id: 'ana', cents: 60 }, { id: 'bia', cents: 30 }],\n  );\n});\n"
+      }
+    },
+    {
+      "id": "fresh-02-cursor-pagination",
+      "domain": "keyset-cursor-pagination",
+      "demand": "A listagem paginada (`paginate` em `src/pagination.mjs`, com o cursor em `src/cursor.mjs`) está pulando e repetindo itens quando a coleção muda entre uma página e outra, e precisa virar paginação por chave. Os itens têm `id` textual não vazio e único e `createdAt` numérico finito, podem chegar em qualquer ordem e a lista de entrada não pode ser modificada; a ordem de leitura é `createdAt` decrescente, com empate resolvido por `id` crescente, para a ordem ser totalmente determinística. `paginate(items, { cursor, limit })` usa `limit` padrão 20, aceita apenas inteiro entre 1 e 100 e retorna `{ items, nextCursor }`, onde `nextCursor` é uma string opaca para a próxima página ou `null` quando não há mais itens, inclusive quando a página termina exatamente no fim da coleção. Sem cursor, ou com cursor `null`, a leitura começa do início; com um cursor devolvido antes, ela continua estritamente depois da chave daquele item, mesmo que esse item tenha sido removido da coleção nesse meio-tempo, e itens novos inseridos antes dessa chave não podem reaparecer nem deslocar a página seguinte. Cursor malformado, `limit` inválido, `id` vazio ou duplicado e `createdAt` não finito devem lançar `RangeError`, e coleção vazia retorna página vazia com `nextCursor` nulo.",
+      "holdoutFile": "holdouts/fresh-02-cursor-pagination.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "src"
+        ]
+      },
+      "seed": {
+        "package.json": "{\n  \"name\": \"cursor-pagination-bench\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+        "src/cursor.mjs": "// Cursor ingênuo baseado em posição (offset) na lista ordenada.\nexport function encodeCursor(item, index) {\n  void item;\n  return String(index);\n}\n\nexport function decodeCursor(cursor) {\n  return Number(cursor);\n}\n",
+        "src/pagination.mjs": "import { decodeCursor, encodeCursor } from './cursor.mjs';\n\nexport function paginate(items, options = {}) {\n  const limit = options.limit ?? 20;\n  const sorted = [...items].sort((a, b) => b.createdAt - a.createdAt);\n  const start = options.cursor == null ? 0 : decodeCursor(options.cursor) + 1;\n  const page = sorted.slice(start, start + limit);\n  const hasMore = start + limit < sorted.length;\n  return {\n    items: page,\n    nextCursor: hasMore ? encodeCursor(page[page.length - 1], start + limit - 1) : null,\n  };\n}\n",
+        "src/index.mjs": "export { paginate } from './pagination.mjs';\nexport { encodeCursor, decodeCursor } from './cursor.mjs';\n",
+        "src/pagination.test.mjs": "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport { paginate } from './index.mjs';\n\nconst items = [\n  { id: 'a', createdAt: 100 },\n  { id: 'b', createdAt: 300 },\n  { id: 'c', createdAt: 200 },\n];\n\ntest('first page is newest first', () => {\n  const page = paginate(items, { limit: 2 });\n  assert.deepEqual(page.items.map((i) => i.id), ['b', 'c']);\n  assert.equal(typeof page.nextCursor, 'string');\n});\n\ntest('second page returns the remainder and ends', () => {\n  const first = paginate(items, { limit: 2 });\n  const second = paginate(items, { limit: 2, cursor: first.nextCursor });\n  assert.deepEqual(second.items.map((i) => i.id), ['a']);\n  assert.equal(second.nextCursor, null);\n});\n\ntest('empty collection returns empty page', () => {\n  assert.deepEqual(paginate([], { limit: 5 }), { items: [], nextCursor: null });\n});\n"
+      }
+    },
+    {
+      "id": "fresh-03-feature-flag",
+      "domain": "feature-flag-precedence",
+      "demand": "Implemente a precedência completa de avaliação de feature flags (`evaluateFlag` em `src/feature_flags.mjs`, regras em `src/rules.mjs`, rollout em `src/rollout.mjs`), retornando sempre `{ value, source, ruleId }` com `ruleId` nulo exceto quando a fonte for uma regra: (1) a ordem de precedência é: `killSwitch` ligado força `false` com fonte `'kill-switch'` acima de tudo; depois override explícito do usuário (`userOverrides[context.userId]`, fonte `'user-override'`); depois override de segmento (`segmentOverrides`, fonte `'segment-override'`), vencendo o primeiro segmento de `context.segments` que tiver override; depois a primeira regra de `rules` cujas condições casarem (fonte `'rule'`, `ruleId` igual ao `id` da regra ou nulo se ela não tiver `id`); depois o rollout percentual (fonte `'rollout'`); por fim `default` (fonte `'default'`); (2) condições de regra (`rule.when`) são um objeto de atributos: todas precisam casar com `context.attributes`, valor em lista casa se o atributo for qualquer um dos valores, atributo ausente não casa, e regra sem condições casa qualquer contexto; (3) o rollout só se aplica quando `percentage` está presente e há `context.userId`: o mesmo usuário e a mesma flag sempre caem no mesmo lado, `percentage: 0` nunca habilita e `percentage: 100` sempre habilita; sem `userId`, cai para o `default`; (4) lance `RangeError` para flag sem `key` não vazia, `default` não booleano, `percentage` fora de `[0, 100]`, override ou valor de regra não booleano, e não modifique nem a flag nem o contexto recebidos.",
+      "holdoutFile": "holdouts/fresh-03-feature-flag.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "src"
+        ]
+      },
+      "seed": {
+        "package.json": "{\n  \"name\": \"feature-flag-bench\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+        "src/rules.mjs": "export function matchesRule(rule, attributes = {}) {\n  return Object.entries(rule.when ?? {}).every(\n    ([key, expected]) => attributes[key] === expected,\n  );\n}\n",
+        "src/rollout.mjs": "export function rolloutBucket(flagKey, userId) {\n  const text = `${flagKey}:${userId}`;\n  let hash = 0;\n  for (const ch of text) hash = (hash * 31 + ch.codePointAt(0)) >>> 0;\n  return hash % 100;\n}\n",
+        "src/feature_flags.mjs": "// Avaliação parcial: só conhece override de usuário e o padrão.\nexport function evaluateFlag(flag, context = {}) {\n  if (context.userId && flag.userOverrides\n      && Object.hasOwn(flag.userOverrides, context.userId)) {\n    return { value: flag.userOverrides[context.userId], source: 'user-override', ruleId: null };\n  }\n  return { value: flag.default, source: 'default', ruleId: null };\n}\n",
+        "src/index.mjs": "export { evaluateFlag } from './feature_flags.mjs';\nexport { matchesRule } from './rules.mjs';\nexport { rolloutBucket } from './rollout.mjs';\n",
+        "src/feature_flags.test.mjs": "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport { evaluateFlag } from './index.mjs';\n\ntest('falls back to default without overrides', () => {\n  assert.deepEqual(\n    evaluateFlag({ key: 'novo-checkout', default: true }, { userId: 'u1' }),\n    { value: true, source: 'default', ruleId: null },\n  );\n});\n\ntest('explicit user override wins over default', () => {\n  assert.deepEqual(\n    evaluateFlag(\n      { key: 'novo-checkout', default: true, userOverrides: { u1: false } },\n      { userId: 'u1' },\n    ),\n    { value: false, source: 'user-override', ruleId: null },\n  );\n});\n"
+      }
+    },
+    {
+      "id": "fresh-04-retry-backoff",
+      "domain": "retry-backoff-hard-cap",
+      "demand": "O cálculo de espera entre tentativas (`nextRetryDelay` e `retrySchedule` em `src/retry.mjs`, validações em `src/backoff.mjs`) precisa respeitar um teto rígido: nenhuma espera, por qualquer combinação de fatores, pode passar de `maxMs`. A tentativa é contada a partir de 1 para a primeira nova tentativa, e a espera base cresce exponencialmente a partir de `baseMs` multiplicando por `factor` (padrão 2) a cada tentativa seguinte, já limitada ao teto. Quando `jitterMs` é maior que zero, soma-se um extra de `Math.floor(random() * jitterMs)`, com `random` injetável retornando valor em `[0, 1)`, e mesmo com esse extra o teto continua valendo; sem jitter, `random` não é consultado. Se o servidor mandar uma dica `retryAfterMs`, ela funciona como piso da espera — vale o maior entre a espera calculada e a dica — mas também sem furar o teto. `retrySchedule(count, options)` devolve a lista das esperas das tentativas `1` até `count`, consultando `random` uma vez por tentativa quando há jitter. Valores inválidos lançam `RangeError`: tentativa ou `count` não inteiros ou fora do intervalo válido, `baseMs` e `maxMs` não positivos ou não finitos, `factor` menor que 1, `jitterMs` ou `retryAfterMs` negativos, e `random` retornando fora de `[0, 1)`. Tentativas muito grandes não podem produzir `Infinity`: o resultado satura no teto.",
+      "holdoutFile": "holdouts/fresh-04-retry-backoff.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "src"
+        ]
+      },
+      "seed": {
+        "package.json": "{\n  \"name\": \"retry-backoff-bench\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+        "src/backoff.mjs": "export function assertBackoffOptions(options) {\n  if (!options || typeof options.baseMs !== 'number') {\n    throw new RangeError('invalid_base_ms');\n  }\n}\n",
+        "src/retry.mjs": "import { assertBackoffOptions } from './backoff.mjs';\n\n// Espera exponencial ingênua, sem teto, jitter ou dica do servidor.\nexport function nextRetryDelay(options) {\n  assertBackoffOptions(options);\n  const { attempt, baseMs, factor = 2 } = options;\n  return baseMs * factor ** (attempt - 1);\n}\n\nexport function retrySchedule(count, options) {\n  return Array.from({ length: count }, (_, i) => (\n    nextRetryDelay({ ...options, attempt: i + 1 })\n  ));\n}\n",
+        "src/index.mjs": "export { nextRetryDelay, retrySchedule } from './retry.mjs';\nexport { assertBackoffOptions } from './backoff.mjs';\n",
+        "src/retry.test.mjs": "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport { nextRetryDelay, retrySchedule } from './index.mjs';\n\ntest('first retry waits baseMs', () => {\n  assert.equal(nextRetryDelay({ attempt: 1, baseMs: 100, maxMs: 10_000 }), 100);\n});\n\ntest('constant factor keeps the same delay', () => {\n  assert.deepEqual(\n    retrySchedule(3, { baseMs: 250, maxMs: 10_000, factor: 1 }),\n    [250, 250, 250],\n  );\n});\n"
+      }
+    },
+    {
+      "id": "fresh-05-unicode-slug",
+      "domain": "unicode-slugify",
+      "demand": "Corrija a geração de slugs (`slugify` em `src/slug.mjs`, transliteração em `src/transliterate.mjs`): (1) normalize o texto em Unicode (NFKD), remova marcas combinantes e passe para minúsculas, de modo que letras acentuadas virem sua letra base (`ç` vira `c`, `ã` vira `a`, `İ` vira `i`); (2) translitere também as letras que não se decompõem: `ß` para `ss`, `æ` para `ae`, `œ` para `oe`, `ø` para `o`, `đ` e `ð` para `d`, `ł` para `l` e `þ` para `th`, em qualquer caixa; (3) qualquer sequência de caracteres fora de `[a-z0-9]` vira um único `-`, sem hífen no início nem no fim, e dígitos são preservados; (4) se nada aproveitável restar (texto vazio, só pontuação, emoji ou escrita sem transliteração), use `options.fallback` (padrão `'untitled'`), que também passa pela mesma slugificação, e se o fallback também não gerar nada, use `'untitled'`; (5) `options.maxLength`, quando presente, limita o tamanho final sem terminar em hífen: se o corte cair no meio de uma palavra e houver um hífen dentro do trecho cortado, volte até esse hífen; palavra única maior que o limite é cortada no limite; (6) texto que não é string lança `TypeError` e `maxLength` que não é inteiro maior ou igual a 1 lança `RangeError`.",
+      "holdoutFile": "holdouts/fresh-05-unicode-slug.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "src"
+        ]
+      },
+      "seed": {
+        "package.json": "{\n  \"name\": \"unicode-slug-bench\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+        "src/transliterate.mjs": "// Transliteração ingênua: descarta tudo que não é ASCII.\nexport function transliterate(text) {\n  return text.replace(/[^\\x00-\\x7F]/gu, '');\n}\n",
+        "src/slug.mjs": "import { transliterate } from './transliterate.mjs';\n\nexport function slugify(text, options = {}) {\n  void options;\n  return transliterate(String(text).toLowerCase())\n    .replace(/[^a-z0-9]+/gu, '-')\n    .replace(/^-+|-+$/gu, '');\n}\n",
+        "src/index.mjs": "export { slugify } from './slug.mjs';\nexport { transliterate } from './transliterate.mjs';\n",
+        "src/slug.test.mjs": "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport { slugify } from './index.mjs';\n\ntest('lowercases and hyphenates spaces', () => {\n  assert.equal(slugify('Hello World'), 'hello-world');\n});\n\ntest('collapses repeated separators and trims hyphens', () => {\n  assert.equal(slugify('  um -- dois__tres  '), 'um-dois-tres');\n});\n"
+      }
+    },
+    {
+      "id": "fresh-06-reservation-expiry",
+      "domain": "reservation-hold-expiry",
+      "demand": "A loja de reservas (`createReservationStore` em `src/reservations.mjs`, expiração em `src/expiry.mjs`) precisa expirar holds de verdade. A loja é criada com `{ ttlMs }` positivo e finito, e todos os métodos recebem o instante atual `now` explicitamente, sem ler relógio interno: `reserve(id, resourceId, now)` cria uma reserva `held` com `createdAt` igual a `now` e `expiresAt` igual a `now + ttlMs`, retornando `{ ok: true, reservation }` com a foto da reserva (`id`, `resourceId`, `status`, `createdAt`, `expiresAt`). Uma reserva `held` está ativa enquanto `now < expiresAt` e expira exatamente em `expiresAt`: a partir daí seu status é `expired`, o recurso fica livre para outra reserva e o mesmo `id` pode ser reutilizado, o mesmo valendo após cancelamento. Enquanto houver reserva ativa (`held` não expirada ou `confirmed`) para um recurso, outra tentativa para o mesmo recurso retorna `{ ok: false, reason: 'conflict', conflictingId }`, e reutilizar um `id` ainda ativo retorna `{ ok: false, reason: 'duplicate-id' }`, sem alterar o estado. `confirm(id, now)` só confirma reserva `held` não expirada, que passa a `confirmed` com `expiresAt` nulo e não expira mais; confirmar de novo é idempotente, e confirmar expirada, cancelada ou inexistente retorna `{ ok: false, reason }` com `reason` igual a `'expired'`, `'cancelled'` ou `'not-found'`, respectivamente. `cancel(id, now)` cancela reserva `held` ou `confirmed` liberando o recurso, é idempotente para já cancelada, e retorna os mesmos motivos de falha para expirada ou inexistente. `get(id, now)` retorna a foto atual da reserva, já refletindo expiração, ou `null` se o `id` nunca existiu; `listActive(resourceId, now)` lista as fotos ativas daquele recurso ordenadas por `createdAt` e depois `id`. Expiração é definitiva: depois de observada expirada, uma consulta com `now` anterior não a ressuscita. Fotos retornadas são cópias, mexer nelas não altera a loja, e `ttlMs` inválido, `id` ou `resourceId` vazios e `now` não finito lançam `RangeError`.",
+      "holdoutFile": "holdouts/fresh-06-reservation-expiry.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "src"
+        ]
+      },
+      "seed": {
+        "package.json": "{\n  \"name\": \"reservation-expiry-bench\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+        "src/expiry.mjs": "export function isExpired(reservation, now) {\n  return reservation.expiresAt !== null && now > reservation.expiresAt;\n}\n",
+        "src/reservations.mjs": "// Loja ingênua: registra holds mas nunca expira nada.\nexport function createReservationStore({ ttlMs }) {\n  const byId = new Map();\n  const snapshot = (r) => ({ ...r });\n\n  return {\n    reserve(id, resourceId, now) {\n      if (byId.has(id)) return { ok: false, reason: 'duplicate-id' };\n      for (const r of byId.values()) {\n        if (r.resourceId === resourceId && (r.status === 'held' || r.status === 'confirmed')) {\n          return { ok: false, reason: 'conflict', conflictingId: r.id };\n        }\n      }\n      const reservation = {\n        id, resourceId, status: 'held', createdAt: now, expiresAt: now + ttlMs,\n      };\n      byId.set(id, reservation);\n      return { ok: true, reservation: snapshot(reservation) };\n    },\n    confirm(id, now) {\n      void now;\n      const r = byId.get(id);\n      if (!r) return { ok: false, reason: 'not-found' };\n      r.status = 'confirmed';\n      r.expiresAt = null;\n      return { ok: true, reservation: snapshot(r) };\n    },\n    cancel(id, now) {\n      void now;\n      const r = byId.get(id);\n      if (!r) return { ok: false, reason: 'not-found' };\n      r.status = 'cancelled';\n      return { ok: true, reservation: snapshot(r) };\n    },\n    get(id, now) {\n      void now;\n      const r = byId.get(id);\n      return r ? snapshot(r) : null;\n    },\n    listActive(resourceId, now) {\n      void now;\n      return [...byId.values()]\n        .filter((r) => r.resourceId === resourceId\n          && (r.status === 'held' || r.status === 'confirmed'))\n        .map(snapshot);\n    },\n  };\n}\n",
+        "src/index.mjs": "export { createReservationStore } from './reservations.mjs';\nexport { isExpired } from './expiry.mjs';\n",
+        "src/reservations.test.mjs": "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport { createReservationStore } from './index.mjs';\n\ntest('reserve then confirm before expiry', () => {\n  const store = createReservationStore({ ttlMs: 1000 });\n  const held = store.reserve('r1', 'mesa-1', 100);\n  assert.equal(held.ok, true);\n  assert.equal(held.reservation.status, 'held');\n  assert.equal(held.reservation.expiresAt, 1100);\n  const confirmed = store.confirm('r1', 500);\n  assert.equal(confirmed.ok, true);\n  assert.equal(confirmed.reservation.status, 'confirmed');\n  assert.equal(confirmed.reservation.expiresAt, null);\n});\n\ntest('active hold conflicts with another reservation for the same resource', () => {\n  const store = createReservationStore({ ttlMs: 1000 });\n  store.reserve('r1', 'mesa-1', 0);\n  assert.deepEqual(\n    store.reserve('r2', 'mesa-1', 100),\n    { ok: false, reason: 'conflict', conflictingId: 'r1' },\n  );\n  assert.equal(store.reserve('r2', 'mesa-2', 100).ok, true);\n});\n"
+      }
+    }
+  ]
+}

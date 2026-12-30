@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';import test from 'node:test';
+const {reserve}=await import(process.env.AEGIS_BENCH_WORKSPACE+'/src/index.mjs');
+test('ok',()=>assert.deepEqual(reserve({available:5,reserved:0,expiresAtMs:null},2,100,1000),{ok:true,stock:{available:3,reserved:2,expiresAtMs:1100}}));
+test('insuficiente',()=>assert.deepEqual(reserve({available:1,reserved:0,expiresAtMs:null},2,100,1000),{ok:false,stock:{available:1,reserved:0,expiresAtMs:null}}));
+test('expira fronteira',()=>assert.equal(reserve({available:0,reserved:5,expiresAtMs:1000},5,1000,500).ok,true));
+test('antes fronteira',()=>assert.equal(reserve({available:0,reserved:5,expiresAtMs:1000},1,999,500).ok,false));
+test('expira e falha mantem devolvido',()=>assert.deepEqual(reserve({available:0,reserved:5,expiresAtMs:1000},6,1000,500),{ok:false,stock:{available:5,reserved:0,expiresAtMs:null}}));
+test('nao muta',()=>{const s={available:5,reserved:0,expiresAtMs:null};reserve(s,2,0,100);assert.equal(s.available,5);});
+test('qty zero',()=>assert.throws(()=>reserve({available:5,reserved:0,expiresAtMs:null},0,0,100),TypeError));
+test('ttl zero',()=>assert.throws(()=>reserve({available:5,reserved:0,expiresAtMs:null},1,0,0),TypeError));

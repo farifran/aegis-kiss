@@ -1,0 +1,95 @@
+{
+  "schema": "aegis.flow_tasks.v1",
+  "id": "fresh-medium-calibrated-v6",
+  "description": "4 demandas medias-duras calibradas fronteira explicita; systemProbe fronteiras AC; holdouts cegos.",
+  "tasks": [
+    {
+      "id": "med-01-invoice-grace",
+      "domain": "billing-boundary",
+      "demand": "Corrija `invoiceStatus` em `src/invoice.mjs`. Assinatura `invoiceStatus(inv, nowMs)` pura. `inv={dueAtMs, paidAtMs:number|null, amountCents}`. Regras: (1) valide: dueAtMs/nowMs inteiros seguros, paidAtMs null ou inteiro seguro, amountCents inteiro positivo; senao TypeError. (2) Se paidAtMs nao null: devolva 'paid' se paidAtMs<=dueAtMs, senao 'paid_late' (fronteira exata do vencimento e pontual). (3) Sem pagamento: nowMs<=dueAtMs -> 'open'; dueAtMs<nowMs<=dueAtMs+3dias -> 'grace' (3 dias=259200000ms, fronteira exata ainda grace); nowMs>dueAtMs+3dias -> 'overdue'.",
+      "holdoutFile": "holdouts/med-01-invoice-grace.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "src"
+        ]
+      },
+      "systemProbe": "import assert from 'node:assert/strict';import test from 'node:test';import {invoiceStatus} from './src/index.mjs';const D=259200000;test('fronteira vencimento pontual',()=>{assert.equal(invoiceStatus({dueAtMs:1000,paidAtMs:1000,amountCents:100},5000),'paid');});test('fronteira grace exata',()=>{assert.equal(invoiceStatus({dueAtMs:1000,paidAtMs:null,amountCents:100},1000+D),'grace');});test('um ms apos grace',()=>{assert.equal(invoiceStatus({dueAtMs:1000,paidAtMs:null,amountCents:100},1001+D),'overdue');});test('pago um ms atrasado',()=>{assert.equal(invoiceStatus({dueAtMs:1000,paidAtMs:1001,amountCents:100},5000),'paid_late');});",
+      "seed": {
+        "package.json": "{\n  \"name\": \"bench\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+        "src/invoice.mjs": "export function invoiceStatus(){throw new Error('todo');}\n",
+        "src/index.mjs": "export { invoiceStatus } from './invoice.mjs';\n",
+        "src/invoice.test.mjs": "import assert from 'node:assert/strict';import test from 'node:test';import {invoiceStatus} from './index.mjs';test('open',()=>{assert.equal(invoiceStatus({dueAtMs:1000,paidAtMs:null,amountCents:100},500),'open');});\n"
+      }
+    },
+    {
+      "id": "med-02-coupon-cap",
+      "domain": "pricing-boundary",
+      "demand": "Corrija `applyCoupons` em `src/coupon.mjs`. Assinatura `applyCoupons(totalCents, coupons)` pura, devolve total final inteiro em centavos. `coupons` array de `{code, percent}`. Regras: (1) totalCents inteiro >=0, coupons array; cada percent inteiro 1..90, code string nao vazia; senao TypeError. (2) Codigos duplicados: so o primeiro conta, seguintes ignorados. (3) Aplique percentuais em sequencia sobre o valor corrente, arredondando cada desconto para baixo (floor de corrente*percent/100). (4) Teto: desconto total nao pode passar de 50% do total original (floor(original/2)); se passar, final = original - floor(original/2). (5) total 0 devolve 0.",
+      "holdoutFile": "holdouts/med-02-coupon-cap.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "src"
+        ]
+      },
+      "systemProbe": "import assert from 'node:assert/strict';import test from 'node:test';import {applyCoupons} from './src/index.mjs';test('teto 50 fronteira',()=>{assert.equal(applyCoupons(1000,[{code:'A',percent:50}]),500);});test('teto limita',()=>{assert.equal(applyCoupons(1000,[{code:'A',percent:90}]),500);});test('duplicado ignora',()=>{assert.equal(applyCoupons(1000,[{code:'A',percent:10},{code:'A',percent:10}]),900);});test('floor desconto',()=>{assert.equal(applyCoupons(999,[{code:'A',percent:10}]),900);});",
+      "seed": {
+        "package.json": "{\n  \"name\": \"bench\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+        "src/coupon.mjs": "export function applyCoupons(){throw new Error('todo');}\n",
+        "src/index.mjs": "export { applyCoupons } from './coupon.mjs';\n",
+        "src/coupon.test.mjs": "import assert from 'node:assert/strict';import test from 'node:test';import {applyCoupons} from './index.mjs';test('sem cupom',()=>{assert.equal(applyCoupons(1000,[]),1000);});\n"
+      }
+    },
+    {
+      "id": "med-03-rate-window",
+      "domain": "rate-limit-boundary",
+      "demand": "Corrija `allowRequest` em `src/rate.mjs`. Assinatura `allowRequest(timestamps, nowMs, limit, windowMs)` pura, devolve boolean. Regras: (1) valide: timestamps array de inteiros seguros, nowMs inteiro seguro, limit inteiro positivo, windowMs inteiro positivo; senao TypeError. (2) Conte apenas timestamps t com nowMs-windowMs < t <= nowMs (fronteira inferior exclusiva: t igual a nowMs-windowMs NAO conta; t futuro >nowMs nao conta). (3) Permita se contagem < limit; negue se contagem >= limit.",
+      "holdoutFile": "holdouts/med-03-rate-window.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "src"
+        ]
+      },
+      "systemProbe": "import assert from 'node:assert/strict';import test from 'node:test';import {allowRequest} from './src/index.mjs';test('fronteira inferior exclusiva',()=>{assert.equal(allowRequest([500],1000,1,500),true);});test('dentro janela nega',()=>{assert.equal(allowRequest([501],1000,1,500),false);});test('agora conta',()=>{assert.equal(allowRequest([1000],1000,1,500),false);});test('futuro nao conta',()=>{assert.equal(allowRequest([1001],1000,1,500),true);});",
+      "seed": {
+        "package.json": "{\n  \"name\": \"bench\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+        "src/rate.mjs": "export function allowRequest(){throw new Error('todo');}\n",
+        "src/index.mjs": "export { allowRequest } from './rate.mjs';\n",
+        "src/rate.test.mjs": "import assert from 'node:assert/strict';import test from 'node:test';import {allowRequest} from './index.mjs';test('vazio permite',()=>{assert.equal(allowRequest([],1000,2,500),true);});\n"
+      }
+    },
+    {
+      "id": "med-04-reserve-expiry",
+      "domain": "inventory-boundary",
+      "demand": "Corrija `reserve` em `src/reserve.mjs`. Assinatura `reserve(stock, qty, nowMs, ttlMs)` pura, devolve `{ok, stock}` com copia nova sem mutar. `stock={available, reserved, expiresAtMs:number|null}`. Regras: (1) valide: available/reserved inteiros >=0, qty inteiro positivo, nowMs/ttlMs inteiros seguros, ttlMs>0, expiresAtMs null ou inteiro seguro; senao TypeError. (2) Se expiresAtMs nao null e nowMs>=expiresAtMs (fronteira exata expira): reserva anterior volta, available+=reserved, reserved=0, expiresAtMs=null, antes de tentar nova reserva. (3) Se qty>available apos expiracao: devolva {ok:false, stock: estado apos expiracao}. (4) Se ok: available-=qty, reserved+=qty, expiresAtMs=nowMs+ttlMs, ok:true.",
+      "holdoutFile": "holdouts/med-04-reserve-expiry.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "src"
+        ]
+      },
+      "systemProbe": "import assert from 'node:assert/strict';import test from 'node:test';import {reserve} from './src/index.mjs';test('fronteira expira',()=>{const r=reserve({available:0,reserved:5,expiresAtMs:1000},5,1000,500);assert.equal(r.ok,true);assert.equal(r.stock.available,0);});test('antes nao expira',()=>{assert.equal(reserve({available:0,reserved:5,expiresAtMs:1000},1,999,500).ok,false);});test('sem mutar',()=>{const s={available:5,reserved:0,expiresAtMs:null};reserve(s,2,0,100);assert.equal(s.available,5);});test('qty igual available',()=>{assert.equal(reserve({available:3,reserved:0,expiresAtMs:null},3,0,100).stock.available,0);});",
+      "seed": {
+        "package.json": "{\n  \"name\": \"bench\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+        "src/reserve.mjs": "export function reserve(){throw new Error('todo');}\n",
+        "src/index.mjs": "export { reserve } from './reserve.mjs';\n",
+        "src/reserve.test.mjs": "import assert from 'node:assert/strict';import test from 'node:test';import {reserve} from './index.mjs';test('reserva',()=>{assert.equal(reserve({available:5,reserved:0,expiresAtMs:null},2,100,1000).ok,true);});\n"
+      }
+    }
+  ]
+}

@@ -1,0 +1,112 @@
+{
+  "schema": "aegis.flow_tasks.v1",
+  "id": "fresh-mixed-weak-v4",
+  "description": "5 demandas frescas mistas standard onde hy4 as vezes acerta: paginacao, csv, dias uteis, dedupe, media ponderada; holdouts cegos.",
+  "tasks": [
+    {
+      "id": "mix-01-page-window",
+      "domain": "pagination-window",
+      "demand": "Corrija `pageWindow` em `src/pages.mjs`: (1) recebe `(current, total)` inteiros e devolve array de números de página e strings `'...'` para uma barra de paginação com no máximo 7 itens; (2) se `total <= 7`, devolve todas as páginas de 1 a `total` sem reticências; (3) se `total > 7`, a primeira e a última página sempre aparecem, a página atual aparece com até um vizinho de cada lado quando isso não estoura o limite de 7 itens, e cada lacuna maior que uma página vira um único `'...'`; lacuna de exatamente uma página mostra essa página, nunca reticências; (4) perto do início o resultado é `[1,2,3,4,5,'...',total]` ajustado quando `current` é 1..4 conforme a regra dos vizinhos sem duplicar páginas, e perto do fim é simétrico; (5) nunca devolva duplicados, nunca passe de 7 itens, ordem crescente; (6) lance `RangeError` se `total` não for inteiro positivo ou `current` não for inteiro entre 1 e `total`.",
+      "holdoutFile": "holdouts/mix-01-page-window.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "src"
+        ]
+      },
+      "seed": {
+        "package.json": "{\n  \"name\": \"bench\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+        "src/pages.mjs": "export function pageWindow(current,total){return [current];}\n",
+        "src/index.mjs": "export { pageWindow } from './pages.mjs';\n",
+        "src/pages.test.mjs": "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport {pageWindow} from './index.mjs';\ntest('basic',()=>{assert.deepEqual(pageWindow(1,5),[1,2,3,4,5]);});\n"
+      }
+    },
+    {
+      "id": "mix-02-csv-row",
+      "domain": "csv-row-parse",
+      "demand": "Corrija `parseCsvRow` em `src/csv.mjs`: (1) recebe uma única linha CSV (string, sem quebra de linha) e devolve array de campos strings; (2) vírgula separa campos, mas dentro de aspas duplas a vírgula é literal; (3) campo entre aspas só é reconhecido quando a aspa abre exatamente no início do campo e fecha imediatamente antes da vírgula ou do fim; dentro dele, duas aspas seguidas `\"\"` viram uma aspa literal; (4) espaços fora de aspas são preservados exatamente, sem trim; campo vazio entre vírgulas e no fim vira string vazia; linha vazia devolve `['']`; (5) aspa no meio de campo sem aspas é literal; (6) lance `TypeError` se a entrada não for string e `SyntaxError` se um campo entre aspas não fechar ou tiver caracteres depois da aspa de fechamento antes da vírgula. Não trate `\\` como escape em nenhum caso.",
+      "holdoutFile": "holdouts/mix-02-csv-row.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "src"
+        ]
+      },
+      "seed": {
+        "package.json": "{\n  \"name\": \"bench\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+        "src/csv.mjs": "export function parseCsvRow(line){return line.split(',');}\n",
+        "src/index.mjs": "export { parseCsvRow } from './csv.mjs';\n",
+        "src/csv.test.mjs": "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport {parseCsvRow} from './index.mjs';\ntest('basic',()=>{assert.deepEqual(parseCsvRow('a,b,c'),['a','b','c']);});\n"
+      }
+    },
+    {
+      "id": "mix-03-business-days",
+      "domain": "business-days",
+      "demand": "Corrija `addBusinessDays` em `src/dates.mjs`: (1) recebe `(isoDate, days, holidays)` onde `isoDate` é `'YYYY-MM-DD'` válida, `days` é inteiro (pode ser negativo ou zero) e `holidays` é array opcional de strings `'YYYY-MM-DD'`; devolve a data resultante no mesmo formato; (2) avance ou recue contando apenas dias úteis: sábado, domingo e feriados não contam como passo, e o resultado nunca cai num dia não útil quando `days !== 0`; (3) com `days === 0`, devolva a própria data mesmo se ela for fim de semana ou feriado; (4) feriado que cai em fim de semana não desloca nada além do fim de semana; feriados duplicados contam uma vez; (5) atravesse meses e anos corretamente, incluindo ano bissexto, sem depender do fuso horário local; (6) lance `TypeError` se `isoDate` não for string no formato exato ou `holidays` não for array de strings nesse formato, `RangeError` se a data não existir no calendário ou `days` não for inteiro.",
+      "holdoutFile": "holdouts/mix-03-business-days.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "src"
+        ]
+      },
+      "seed": {
+        "package.json": "{\n  \"name\": \"bench\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+        "src/dates.mjs": "export function addBusinessDays(isoDate,days){return isoDate;}\n",
+        "src/index.mjs": "export { addBusinessDays } from './dates.mjs';\n",
+        "src/dates.test.mjs": "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport {addBusinessDays} from './index.mjs';\ntest('basic',()=>{assert.equal(addBusinessDays('2026-12-21',1),'2026-12-22');});\n"
+      }
+    },
+    {
+      "id": "mix-04-dedupe-latest",
+      "domain": "dedupe-latest",
+      "demand": "Corrija `dedupeLatest` em `src/records.mjs`: (1) recebe array de registros `{id, updatedAt, ...}` e devolve novo array com um registro por `id`, o de maior `updatedAt` (número finito); (2) em empate de `updatedAt`, vence o registro que aparece depois na entrada; (3) a ordem de saída é a ordem da primeira aparição de cada `id` na entrada, não a ordem do registro vencedor; (4) não mute a entrada nem os registros, e os objetos devolvidos são os próprios objetos vencedores da entrada; (5) entrada vazia devolve `[]`; `id` pode ser string vazia ou número, e `1` e `'1'` são ids diferentes; (6) lance `TypeError` se a entrada não for array, algum item não for objeto não-nulo, `id` não for string nem número finito, ou `updatedAt` não for número finito. Campos extras dos registros são preservados sem alteração.",
+      "holdoutFile": "holdouts/mix-04-dedupe-latest.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "src"
+        ]
+      },
+      "seed": {
+        "package.json": "{\n  \"name\": \"bench\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+        "src/records.mjs": "export function dedupeLatest(records){return records.slice();}\n",
+        "src/index.mjs": "export { dedupeLatest } from './records.mjs';\n",
+        "src/records.test.mjs": "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport {dedupeLatest} from './index.mjs';\ntest('basic',()=>{assert.deepEqual(dedupeLatest([{id:'a',updatedAt:1}]),[{id:'a',updatedAt:1}]);});\n"
+      }
+    },
+    {
+      "id": "mix-05-grade-round",
+      "domain": "weighted-grade",
+      "demand": "Corrija `finalGrade` em `src/grade.mjs`: (1) recebe array de itens `{score, weight}` com `score` finito entre 0 e 10 e `weight` finito positivo, e devolve a média ponderada arredondada para uma casa decimal; (2) o arredondamento é meio-para-cima sobre o valor exato da média, de modo que média exatamente 7.25 vira 7.3 e 7.24 vira 7.2, sem deixar erro de ponto flutuante inverter casos de fronteira construídos com decimais de até duas casas; (3) itens com `score` 0 contam normalmente; (4) devolva número, não string, e média inteira devolve inteiro sem casa forçada; (5) lance `RangeError` para array vazio, `score` fora de 0..10 ou `weight` não positivo, e `TypeError` se a entrada não for array ou algum item não tiver `score` e `weight` números finitos. Pesos não precisam somar 1 nem 100; normalize pela soma dos pesos.",
+      "holdoutFile": "holdouts/mix-05-grade-round.holdout.test.mjs",
+      "productTestCommand": [
+        "node",
+        "--test"
+      ],
+      "aegisConfig": {
+        "sourceRoots": [
+          "src"
+        ]
+      },
+      "seed": {
+        "package.json": "{\n  \"name\": \"bench\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n",
+        "src/grade.mjs": "export function finalGrade(items){return items[0].score;}\n",
+        "src/index.mjs": "export { finalGrade } from './grade.mjs';\n",
+        "src/grade.test.mjs": "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport {finalGrade} from './index.mjs';\ntest('basic',()=>{assert.equal(finalGrade([{score:8,weight:1}]),8);});\n"
+      }
+    }
+  ]
+}

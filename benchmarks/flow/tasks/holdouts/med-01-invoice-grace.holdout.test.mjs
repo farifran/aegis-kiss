@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';import test from 'node:test';
+const {invoiceStatus}=await import(process.env.AEGIS_BENCH_WORKSPACE+'/src/index.mjs');
+const D=259200000, inv=(p={})=>({dueAtMs:1000,paidAtMs:null,amountCents:100,...p});
+test('open antes',()=>assert.equal(invoiceStatus(inv(),999),'open'));
+test('open fronteira',()=>assert.equal(invoiceStatus(inv(),1000),'open'));
+test('grace inicio',()=>assert.equal(invoiceStatus(inv(),1001),'grace'));
+test('grace fronteira',()=>assert.equal(invoiceStatus(inv(),1000+D),'grace'));
+test('overdue',()=>assert.equal(invoiceStatus(inv(),1001+D),'overdue'));
+test('paid fronteira',()=>assert.equal(invoiceStatus(inv({paidAtMs:1000}),99999),'paid'));
+test('paid_late',()=>assert.equal(invoiceStatus(inv({paidAtMs:1001}),99999),'paid_late'));
+test('amount zero',()=>assert.throws(()=>invoiceStatus(inv({amountCents:0}),0),TypeError));
+test('paid float',()=>assert.throws(()=>invoiceStatus(inv({paidAtMs:1.5}),0),TypeError));

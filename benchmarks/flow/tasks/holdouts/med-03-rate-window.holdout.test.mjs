@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';import test from 'node:test';
+const {allowRequest}=await import(process.env.AEGIS_BENCH_WORKSPACE+'/src/index.mjs');
+test('vazio',()=>assert.equal(allowRequest([],1000,1,500),true));
+test('fronteira exclusiva',()=>assert.equal(allowRequest([500],1000,1,500),true));
+test('501 conta',()=>assert.equal(allowRequest([501],1000,1,500),false));
+test('agora conta',()=>assert.equal(allowRequest([1000],1000,1,500),false));
+test('futuro nao',()=>assert.equal(allowRequest([2000],1000,1,500),true));
+test('abaixo limit',()=>assert.equal(allowRequest([900],1000,2,500),true));
+test('no limit',()=>assert.equal(allowRequest([900,950],1000,2,500),false));
+test('limit zero',()=>assert.throws(()=>allowRequest([],0,0,500),TypeError));
