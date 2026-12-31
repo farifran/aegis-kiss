@@ -25,6 +25,8 @@ Skill e prompt dependem do modelo lembrar. Aegis impõe um caminho verificável.
 
 O modelo cria. O caçador pergunta a intenção. O AST confere a forma. O gate executa a prova.
 
+**Dentro da caixa que você definiu:** o brief entrega contexto limpo — só a demanda, as diretrizes da casa (`AGENTS.md`, no espírito Karpathy/Ponytail: simplicidade, mudança mínima, nada especulativo), a arquitetura definida (`ARCHITECTURE.md`) e os caminhos nomeados pelo discovery do repositório, sem despejar exemplos que contaminam. Se o código sai da caixa — escopo, arquitetura ou diretriz — o sistema avisa antes do carimbo, não depois do retrabalho.
+
 ## O que os testes mostraram
 
 Números de testes sintéticos próprios, com gabarito manual prévio — direção medida, não promessa de produção:
@@ -57,6 +59,25 @@ npx aegis close                                     # implementou? gate completo
 ```
 
 Tarefa trivial e bem especificada não precisa do fluxo inteiro: `npx aegis check --allow <arquivos>` roda só o gate. `npx aegis help` lista todos os comandos.
+
+O rascunho preenchido e o gate sintaxe/probe já vêm ligados: o template do contrato nasce da demanda e o `close` barra arquivo JS quebrado/truncado antes do stage. O caçador é opt-in — sem config ele nunca roda. Para ligar, declare em `.harness/config/project.json` o comando do seu host que chama um modelo diferente do que implementa (recebe JSON `{model, robotModel, maxTokens, messages}` no stdin, responde o texto do modelo ou `{"content": "..."}`):
+
+```json
+{
+  "ambiguityHunter": {
+    "enabled": true,
+    "command": ["node", "meu-host-hunter.mjs"],
+    "model": "modelo-do-cacador",
+    "robotModel": "modelo-que-implementa",
+    "maxQuestions": 2
+  },
+  "syntaxProbe": {
+    "cases": [{ "file": "src/sort.mjs", "name": "ordena", "call": "sortNames", "args": [["b", "a"]], "expect": ["a", "b"] }]
+  }
+}
+```
+
+`maxQuestions: 3` é o teto opt-in para demanda complexa. Falha do caçador nunca bloqueia: fica registrada no ledger e o fluxo segue. Probe só executa os casos que você declarar.
 
 ## Limites honestos
 

@@ -1,10 +1,20 @@
-# Aegis KISS
+# Aegis
 
 Local-first harness for IDEs with AI agents: deterministic, compact repository
 discovery (evidence ceiling, explicit uncertainty), a lean sealed contract
 with falsifiable `AC-*` scenarios, and a mechanical gate (`check`) binding
 scope, typecheck, lint, static checks and real tests to the exact staged diff.
 Focus: TypeScript/JavaScript and Python, with declared degradation elsewhere.
+
+> **English summary.** The Portuguese [README.md](README.md) is canonical and
+> ahead of this file; full translation follows once the PT text settles.
+> What is new there and not yet detailed below: a system-filled contract
+> draft the model only corrects, an opt-in **ambiguity hunter** (isolated
+> subagent on a different model that asks at most 2 unwritten material rules
+> before implementation), a syntax/probe gate that blocks broken or truncated
+> JS at `close`, measured results on synthetic demands with a manual answer
+> key, and an honest-limits section. Tagline: *ask first, prove after, never
+> stamp a guess.*
 
 ## Install (pre-1.0, tarball)
 
