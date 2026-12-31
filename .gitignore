@@ -55,3 +55,7 @@ __pycache__/
 
 # benchmark ledgers locais
 benchmarks/flow/runs/
+
+# tarball local com identidade (pack:local)
+*.tgz
+*.tgz.sha256

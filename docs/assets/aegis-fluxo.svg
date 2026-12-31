@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1400" viewBox="0 0 2400 1400" font-family="Inter, Helvetica, Arial, sans-serif">
+<rect width="2400" height="1400" fill="#F7F8FA"/>
+<text x="65" y="105" font-size="34" font-weight="700" letter-spacing="8" fill="#0E7C86">AEGIS</text>
+<text x="65" y="185" font-size="72" font-weight="700" fill="#17202B">Sem chute: pergunta a regra, prova o código.</text>
+<text x="65" y="245" font-size="36" fill="#5B6B7B">Harness local ao redor do modelo, para vibe coding solo — selo humano, gate mecânico, registro.</text>
+<line x1="65" y1="295" x2="2335" y2="295" stroke="#C9D4DE" stroke-width="2"/>
+<rect x="65" y="380" width="290" height="350" rx="18" fill="#FFFFFF" stroke="#C9D4DE" stroke-width="2"/>
+<circle cx="210" cy="452" r="34" fill="#1D3557"/>
+<text x="210" y="466" font-size="36" font-weight="700" fill="#fff" text-anchor="middle">1</text>
+<text x="210" y="545" font-size="31" font-weight="700" fill="#17202B" text-anchor="middle">DEMANDA</text>
+<text x="210" y="586" font-size="26" fill="#5B6B7B" text-anchor="middle">texto natural</text>
+<text x="210" y="622" font-size="26" fill="#5B6B7B" text-anchor="middle">a regra pode estar</text>
+<text x="210" y="658" font-size="26" fill="#5B6B7B" text-anchor="middle">escondida</text>
+<path d="M361 555 h26 m-12 -9 l12 9 l-12 9" fill="none" stroke="#0E7C86" stroke-width="4" stroke-linecap="round"/>
+<rect x="395" y="380" width="290" height="350" rx="18" fill="#FFFFFF" stroke="#C9D4DE" stroke-width="2"/>
+<circle cx="540" cy="452" r="34" fill="#1D3557"/>
+<text x="540" y="466" font-size="36" font-weight="700" fill="#fff" text-anchor="middle">2</text>
+<text x="540" y="530" font-size="31" font-weight="700" fill="#17202B" text-anchor="middle">MAPA DO</text>
+<text x="540" y="566" font-size="31" font-weight="700" fill="#17202B" text-anchor="middle">CÓDIGO</text>
+<text x="540" y="598" font-size="26" fill="#5B6B7B" text-anchor="middle">arquivos certos</text>
+<text x="540" y="634" font-size="26" fill="#5B6B7B" text-anchor="middle">contexto limpo</text>
+<text x="540" y="670" font-size="26" fill="#5B6B7B" text-anchor="middle">diretrizes +</text>
+<text x="540" y="706" font-size="26" fill="#5B6B7B" text-anchor="middle">arquitetura</text>
+<path d="M691 555 h26 m-12 -9 l12 9 l-12 9" fill="none" stroke="#0E7C86" stroke-width="4" stroke-linecap="round"/>
+<rect x="725" y="380" width="290" height="350" rx="18" fill="#E7F2F3" stroke="#0E7C86" stroke-width="3"/>
+<circle cx="870" cy="452" r="34" fill="#0E7C86"/>
+<text x="870" y="466" font-size="36" font-weight="700" fill="#fff" text-anchor="middle">3</text>
+<text x="870" y="530" font-size="31" font-weight="700" fill="#17202B" text-anchor="middle">DETECTOR DE</text>
+<text x="870" y="566" font-size="31" font-weight="700" fill="#17202B" text-anchor="middle">AMBIGUIDADES</text>
+<text x="870" y="598" font-size="26" fill="#5B6B7B" text-anchor="middle">outro modelo</text>
+<text x="870" y="634" font-size="26" fill="#5B6B7B" text-anchor="middle">pergunta a regra</text>
+<text x="870" y="670" font-size="26" fill="#5B6B7B" text-anchor="middle">não escrita</text>
+<text x="870" y="706" font-size="26" fill="#5B6B7B" text-anchor="middle">máx. 2 · 3 complexa</text>
+<path d="M1021 555 h26 m-12 -9 l12 9 l-12 9" fill="none" stroke="#0E7C86" stroke-width="4" stroke-linecap="round"/>
+<rect x="1055" y="380" width="290" height="350" rx="18" fill="#E7F2F3" stroke="#0E7C86" stroke-width="3"/>
+<circle cx="1200" cy="452" r="34" fill="#0E7C86"/>
+<text x="1200" y="466" font-size="36" font-weight="700" fill="#fff" text-anchor="middle">4</text>
+<text x="1200" y="545" font-size="31" font-weight="700" fill="#17202B" text-anchor="middle">SELO HUMANO</text>
+<text x="1200" y="586" font-size="26" fill="#5B6B7B" text-anchor="middle">contrato aprovado</text>
+<text x="1200" y="622" font-size="26" fill="#5B6B7B" text-anchor="middle">a IA nunca se</text>
+<text x="1200" y="658" font-size="26" fill="#5B6B7B" text-anchor="middle">auto-carimba</text>
+<path d="M1351 555 h26 m-12 -9 l12 9 l-12 9" fill="none" stroke="#0E7C86" stroke-width="4" stroke-linecap="round"/>
+<rect x="1385" y="380" width="290" height="350" rx="18" fill="#FFFFFF" stroke="#C9D4DE" stroke-width="2"/>
+<circle cx="1530" cy="452" r="34" fill="#1D3557"/>
+<text x="1530" y="466" font-size="36" font-weight="700" fill="#fff" text-anchor="middle">5</text>
+<text x="1530" y="545" font-size="31" font-weight="700" fill="#17202B" text-anchor="middle">MODELO DE IA</text>
+<text x="1530" y="586" font-size="26" fill="#5B6B7B" text-anchor="middle">implementa dentro</text>
+<text x="1530" y="622" font-size="26" fill="#5B6B7B" text-anchor="middle">do escopo selado</text>
+<path d="M1681 555 h26 m-12 -9 l12 9 l-12 9" fill="none" stroke="#0E7C86" stroke-width="4" stroke-linecap="round"/>
+<rect x="1715" y="380" width="290" height="350" rx="18" fill="#E7F2F3" stroke="#0E7C86" stroke-width="3"/>
+<circle cx="1860" cy="452" r="34" fill="#0E7C86"/>
+<text x="1860" y="466" font-size="36" font-weight="700" fill="#fff" text-anchor="middle">6</text>
+<text x="1860" y="545" font-size="31" font-weight="700" fill="#17202B" text-anchor="middle">GATE</text>
+<text x="1860" y="586" font-size="26" fill="#5B6B7B" text-anchor="middle">AST + probe</text>
+<text x="1860" y="622" font-size="26" fill="#5B6B7B" text-anchor="middle">sintaxe e</text>
+<text x="1860" y="658" font-size="26" fill="#5B6B7B" text-anchor="middle">truncamento</text>
+<text x="1860" y="694" font-size="26" fill="#5B6B7B" text-anchor="middle">testes e escopo</text>
+<path d="M2011 555 h26 m-12 -9 l12 9 l-12 9" fill="none" stroke="#0E7C86" stroke-width="4" stroke-linecap="round"/>
+<rect x="2045" y="380" width="290" height="350" rx="18" fill="#FFFFFF" stroke="#C9D4DE" stroke-width="2"/>
+<circle cx="2190" cy="452" r="34" fill="#1D3557"/>
+<text x="2190" y="466" font-size="36" font-weight="700" fill="#fff" text-anchor="middle">7</text>
+<text x="2190" y="530" font-size="31" font-weight="700" fill="#17202B" text-anchor="middle">REGISTRO DE</text>
+<text x="2190" y="566" font-size="31" font-weight="700" fill="#17202B" text-anchor="middle">EVIDÊNCIA</text>
+<text x="2190" y="598" font-size="26" fill="#5B6B7B" text-anchor="middle">resumido e</text>
+<text x="2190" y="634" font-size="26" fill="#5B6B7B" text-anchor="middle">auditável</text>
+<path d="M1860 730 V800 H1530 V744" fill="none" stroke="#5B6B7B" stroke-width="3" stroke-dasharray="8 7"/>
+<path d="M1521 756 l9 -13 l9 13" fill="none" stroke="#5B6B7B" stroke-width="3"/>
+<text x="1695" y="842" font-size="27" fill="#5B6B7B" text-anchor="middle">gate falhou: reparo concreto, sem opinião</text>
+<rect x="65" y="950" width="2270" height="270" rx="18" fill="#1D3557"/>
+<text x="443" y="1055" font-size="58" font-weight="700" fill="#fff" text-anchor="middle">12/16  vs  4/16</text>
+<text x="443" y="1110" font-size="29" fill="#D7E3EE" text-anchor="middle">acerto em demandas realistas</text>
+<text x="443" y="1152" font-size="25" fill="#9FB4C7" text-anchor="middle">modelo capaz, Aegis compacto vs. anterior</text>
+<line x1="821" y1="990" x2="821" y2="1180" stroke="#35506E" stroke-width="2"/>
+<text x="1199" y="1055" font-size="58" font-weight="700" fill="#fff" text-anchor="middle">0</text>
+<text x="1199" y="1110" font-size="29" fill="#D7E3EE" text-anchor="middle">carimbos errados nesse teste</text>
+<text x="1199" y="1152" font-size="25" fill="#9FB4C7" text-anchor="middle">fraco: 0 para 3/16, também sem carimbo errado</text>
+<line x1="1577" y1="990" x2="1577" y2="1180" stroke="#35506E" stroke-width="2"/>
+<text x="1955" y="1055" font-size="58" font-weight="700" fill="#fff" text-anchor="middle">~14× menor</text>
+<text x="1955" y="1110" font-size="29" fill="#D7E3EE" text-anchor="middle">custo por demanda vs. OpenSpec</text>
+<text x="1955" y="1152" font-size="25" fill="#9FB4C7" text-anchor="middle">mesma taxa de acerto; 0 vs. 2 carimbos errados</text>
+<text x="1200" y="1345" font-size="24" fill="#5B6B7B" text-anchor="middle">Testes sintéticos próprios, gabarito manual prévio — direção medida, não promessa de produção.  Detector com modelo que treina com requisições: só demanda sintética ou não sensível.</text>
+</svg>
