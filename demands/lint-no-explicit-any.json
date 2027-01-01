@@ -1,0 +1,39 @@
+{
+  "id": "lint-no-explicit-any",
+  "instruction": "Eliminate @typescript-eslint/no-explicit-any warnings in the target file. Prefer real domain types, unknown plus narrowing, Record<string, unknown>, Partial<T>, or ReturnType. Never add eslint-disable, @ts-ignore, @ts-expect-error or @ts-nocheck. Never skip or delete tests. Preserve runtime behavior; tsconfig.app.json and tsconfig.test.json must stay green.",
+  "detector": {
+    "kind": "eslint",
+    "options": {
+      "rules": ["@typescript-eslint/no-explicit-any", "no-restricted-syntax", "no-alert"],
+      "includeWarnings": true
+    }
+  },
+  "deterministicPass": {
+    "kind": "lint-no-explicit-any",
+    "origin": "cursor/ciclo-tipos-projeto@ea831c2f (PR #398) sobre a BASE COMBINADA fa9f7fe6"
+  },
+  "proof": {
+    "cheap": { "detector": true, "tsc": true },
+    "full": [
+      { "id": "eslint", "argv": ["eslint", ".", "--format", "json"], "okExit": [0, 1] },
+      { "id": "tsc-app", "argv": ["tsc", "-p", "tsconfig.app.json", "--noEmit", "--pretty", "false"] },
+      { "id": "tsc-test", "argv": ["tsc", "-p", "tsconfig.test.json", "--noEmit", "--pretty", "false"] },
+      { "id": "suite", "kind": "vitest" }
+    ]
+  },
+  "budget": {
+    "tokens": 2600000,
+    "allowanceUsd": 0.15,
+    "wallMs": 840000,
+    "noProgressWaves": 2
+  },
+  "concurrency": 5,
+  "robot": {
+    "baseUrl": "https://opencode.ai/zen/go/v1",
+    "model": "glm-5.3",
+    "apiKeyEnv": "OPENCODE_API_KEY",
+    "reasoningEffort": "low",
+    "maxTokens": 16384,
+    "responseFormat": "json_object"
+  }
+}
