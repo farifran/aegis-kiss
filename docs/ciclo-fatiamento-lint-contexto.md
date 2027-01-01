@@ -26,6 +26,7 @@ robô frio em braços anteriores.
 | 6 | Cherry-pick do passe de teste vencedor da faixa E (visão mutável + fixture + cast redundante em teste), aplicado depois do checker contextual. Não é ideia nova desta faixa; é baseline melhor já medida em outra linha (169). | 225 / 216 / 159 | 161 | 43 | verde | 678/678 | 37,2s / 35,7s / 13,0s / 16,8s / 120,4s | 120 + 159×2,5 ≈ 518s | — | kept |
 | 7 | `catch (e: any)` → `unknown`. Classe ainda não tentada nas logs lidas. | 225 / 216 / 159 | 161 | 43 | verde | 678/678 | 41,0s / 36,9s / 13,1s / 17,2s / 126,1s | 126 + 159×2,5 ≈ 524s | — | discarded: final igual a 159; commit revertido |
 | 8 | Cherry-pick da versão mais nova do passe de teste da faixa E (vínculo de módulo + fakes estruturais), depois do checker contextual. A faixa E sozinha estava em 156; a combinação mediu 146. | 225 / 216 / 146 | 174 | 43 | verde | 678/678 | 38,5s / 37,7s / 13,1s / 17,1s / 127,8s | 128 + 146×2,5 ≈ 493s | — | kept |
+| 9 | Produção: innerHTML com alvo pontuado (`document.body`) e queda de `(x as any).prop` quando `prop` já existe no tipo aparente. Faixa D ainda não anotou sha de lote ≤127. | 224 / 215 / 141 | 178 | 43 | verde | 678/678 | 37,0s / 35,9s / 12,6s / 16,8s / 125,6s | 126 + 141×2,5 ≈ 478s | 6 no passe de produção | kept |
 
 Leitura da iteração 2: o final caiu de 259 para 255 com prova verde e tempo
 quase igual (+7s). O checker ainda só segura 10 ocorrências; a maior perda
@@ -87,6 +88,14 @@ pelo robô neste ciclo.
 - tsc verde, suíte 678/678, 127,8s. `as unknown as T`: 43. O dono decide se isso conta como não enfraquecer a regra.
 - Projeção ≈ 493s ≤ 840s só com robô otimista a 2,5s/aviso. Robô não rodou (sem chave).
 - Melhor configuração desta faixa: medição no disco + drop-cast + rodadas contextuais + revert por linha + passe de teste da faixa E (até fakes/vínculo).
+
+## Iteração 9 — detalhe
+
+- Cópia nova `/tmp/askesis-iter9`, 329 avisos conferidos antes.
+- Mecânico 10 (innerHTML de `document.body` resolvido). Passe de produção: 4 mantidos, 6 revertidos, 2,1s.
+- Final 141, tsc verde, suíte 678/678, 125,6s. Projeção ≈ 478s ≤ 840s.
+- Restam casts de produção em propriedade inexistente (`_loaded`, `__overscroll_attached`, `sync`) ou escrita readonly (`habits`, `dailyData`, `mode`/`times`/`frequency`).
+- Faixa D ainda em 260, sem sha de lote ≤127. Sem cherry-pick.
 
 ## Veredito
 
