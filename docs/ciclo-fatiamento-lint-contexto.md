@@ -21,6 +21,7 @@ robô frio em braços anteriores.
 | 1 | Baseline com medição corrigida: contagem eslint no disco após lote e após checker; suíte só no fim; revert da prova contra a baseline em disco. Sem isso a sessão mentia o restante e a prova deixava typecheck vermelho. | 262 / 252 / 259 | 61 | 10 | verde | 678/678 | 30,8s / 34,8s / 13,0s / 16,9s / 108,1s | 108 + 259×2,5 ≈ 756s | 548 | kept (baseline) |
 | 2 | Revert da prova por linha, não por arquivo: um `unknown` exportado derrubava o arquivo inteiro e devolvia casts contextuais bons (252→259). Ideia distinta da medição. | 262 / 252 / 255 | 65 | 10 | verde | 678/678 | 33,2s / 37,6s / 13,0s / 17,8s / 115,6s | 116 + 255×2,5 ≈ 753s | 548 | kept |
 | 3 | Rodadas extras do tipo contextual: cada ocorrência tenta o 2º–4º candidato inferido, não só o primeiro. A perda restante era a escada parar no primeiro nome. | 260 / 250 / 253 | 67 | 10 | verde | 678/678 | 36,6s / 39,9s / 13,2s / 17,1s / 120,3s | 120 + 253×2,5 ≈ 753s | — | kept |
+| 4 | Remover `as any` quando o tipo da expressão já é atribuível ao contextual. Sonda: 49/204 casts. Classe nova, não um ajuste da rodada anterior. | 225 / 216 / 219 | 101 | 11 | verde | 678/678 | 36,9s / 37,6s / 13,2s / 17,1s / 118,3s | 118 + 219×2,5 ≈ 666s | — | kept |
 
 Leitura da iteração 2: o final caiu de 259 para 255 com prova verde e tempo
 quase igual (+7s). O checker ainda só segura 10 ocorrências; a maior perda
@@ -50,3 +51,10 @@ pelo robô neste ciclo.
 - Checker ainda segura só 10: o próximo candidato contextual quase não existia.
   Sonda no pré-lint: 49 de 204 `as any` já são atribuíveis ao tipo contextual
   e poderiam perder o cast inteiro — classe ainda não tentada.
+
+## Iteração 4 — detalhe
+
+- Cópia nova `/tmp/askesis-iter4`, 329 avisos conferidos antes.
+- Lote 225, checker 216, final 219. Ganho real (253→219), tempo 118,3s.
+- tsc verde, suíte 678/678. `as unknown as T`: 11. Projeção ≈ 666s, dentro de 840s.
+- Melhor configuração até aqui: drop-cast + rodadas contextuais + revert por linha.
