@@ -22,6 +22,7 @@ Acima de 840s = reprovado.
 | 2 | Rodadas separadas: primeiro só queda de `as any` (sem misturar `unknown`); depois até 4 rodadas de candidatos de uso/call-site, tentando o próximo tipo quando o anterior reverte. A perda da iteração 1 era o lote misturado, que devolvia 273/317. Faixa A passou a remover cast quando o tipo contextual cabe — aqui a queda continua só como lote, e o passe novo é a sequência de candidatos de uso. | 279 / 161 / 161 | 159 | 37 | verde | 678/678 | 8,7s / 63,1s / 7,7s / 18,6s / 114,8s | 2047s (reprovado: >840s) | 500 | mantida |
 | 3 | Reusar, sem reimplementar, a visão mutável em teste da faixa E (`639a07ad`), aplicada no restante deste pipeline. Coordenação: esta faixa tinha o menor final (161), ainda acima do lote original (127) e do codemod (122). | 279 / 161 / 161 | 159 | 37 | verde | 678/678 | 7,6s / 61,4s + 5,1s visão / 7,1s / 17,9s / 113,8s | 2046s (12s) / 398s (2,5s) | 501 | descartada |
 | 4 | Parâmetros e variáveis: união parcial dos chamadores e `unknown` quando o uso estreita (`payload` de `cloud.ts`, callbacks). Isolamento pelo intervalo da edição. A ideia baixou 161→159 no passe, mas a prova final devolveu arquivos e o lint subiu a 180. | 279 / 161 / 180 | 140 | 37 | verde | 678/678 | 7,5s / 61,0s + 26,9s narrow / 14,8s / 19,6s / 144,6s | 1880s (12s) / 595s (2,5s) | 560 | descartada |
+| 9 | Base definitiva `fa9f7fe6` (96). Inferência por chamadores só em parâmetros e variáveis de `services/cloud.ts` e `services/persistenceRecovery.test.ts`, um a um, com diagnóstico do programa inteiro. | 170 / 96 / 95 | 1 | — | verde | 678/678 | 220,5s base / 52,9s chamadores / ~8s prova / 18,2s suíte / ~300s | ~300 + 95×2,5 ≈ 538s | 16 | mantida |
 
 Leitura da iteração 1: prova verde em 120s, mas o lote misturou queda de cast com
 `unknown` e isolou mal — 273 de 317 tentativas revertidas. Restam 180 casts e
@@ -73,6 +74,15 @@ de uso (visão mutável, propriedade extra, parâmetro do chamado).
 - Tempo 144,6s. Projeção padrão 2,5s: 144,6 + 180×2,5 ≈ 595s. Conservadora 12s: ≈ 1880s.
 - Descartada: final 180 pior que 161. Faixa D ainda em 260, sem sha ≤127.
 - Revert `6e2a375d` desfaz o código de `22c84adc`; o log fica neste registro.
+
+## Iteração 9 — detalhe
+
+- Cópia nova `/tmp/askesis-cham-iter9`, HEAD `86a34935`, 329 avisos.
+- Base combinada `fa9f7fe6 --combined`: 329→96, tsc verde, 220,5s. Heap 4096 MB.
+- Passe focado: 1 mantido, 16 revertidos, 14 pulados, 52,9s.
+- Recontagem eslint JSON: 95 avisos, 0 erros. tsc app+testes verde. Suíte 678/678.
+- `services/cloud.ts` ainda concentra o restante (`payload: any` na linha 97, `Record<string, any>`, catches). `persistenceRecovery.test.ts` manteve 3 `any`.
+- Projeção padrão ≈ 538s ≤ 840s. Mantida porque 95 < 96 com prova verde.
 
 ## Estado publicado agora (sem nova medição fechada)
 
