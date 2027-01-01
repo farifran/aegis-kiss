@@ -190,7 +190,29 @@ do coordenador.
 - A demanda tsc adicionou 62 asserções `!`, a maioria em testes.
   Isso agora é rejeitado.
 
-## Comando para o coordenador (robô real)
+## Segunda medição real em `93769cde`
+
+Relatórios gravados, tsc e 678/678 verdes.
+
+- Lint: 327→82→33 em 904,7s, acima de 840s. Robô 647s, 43 chamadas,
+  268.292 tokens, US$0,155. `cloud.ts` foi dividido em 8/8/6, mas as
+  três subunidades foram revertidas e sobraram 22 avisos. Causa: a
+  prova comparava os pontos restantes do arquivo inteiro com o
+  tamanho da subunidade (19 restantes não é menor que 8). 67
+  `as unknown as` adicionados. `humanReview` duplicou `render/dom.ts`.
+- tsc: 428→341 em 765s, 12 chamadas, parou em
+  `allowance_cap_reached` com o teto de US$0,15 da demanda. Nenhum
+  `!`. O robô contou 58 resolvidos; o detector mediu 87.
+  `habitActions.test.ts` foi marcado kept subindo de 8 para 9 pontos
+  e envolveu asserção em `if (original)`.
+
+Correções: pool contínuo (chamadas do robô em paralelo, prova
+serializada), prova da subunidade pelo saldo do arquivo, unidade que
+aumenta pontos é revertida, guarda `if` em teste é rejeitada,
+`resolvedPoints` sai do detector, `humanReview` deduplicado,
+`as unknown as` acima de 10 vai para revisão, CLI
+`--budget-tokens/--budget-usd/--budget-ms`, tetos da demanda
+3.012.532 tokens e US$0,40, parede 840s conferida durante o pool.
 
 ## Comando para o coordenador (robô real)
 
@@ -210,7 +232,7 @@ env `OPENCODE_API_KEY`. Para outro provedor, edite `robot.baseUrl`,
 
 - Robô real depois destas correções: este ambiente não tem a chave.
   O coordenador precisa repetir as duas demandas.
-- `test:fast` 101/101 verde.
+- `test:fast` 102/102 verde.
 - `npm test` local: 385/400. As 15 falhas já existiam em `733bf478`
   (limites de linha, checkJs do `lib/` inteiro, holdout, selo).
   Esta correção não acrescentou falha nova.

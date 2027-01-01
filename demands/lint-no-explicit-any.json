@@ -22,11 +22,12 @@
     ]
   },
   "budget": {
-    "tokens": 2600000,
-    "allowanceUsd": 0.15,
+    "tokens": 3012532,
+    "allowanceUsd": 0.40,
     "wallMs": 840000,
     "noProgressWaves": 2
   },
+  "asUnknownAsReviewThreshold": 10,
   "concurrency": 5,
   "robot": {
     "baseUrl": "https://opencode.ai/zen/go/v1",
