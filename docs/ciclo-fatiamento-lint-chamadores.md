@@ -19,6 +19,7 @@ por ponto). Acima de 840s = reprovado.
 | Iter | Ideia e porquê | Avisos lote / passe / final | `any` resolvidos | `as unknown as T` | tsc | suíte | Tempo lote / passe / prova / suíte / total | Ponta a ponta (proj.) | Reverts | Veredito |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 1 | Baseline da faixa: lote padrão (mecânico + queda de `as any` quando o tipo aparente já serve + tipo de call-site/uso/`unknown`) e passe de uso nos restantes. A sonda mostrou que a maior parte dos 205 `as any` some se o checker aceitar o tipo aparente; o resto difícil pede uso, não contexto. Tudo no mesmo lote, isolamento por diagnóstico. | 276 / 264 / 271 | 49 | 0 | verde | 678/678 | 38,4s / 32,6s / 15,0s / 19,3s / 120,2s | 3372s (reprovado: >840s) | 535 | mantida (baseline) |
+| 2 | Rodadas separadas: primeiro só queda de `as any` (sem misturar `unknown`); depois até 4 rodadas de candidatos de uso/call-site, tentando o próximo tipo quando o anterior reverte. A perda da iteração 1 era o lote misturado, que devolvia 273/317. Faixa A passou a remover cast quando o tipo contextual cabe — aqui a queda continua só como lote, e o passe novo é a sequência de candidatos de uso. | 279 / 161 / 161 | 159 | 37 | verde | 678/678 | 8,7s / 63,1s / 7,7s / 18,6s / 114,8s | 2047s (reprovado: >840s) | 500 | mantida |
 
 Leitura da iteração 1: prova verde em 120s, mas o lote misturou queda de cast com
 `unknown` e isolou mal — 273 de 317 tentativas revertidas. Restam 180 casts e
@@ -37,3 +38,13 @@ de uso (visão mutável, propriedade extra, parâmetro do chamado).
 - Prova final: lint 271/0, tsc app+testes verde, suíte 678/678. Recontagem eslint JSON: 271 avisos, 270 `any`, 1 innerHTML.
 - Tempo determinístico 120,2s. Projeção ponta a ponta 3372s > 840s: meta de 14 min ainda reprovada.
 - Faixa A na mesma hora: 329→259 em 108s com escada contextual; ideia diferente, não repetida aqui.
+
+## Iteração 2 — detalhe
+
+- Cópia nova `/tmp/askesis-cham-iter2`, 329 avisos conferidos antes.
+- Queda isolada de cast: 41/204 mantidos, 8,7s; avisos 279. Isolamento ainda devolve a maioria dos casts que o checker não aceita sem helper.
+- Passe de uso em 4 rodadas: 118 mantidos, 37 `as unknown as T`, 63,1s; avisos 161.
+- Prova final: lint 161/0, tsc verde, suíte 678/678. Recontagem eslint JSON: 161 avisos, 160 `any`, 1 innerHTML.
+- Tempo determinístico 114,8s. Projeção 12s/aviso restante: 2047s > 840s.
+- Restam 67 casts, 34 parâmetros, 27 variáveis. `dataMerge.test.ts` 45. Maior perda: parâmetro/variável cujo uso aceitaria `unknown` ou união de call-site incompleta (`cloud.ts` payload, callbacks de teste).
+- Faixa testes (visão mutável em teste) e faixa A (queda por tipo contextual) não foram repetidas como ideia desta iteração.
