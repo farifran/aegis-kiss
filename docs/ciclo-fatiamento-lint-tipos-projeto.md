@@ -28,6 +28,7 @@ nem o passe de call-site das outras faixas.
 | 3 | Base A `@6580139` (136). Passe pelo símbolo do checker, índice só do projeto, Language Service único, validação em memória, deslocamento do import e confirmação de que o trecho é exatamente `any`. Interface local estendida tentada nos casts de propriedade não declarada. | 136 / 122 / 122 | 14 no passe | 48 da base A | verde | 678/678 | A 144,6s / passe 37,9s / extend 2,7s / prova 8,2s / suíte 19,4s / 215,1s | 215 + 122×2,5 ≈ 520s | 45 | mantida |
 | 4 | Base E `@f533087` (116) pedida no meio da medição; a corrida foi interrompida quando a base passou a ser o combo D+E (96). Sem número final. | — | — | — | — | — | interrompida | — | — | interrompida |
 | 5 | Medição anterior ao sha publicado: combo montado à mão + passe de tipos + interface estendida. Não é a base `fa9f7fe6`. | 96 / 87 / 85 | 11 | 68 | verde | 678/678 | 249,8s | 462s | 43 | não adotada como base |
+| 6 | Base publicada `fa9f7fe6` (96). Só o passe da iteração 3: símbolo do checker, import do tipo do projeto, posição segura. Sem passe de teste da E e sem `services/cloud.ts` (faixa B). Amostra sem suíte: 96→87, tsc verde, passe 25,8s. | 96 / 87 / 87 | 9 | 68 da base | verde | 678/678 | base 203,5s / passe 27,3s / prova 8,1s / suíte 19,5s / 261,5s | 262 + 87×2,5 ≈ 479s | 36 | mantida |
 
 Leitura da iteração 1: prova verde em 54s, mas o lote segurou pouco (329→297) e o
 passe de tipos do projeto manteve 0 de 180 candidatos. O índice puxou 5576 nomes
@@ -91,3 +92,11 @@ Plano aplicado daqui em diante:
 - Recontagem eslint JSON: 85 avisos, 82 `any`, 3 innerHTML, 25 arquivos. tsc verde. Suíte 678/678.
 - Tempo determinístico 249,8s. Projeção ≈ 462s ≤ 840s. Abaixo de 96: mantida.
 - Restam escritas `(script as any)._loaded = true`, `(container as any).__overscroll_attached = true` e `(reg as any).sync`.
+
+## Iteração 6 — detalhe
+
+- Amostra `/tmp/askesis-sample-f`: base `fa9f7fe6` reproduziu 96; passe 9 mantidos, final 87, tsc verde, 25,8s, sem suíte.
+- Cópia nova `/tmp/askesis-iter6`, HEAD `86a34935`, 329 avisos conferidos antes.
+- Base combinada: 96 avisos. Passe: 9 contextuais, 5 imports, 36 revertidos, 27,3s. `services/cloud.ts` intocado por este passe (22 avisos restantes lá).
+- Recontagem eslint JSON: 87 avisos, 84 `any`, 3 innerHTML, 25 arquivos. tsc verde. Suíte 678/678.
+- Tempo determinístico 261,5s. Projeção ≈ 479s ≤ 840s. Abaixo de 96: mantida.
