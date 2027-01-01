@@ -23,6 +23,9 @@ Prioridade desta faixa (coordenação): chegar a ≤127 avisos só com o lote, t
 | 1 | Reconstrução incompleta do lote: mecânico, queda de cast, inferência contextual, Record→unknown, unknown. Isolamento por statement com fallback binário. Publicada cedo para as outras faixas verem o ponto de partida. Ainda longe de 127: unknown não segurou nada e o isolamento devolveu 474 tentativas. | 260 / — / 260 | 62 | 0 | verde | não rodada | 116,2s / 7,9s / — / 126,2s (sem suíte) | 126 + 260×2,52 ≈ 781s | 474 | incompleta |
 | 2 | Por que unknown segurou 0 e o isolamento devolveu 474: aplicar unknown em lote quebra tipo; o fallback revertia o arquivo e depois o lote inteiro. Sonda: unknown ocorrência a ocorrência segura 116/319. Isolamento sequencial do fim para o começo, mais reparo tsc revertendo o arquivo do erro e os importados sujos (`payload: any`→`unknown` em `cloud.ts` quebrava o teste). Lote 170 < 225 da faixa A. Combo único com passes da A: 141. | 170 / 154+teste 141 / 170 | 152 | 19 (=pré) | verde | 678/678 | 107,9s / 8,0s / 19,5s / 140,2s | 140 + 170×2,52 ≈ 569s | 522 | mantida |
 | 3 | Medição única: lote atual (170 < 224 da E) seguido dos passes de `f533087` (checker + prod + teste), sem reimplementar a faixa E. O lote sozinho continua 170; o combo fechou 96. | 170 / 154+147+96 / 96 | 226 | 68 | verde | 678/678 | 95,7s / 53,8s+14,9s+29,0s / 9,7s / 18,8s / 221,8s | 222 + 96×2,52 ≈ 464s | 522 no lote | mantida (medição) |
+| 4 | Isolamento binário no lote, para tentar baixar os 95,7s. A corrida passou de 270s sem terminar. | — | — | — | — | — | >270s | — | — | descartada |
+| 5 | Híbrido: reverter por statement e só então sequencial no resto. Lote 52s, mas 329→303; o statement devolveu demais. | 303 / — / 303 | 26 | — | verde | não rodada | 52,4s | — | 1046 | descartada |
+| 6 | Reusar um único Language Service nos passes checker+prod+teste e pular lints intermediários. Final igual 96; tempo 223,9s contra 230,9s da base — ganho pequeno demais. | 170 / 96 / 96 | 226 | — | verde | 678/678 | 100,1s / … / 223,9s | 224 + 96×2,52 ≈ 466s | — | descartada |
 
 Leitura da iteração 1: o lote reconstruído baixou 329→260, tsc verde, mas
 ficou no mesmo patamar das reconstruções fracas das outras faixas (~262), não
@@ -98,3 +101,11 @@ Recontagem eslint JSON: 96 avisos, 93 `any`, 0 erros. Projeção ≈ 473s ≤ 84
 - Projeção ponta a ponta ≈ 464s ≤ 840s.
 - Logs lidos: E iter 9 final 116 com lote 224; A avançou além de d92ea12f.
   Esta medição não reimplementa Partial/união/window da E.
+
+## Iterações 4–6 — descartadas
+
+- Iter 4: isolamento binário não terminou em 270s. Código não commitado.
+- Iter 5: híbrido statement→sequencial ficou em 303 avisos. Revertido.
+- Iter 6: um Language Service reusado manteve 96, ganho de só ~7s. Revertido.
+- Melhor configuração permanece a BASE COMBINADA `fa9f7fe6`: lote sequencial
+  + passes f533087, 96 avisos, tsc verde, 678/678.
