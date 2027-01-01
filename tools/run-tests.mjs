@@ -57,6 +57,10 @@ export const FULL_TEST_FILES = Object.freeze([
   'lib/lib/commit_layers.test.mjs',
   'lib/lib/host_capabilities.test.mjs',
   'lib/substrates/test/suites/review_regressions.mjs',
+  'lib/lib/demand_slicing.test.mjs',
+  'lib/lib/sweep.test.mjs',
+  'lib/lib/lint_pipeline.test.mjs',
+  'lib/lib/test_file_pass.test.mjs',
   'benchmarks/corpus/corpus.test.mjs',
 ]);
 
