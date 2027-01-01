@@ -25,6 +25,7 @@ nem o passe de call-site das outras faixas.
 |---|---|---|---|---|---|---|---|---|---|---|
 | 1 | Baseline da faixa: lote padrão e passe que indexa tipos declarados, casa `any` restante por alias/nome/propriedades e importa o nome real. A sonda no pré-lint mostrou 160/204 casts com tipo aparente nomeável (`AppState`, `HabitSchedule`, `HTMLScriptElement`). | 297 / 297 / 297 | 25 | 0 | verde | 678/678 | ~22s / ~6s / ~8s / ~18s / 54,1s | 54 + 297×2,5 ≈ 797s | 180 no passe | mantida (baseline) |
 | 2 | Isolar o passe por ocorrência e tentar o tipo aparente/contextual/nome com import. A perda da iteração 1 era o lote do passe reverter 180/180. Índice ainda puxou 5576 nomes porque `node_modules` cai dentro da raiz. | 297 / 272 / 272 | 50 | 0 | verde | 668/678 (10 falhas) | 19,8s / 340,2s / 7,0s / 18,0s / 388,0s | 388 + 272×2,5 ≈ 1068s (reprovado: >840s) | 305 | descartada |
+| 3 | Base A `@6580139` (136). Passe pelo símbolo do checker, índice só do projeto, Language Service único, validação em memória, deslocamento do import e confirmação de que o trecho é exatamente `any`. Interface local estendida tentada nos casts de propriedade não declarada. | 136 / 122 / 122 | 14 no passe | 48 da base A | verde | 678/678 | A 144,6s / passe 37,9s / extend 2,7s / prova 8,2s / suíte 19,4s / 215,1s | 215 + 122×2,5 ≈ 520s | 45 | mantida |
 
 Leitura da iteração 1: prova verde em 54s, mas o lote segurou pouco (329→297) e o
 passe de tipos do projeto manteve 0 de 180 candidatos. O índice puxou 5576 nomes
@@ -52,4 +53,25 @@ Projeção ≈ 797s cabe em 840s só com robô otimista; o restante 297 ainda n�
 - Recontagem eslint JSON: 272 avisos, 269 `any`, 3 innerHTML. tsc verde.
 - Suíte 668/678: 10 falhas em `dataMerge.test.ts`. O import deslocou o arquivo e a troca de `any` caiu no identificador vizinho (`habits` virou `AppStateStateits`).
 - Tempo determinístico 388,0s. Projeção ≈ 1068s > 840s. Suíte vermelha: descartada e revertida.
-- Coordenação em seguida: adotar a combinação da faixa A (iteração 8, 146 avisos) como base.
+- Coordenação em seguida: adotar a combinação da faixa A como base. A faixa A fechou depois em 136 avisos (`6580139`).
+
+## Causa do tempo da iteração 2 e plano (publicado antes de nova medição completa)
+
+Causa: o passe levou 340,2s porque (1) o índice varreu `node_modules` e libs e ficou com 5576 nomes; (2) cada ocorrência reabria a coleta completa do programa; (3) o casamento por nome (`habits`/`state`) gerava candidatos demais; (4) depois do `import type`, o span antigo de `any` caiu no identificador seguinte e `habits` virou `AppStateStateits`, derrubando 10 testes.
+
+Plano aplicado daqui em diante:
+- índice só com tipos declarados no projeto, fora `node_modules`, `dist` e libs;
+- um Language Service reutilizado, validação em memória, escrita uma vez;
+- símbolo real do checker (`aliasSymbol`/`symbol`) em vez de casar por nome;
+- depois do import, recalcular a linha pelo deslocamento e só substituir se o trecho for exatamente `any`;
+- teto do passe ≈ 100s; a iteração 2 desse desenho lento não será reexecutada.
+
+## Iteração 3 — detalhe
+
+- Cópia nova `/tmp/askesis-iter3`, HEAD `86a34935`, 329 avisos conferidos antes.
+- Base A `@6580139`: 136 avisos, reproduzida nesta cópia.
+- Índice: 119 tipos do projeto. Passe: 14 mantidos (13 contextuais, 1 aparente), 6 imports, 45 revertidos, 37,9s.
+- Interface estendida: 0 mantidos; os sítios `_loaded`, `__overscroll_attached` e `sync` continuam `as any` porque o cast está entre parênteses.
+- Recontagem eslint JSON: 122 avisos, 122 `any`, 0 innerHTML, 26 arquivos. tsc verde. Suíte 678/678.
+- Tempo determinístico 215,1s. Projeção ≈ 520s ≤ 840s. Abaixo de 136: mantida.
+- Amostra conferida: `(local as any).habits` permanece `habits`; imports novos incluem `Habit`, `Frequency`, `WorkerTaskType`, `Quote`.
