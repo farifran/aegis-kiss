@@ -27,6 +27,7 @@ robô frio em braços anteriores.
 | 7 | `catch (e: any)` → `unknown`. Classe ainda não tentada nas logs lidas. | 225 / 216 / 159 | 161 | 43 | verde | 678/678 | 41,0s / 36,9s / 13,1s / 17,2s / 126,1s | 126 + 159×2,5 ≈ 524s | — | discarded: final igual a 159; commit revertido |
 | 8 | Cherry-pick da versão mais nova do passe de teste da faixa E (vínculo de módulo + fakes estruturais), depois do checker contextual. A faixa E sozinha estava em 156; a combinação mediu 146. | 225 / 216 / 146 | 174 | 43 | verde | 678/678 | 38,5s / 37,7s / 13,1s / 17,1s / 127,8s | 128 + 146×2,5 ≈ 493s | — | kept |
 | 9 | Produção: innerHTML com alvo pontuado (`document.body`) e queda de `(x as any).prop` quando `prop` já existe no tipo aparente. Faixa D ainda não anotou sha de lote ≤127. | 224 / 215 / 141 | 178 | 43 | verde | 678/678 | 37,0s / 35,9s / 12,6s / 16,8s / 125,6s | 126 + 141×2,5 ≈ 478s | 6 no passe de produção | kept |
+| 10 | Visão mutável só na escrita/delete readonly de produção. A faixa E fez isso em teste; aqui o alvo são os casts de produção que a iteração 9 reverteu. | 224 / 215 / 136 | 183 | 48 | verde | 678/678 | 37,7s / 36,6s / 13,2s / 17,2s / 128,8s | 129 + 136×2,5 ≈ 469s | 8 no passe de produção | kept |
 
 Leitura da iteração 2: o final caiu de 259 para 255 com prova verde e tempo
 quase igual (+7s). O checker ainda só segura 10 ocorrências; a maior perda
@@ -97,161 +98,159 @@ pelo robô neste ciclo.
 - Restam casts de produção em propriedade inexistente (`_loaded`, `__overscroll_attached`, `sync`) ou escrita readonly (`habits`, `dailyData`, `mode`/`times`/`frequency`).
 - Faixa D ainda em 260, sem sha de lote ≤127. Sem cherry-pick.
 
+## Iteração 10 — detalhe
+
+- Cópia nova `/tmp/askesis-iter10`, 329 avisos conferidos antes.
+- Passe de produção: 9 mantidos, 8 revertidos, 2,9s.
+- Final 136, tsc verde, suíte 678/678, 128,8s. `as unknown as T`: 48.
+- Projeção ≈ 469s ≤ 840s. Parada: 10 iterações.
+- Faixa D continua sem sha de lote ≤127. Sem cherry-pick.
+- Casts de produção restantes: propriedade ausente no tipo (`_loaded`, `__overscroll_attached`, `sync`) e `delete monthlyLogs`.
+
 ## Veredito
 
-Não fechou. Lint final 146/0, tsc app+testes verde, suíte 678/678, tempo determinístico 127,8s.
-A hipótese de que só a escada contextual zeraria o restante foi refutada.
-A meta de 840s ponta a ponta ainda depende do robô fechar 146 avisos no tempo restante (~712s).
+Não fechou. Lint final 136/0, tsc app+testes verde, suíte 678/678, tempo determinístico 128,8s.
+Parada por 10 iterações. A escada contextual sozinha não zerou o restante.
+A meta de 840s ponta a ponta ainda depende do robô fechar 136 avisos no tempo restante (~711s).
 Selo humano não forjado. Tokens/chamadas/custo de robô: 0.
 
-## Lista focal restante (melhor corrida, iteração 8)
+## Lista focal restante (melhor corrida, iteração 10)
 
-O checker não resolveu estes sítios com tipo contextual usável que compile.
-O robô, quando houver chave, deve partir desta lista.
+O checker não resolveu estes sítios. O robô deve partir desta lista.
 
-- `i18n.test.ts:11` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `i18n.test.ts:11` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `i18n.test.ts:11` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `i18n.test.ts:12` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `i18n.test.ts:12` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `i18n.test.ts:12` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `i18n.test.ts:13` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `i18n.test.ts:13` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `i18n.test.ts:13` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `listeners/notifications.test.ts:165` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `listeners/overscroll.ts:24` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `listeners/overscroll.ts:50` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `listeners/overscroll.ts:60` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `listeners/overscroll.ts:230` — catch any: unknown exige narrowing que o corpo ainda não tem
-- `services/HabitService.test.ts:445` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/analysis.ts:63` — any restante sem candidato da escada que passe na prova
-- `services/analysis.ts:157` — any restante sem candidato da escada que passe na prova
-- `services/api.ts:47` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/api.ts:48` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/cloud.test.ts:35` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `services/cloud.test.ts:216` — any restante sem candidato da escada que passe na prova
-- `services/cloud.ts:73` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `services/cloud.ts:84` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `services/cloud.ts:97` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `services/cloud.ts:123` — Record com any: valor do shard/mapa não tem tipo contextual único
-- `services/cloud.ts:124` — Record com any: valor do shard/mapa não tem tipo contextual único
-- `services/cloud.ts:314` — Record com any: valor do shard/mapa não tem tipo contextual único
-- `services/cloud.ts:315` — Record com any: valor do shard/mapa não tem tipo contextual único
-- `services/cloud.ts:316` — Record com any: valor do shard/mapa não tem tipo contextual único
-- `services/cloud.ts:352` — any restante sem candidato da escada que passe na prova
-- `services/cloud.ts:360` — any restante sem candidato da escada que passe na prova
-- `services/cloud.ts:379` — Record com any: valor do shard/mapa não tem tipo contextual único
-- `services/cloud.ts:381` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `services/cloud.ts:386` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `services/cloud.ts:414` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `services/cloud.ts:414` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `services/cloud.ts:415` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `services/cloud.ts:478` — catch any: unknown exige narrowing que o corpo ainda não tem
-- `services/cloud.ts:487` — catch any: unknown exige narrowing que o corpo ainda não tem
-- `services/cloud.ts:585` — catch any: unknown exige narrowing que o corpo ainda não tem
-- `services/cloud.ts:590` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `services/cloud.ts:614` — catch any: unknown exige narrowing que o corpo ainda não tem
-- `services/cloud.ts:669` — catch any: unknown exige narrowing que o corpo ainda não tem
-- `services/cloud.ts:706` — Record com any: valor do shard/mapa não tem tipo contextual único
-- `services/dataMerge.test.ts:15` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `services/dataMerge.test.ts:17` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `services/dataMerge.test.ts:18` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `services/dataMerge.test.ts:546` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/dataMerge.test.ts:600` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/dataMerge.test.ts:615` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/dataMerge.test.ts:810` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/dataMerge.test.ts:816` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/dataMerge.test.ts:843` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/dataMerge.test.ts:984` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/dataMerge.test.ts:994` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/dataMerge.test.ts:1058` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `services/dataMerge.test.ts:1058` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `services/dataMerge.test.ts:1064` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/dataMerge.test.ts:1135` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/dataMerge.test.ts:1138` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/dataMerge.test.ts:1143` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/dataMerge/hydration.ts:40` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/dataMerge/merge.ts:297` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/dataMerge/merge.ts:313` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/dataMerge/merge.ts:318` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/dataMerge/merge.ts:323` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/exportFiltering.test.ts:27` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `services/exportFiltering.test.ts:31` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/exportFiltering.test.ts:50` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `services/exportFiltering.test.ts:51` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `services/habitActions.test.ts:316` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/habitActions.test.ts:366` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/habitActions.test.ts:402` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/habitActions/aiAnalysis.ts:115` — any restante sem candidato da escada que passe na prova
-- `services/habitActions/deletion.ts:50` — Record com any: valor do shard/mapa não tem tipo contextual único
-- `services/habitActions/deletion.ts:82` — Record com any: valor do shard/mapa não tem tipo contextual único
-- `services/habitActions/io.ts:27` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `services/habitActions/io.ts:29` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `services/habitActions/io.ts:31` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `services/habitActions/io.ts:43` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `services/habitActions/io.ts:76` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `services/importExport.test.ts:77` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/migration.test.ts:279` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/persistence.ts:131` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/persistence.ts:338` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `services/persistence.ts:429` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `services/persistenceRecovery.test.ts:56` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/persistenceRecovery.test.ts:66` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `services/persistenceRecovery.test.ts:78` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `services/push.test.ts:11` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/push.test.ts:12` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/push.test.ts:20` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/push.test.ts:21` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/push.test.ts:26` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `services/push.test.ts:29` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/push.test.ts:29` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/push.ts:104` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/push.ts:112` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/quoteEngine.test.ts:179` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/selectors.test.ts:34` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `services/selectors.ts:75` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `tests/property/merge.property.test.ts:18` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `tests/property/merge.property.test.ts:18` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `tests/pushWorker.test.ts:95` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `tests/scenario-test-1-user-journey.test.ts:32` — innerHTML restante; o mecânico não cobriu este sítio
-- `tests/scenario-test-3-security-pentest.test.ts:65` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `tests/scenario-test-3-security-pentest.test.ts:68` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `tests/scenario-test-3-security-pentest.test.ts:83` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `tests/scenario-test-3-security-pentest.test.ts:191` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `tests/scenario-test-3-security-pentest.test.ts:219` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `tests/scenario-test-3-security-pentest.test.ts:222` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `tests/scenario-test-3-security-pentest.test.ts:229` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `tests/scenario-test-3-security-pentest.test.ts:247` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `tests/scenario-test-3-security-pentest.test.ts:261` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `tests/scenario-test-3-security-pentest.test.ts:403` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `tests/scenario-test-3-security-pentest.test.ts:404` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `tests/scenario-test-3-security-pentest.test.ts:641` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `tests/scenario-test-3-security-pentest.test.ts:659` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `tests/scenario-test-3-security-pentest.test.ts:676` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `tests/scenario-test-3-security-pentest.test.ts:743` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `tests/scenario-test-3-security-pentest.test.ts:755` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `tests/scenario-test-3-security-pentest.test.ts:954` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `tests/scenario-test-4-cloud-network-resilience.test.ts:50` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `tests/scenario-test-4-cloud-network-resilience.test.ts:87` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `tests/scenario-test-4-cloud-network-resilience.test.ts:87` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `tests/scenario-test-4-cloud-network-resilience.test.ts:272` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `tests/scenario-test-4-cloud-network-resilience.test.ts:300` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `tests/scenario-test-4-cloud-network-resilience.test.ts:764` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `tests/scenario-test-4-cloud-network-resilience.test.ts:782` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `tests/scenario-test-5-streak-graduation.test.ts:40` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `tests/scenario-test-5-streak-graduation.test.ts:41` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `tests/scenario-test-5-streak-graduation.test.ts:50` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `tests/swNavigation.test.ts:15` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `tests/swNavigation.test.ts:20` — any restante sem candidato da escada que passe na prova
-- `tests/swNavigation.test.ts:23` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `tests/swNavigation.test.ts:30` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `tests/swNavigation.test.ts:30` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `tests/swNavigation.test.ts:31` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `tests/swNavigation.test.ts:41` — cast restante: tipo contextual/aparente não é atribuível ou o nome não está visível
-- `tests/swNavigation.test.ts:44` — any restante sem candidato da escada que passe na prova
-- `tests/swNavigation.test.ts:45` — any restante sem candidato da escada que passe na prova
-- `tests/swNavigation.test.ts:50` — any restante sem candidato da escada que passe na prova
-- `types/global.d.ts:12` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `types/global.d.ts:13` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `vitest.setup.ts:91` — anotação any: parâmetro/variável sem tipo contextual usável que compile
-- `vitest.setup.ts:91` — anotação any: parâmetro/variável sem tipo contextual usável que compile
+- `i18n.test.ts:11` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `i18n.test.ts:11` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `i18n.test.ts:11` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `i18n.test.ts:12` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `i18n.test.ts:12` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `i18n.test.ts:12` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `i18n.test.ts:13` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `i18n.test.ts:13` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `i18n.test.ts:13` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `listeners/notifications.test.ts:165` — cast de teste restante: a faixa E cobre este arquivo
+- `listeners/overscroll.ts:24` — cast de produção restante: propriedade ausente no tipo aparente ou a visão mutável não compilou
+- `listeners/overscroll.ts:230` — cast de produção restante: propriedade ausente no tipo aparente ou a visão mutável não compilou
+- `services/HabitService.test.ts:445` — cast de teste restante: a faixa E cobre este arquivo
+- `services/analysis.ts:63` — any restante sem candidato contextual que compile
+- `services/analysis.ts:157` — any restante sem candidato contextual que compile
+- `services/cloud.test.ts:35` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `services/cloud.test.ts:216` — any restante sem candidato contextual que compile
+- `services/cloud.ts:73` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `services/cloud.ts:84` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `services/cloud.ts:97` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `services/cloud.ts:123` — any restante sem candidato contextual que compile
+- `services/cloud.ts:124` — any restante sem candidato contextual que compile
+- `services/cloud.ts:314` — any restante sem candidato contextual que compile
+- `services/cloud.ts:315` — any restante sem candidato contextual que compile
+- `services/cloud.ts:316` — any restante sem candidato contextual que compile
+- `services/cloud.ts:352` — any restante sem candidato contextual que compile
+- `services/cloud.ts:360` — any restante sem candidato contextual que compile
+- `services/cloud.ts:379` — any restante sem candidato contextual que compile
+- `services/cloud.ts:381` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `services/cloud.ts:386` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `services/cloud.ts:414` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `services/cloud.ts:414` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `services/cloud.ts:415` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `services/cloud.ts:478` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `services/cloud.ts:487` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `services/cloud.ts:585` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `services/cloud.ts:590` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `services/cloud.ts:614` — cast de produção restante: propriedade ausente no tipo aparente ou a visão mutável não compilou
+- `services/cloud.ts:669` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `services/cloud.ts:706` — any restante sem candidato contextual que compile
+- `services/dataMerge.test.ts:15` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `services/dataMerge.test.ts:17` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `services/dataMerge.test.ts:18` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `services/dataMerge.test.ts:546` — cast de teste restante: a faixa E cobre este arquivo
+- `services/dataMerge.test.ts:600` — cast de teste restante: a faixa E cobre este arquivo
+- `services/dataMerge.test.ts:615` — cast de teste restante: a faixa E cobre este arquivo
+- `services/dataMerge.test.ts:810` — cast de teste restante: a faixa E cobre este arquivo
+- `services/dataMerge.test.ts:816` — cast de teste restante: a faixa E cobre este arquivo
+- `services/dataMerge.test.ts:843` — cast de teste restante: a faixa E cobre este arquivo
+- `services/dataMerge.test.ts:984` — cast de teste restante: a faixa E cobre este arquivo
+- `services/dataMerge.test.ts:994` — cast de teste restante: a faixa E cobre este arquivo
+- `services/dataMerge.test.ts:1058` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `services/dataMerge.test.ts:1058` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `services/dataMerge.test.ts:1064` — cast de teste restante: a faixa E cobre este arquivo
+- `services/dataMerge.test.ts:1135` — cast de teste restante: a faixa E cobre este arquivo
+- `services/dataMerge.test.ts:1138` — cast de teste restante: a faixa E cobre este arquivo
+- `services/dataMerge.test.ts:1143` — cast de teste restante: a faixa E cobre este arquivo
+- `services/exportFiltering.test.ts:27` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `services/exportFiltering.test.ts:31` — cast de teste restante: a faixa E cobre este arquivo
+- `services/exportFiltering.test.ts:50` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `services/exportFiltering.test.ts:51` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `services/habitActions.test.ts:316` — cast de teste restante: a faixa E cobre este arquivo
+- `services/habitActions.test.ts:366` — cast de teste restante: a faixa E cobre este arquivo
+- `services/habitActions.test.ts:402` — cast de teste restante: a faixa E cobre este arquivo
+- `services/habitActions/aiAnalysis.ts:115` — any restante sem candidato contextual que compile
+- `services/habitActions/deletion.ts:50` — any restante sem candidato contextual que compile
+- `services/habitActions/deletion.ts:82` — any restante sem candidato contextual que compile
+- `services/habitActions/io.ts:27` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `services/habitActions/io.ts:29` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `services/habitActions/io.ts:31` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `services/habitActions/io.ts:43` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `services/habitActions/io.ts:76` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `services/importExport.test.ts:77` — cast de teste restante: a faixa E cobre este arquivo
+- `services/migration.test.ts:279` — cast de teste restante: a faixa E cobre este arquivo
+- `services/persistence.ts:131` — cast de produção restante: propriedade ausente no tipo aparente ou a visão mutável não compilou
+- `services/persistence.ts:338` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `services/persistence.ts:429` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `services/persistenceRecovery.test.ts:56` — cast de teste restante: a faixa E cobre este arquivo
+- `services/persistenceRecovery.test.ts:66` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `services/persistenceRecovery.test.ts:78` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `services/push.test.ts:11` — cast de teste restante: a faixa E cobre este arquivo
+- `services/push.test.ts:12` — cast de teste restante: a faixa E cobre este arquivo
+- `services/push.test.ts:20` — cast de teste restante: a faixa E cobre este arquivo
+- `services/push.test.ts:21` — cast de teste restante: a faixa E cobre este arquivo
+- `services/push.test.ts:26` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `services/push.test.ts:29` — cast de teste restante: a faixa E cobre este arquivo
+- `services/push.test.ts:29` — cast de teste restante: a faixa E cobre este arquivo
+- `services/push.ts:104` — cast de produção restante: propriedade ausente no tipo aparente ou a visão mutável não compilou
+- `services/push.ts:112` — cast de produção restante: propriedade ausente no tipo aparente ou a visão mutável não compilou
+- `services/quoteEngine.test.ts:179` — cast de teste restante: a faixa E cobre este arquivo
+- `services/selectors.test.ts:34` — cast de teste restante: a faixa E cobre este arquivo
+- `services/selectors.ts:75` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `tests/property/merge.property.test.ts:18` — cast de teste restante: a faixa E cobre este arquivo
+- `tests/property/merge.property.test.ts:18` — cast de teste restante: a faixa E cobre este arquivo
+- `tests/pushWorker.test.ts:95` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `tests/scenario-test-3-security-pentest.test.ts:65` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `tests/scenario-test-3-security-pentest.test.ts:68` — cast de teste restante: a faixa E cobre este arquivo
+- `tests/scenario-test-3-security-pentest.test.ts:83` — cast de teste restante: a faixa E cobre este arquivo
+- `tests/scenario-test-3-security-pentest.test.ts:191` — cast de teste restante: a faixa E cobre este arquivo
+- `tests/scenario-test-3-security-pentest.test.ts:219` — cast de teste restante: a faixa E cobre este arquivo
+- `tests/scenario-test-3-security-pentest.test.ts:222` — cast de teste restante: a faixa E cobre este arquivo
+- `tests/scenario-test-3-security-pentest.test.ts:229` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `tests/scenario-test-3-security-pentest.test.ts:247` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `tests/scenario-test-3-security-pentest.test.ts:261` — cast de teste restante: a faixa E cobre este arquivo
+- `tests/scenario-test-3-security-pentest.test.ts:403` — cast de teste restante: a faixa E cobre este arquivo
+- `tests/scenario-test-3-security-pentest.test.ts:404` — cast de teste restante: a faixa E cobre este arquivo
+- `tests/scenario-test-3-security-pentest.test.ts:641` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `tests/scenario-test-3-security-pentest.test.ts:659` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `tests/scenario-test-3-security-pentest.test.ts:676` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `tests/scenario-test-3-security-pentest.test.ts:743` — cast de teste restante: a faixa E cobre este arquivo
+- `tests/scenario-test-3-security-pentest.test.ts:755` — cast de teste restante: a faixa E cobre este arquivo
+- `tests/scenario-test-3-security-pentest.test.ts:954` — cast de teste restante: a faixa E cobre este arquivo
+- `tests/scenario-test-4-cloud-network-resilience.test.ts:50` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `tests/scenario-test-4-cloud-network-resilience.test.ts:87` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `tests/scenario-test-4-cloud-network-resilience.test.ts:87` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `tests/scenario-test-4-cloud-network-resilience.test.ts:272` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `tests/scenario-test-4-cloud-network-resilience.test.ts:300` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `tests/scenario-test-4-cloud-network-resilience.test.ts:764` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `tests/scenario-test-4-cloud-network-resilience.test.ts:782` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `tests/scenario-test-5-streak-graduation.test.ts:40` — cast de teste restante: a faixa E cobre este arquivo
+- `tests/scenario-test-5-streak-graduation.test.ts:41` — cast de teste restante: a faixa E cobre este arquivo
+- `tests/scenario-test-5-streak-graduation.test.ts:50` — cast de teste restante: a faixa E cobre este arquivo
+- `tests/swNavigation.test.ts:15` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `tests/swNavigation.test.ts:20` — any restante sem candidato contextual que compile
+- `tests/swNavigation.test.ts:23` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `tests/swNavigation.test.ts:30` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `tests/swNavigation.test.ts:30` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `tests/swNavigation.test.ts:31` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `tests/swNavigation.test.ts:41` — cast de teste restante: a faixa E cobre este arquivo
+- `tests/swNavigation.test.ts:44` — any restante sem candidato contextual que compile
+- `tests/swNavigation.test.ts:45` — any restante sem candidato contextual que compile
+- `tests/swNavigation.test.ts:50` — any restante sem candidato contextual que compile
+- `types/global.d.ts:12` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `types/global.d.ts:13` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `vitest.setup.ts:91` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo
+- `vitest.setup.ts:91` — anotação any: parâmetro/variável; faixa B/C/E conforme o arquivo

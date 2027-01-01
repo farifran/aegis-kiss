@@ -311,8 +311,8 @@ robô com edição estruturada sobre lista focal já reduzida pelo lote.
 Ciclo em `docs/ciclo-fatiamento-lint-contexto.md`, branch `cursor/ciclo-contexto`.
 Medição em cópia isolada pré-lint, selo não forjado, robô não executado.
 
-Melhor corrida (iteração 8): avisos 329→225 no lote, 216 após o checker,
-146 no final. 174 `any` resolvidos, 43 `as unknown as T`. tsc app+testes
-verde, suíte 678/678, 127,8s determinísticos. Projeção ponta a ponta
-≈ 493s com robô a 2,5s/aviso — cabe em 840s só se essa taxa se repetir.
-Não zerou o lint. Tokens e custo de robô: zero.
+Melhor corrida (iteração 10): avisos 329→224 no lote, 215 após o checker,
+136 no final. 183 `any` resolvidos, 48 `as unknown as T`. tsc app+testes
+verde, suíte 678/678, 128,8s determinísticos. Projeção ponta a ponta
+≈ 469s com robô a 2,5s/aviso — cabe em 840s só se essa taxa se repetir.
+Parada por 10 iterações. Não zerou o lint. Tokens e custo de robô: zero.
