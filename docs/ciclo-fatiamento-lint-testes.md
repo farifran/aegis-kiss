@@ -39,6 +39,7 @@ Cópia isolada, eslint JSON:
 | 6 | Fixture `const x: any = { ... }` tipado pelo contexto de uso (Habit/AppState) ou pelo tipo do literal. Habit/AppState muitas vezes não estão importados; o tipo impresso do literal passa de 180 caracteres. | 262 / 156 / 156 | 0 | +32 | verde | 678/678 | 30,2s / 8,0s / 6,1s / 16,9s / 77,5s | 546s (156×3s) | 19 | descartada |
 | 7 | `any` aninhado em teste (`Promise<any>`, `Map<string, any>`, parâmetro restante) vira `unknown`, com isolamento. Distinto de vi.mocked e da fixture da iteração 6. | 262 / 150 / 150 | 6 | +32 | verde | 678/678 | 32,6s / 18,9s / 6,2s / 16,8s / 91,2s | 541s (150×3s) | 63 | mantida |
 | 8 | Cherry-pick da iteração 7 sobre a base A `6580139` (136 avisos). A já tinha o passe de teste até fakes/vínculo; faltava `any` aninhado → `unknown`. | 224 / 215+prod / 131 | 5 nested | +43 | verde | 678/678 | 36,7s / 35,5s checker + 2,9s prod + 19,0s teste / 12,4s / 16,5s / 139,8s | 533s (131×3s) | 61 no teste | mantida (nova melhor base) |
+| 9 | Casts de teste que pedem Partial ou união: `(window as any)` cai quando Window já declara o campo; literal de objeto vira `Partial<T>`; `null as any` vira `T \| null`. | 224 / 215+prod / 116 | 15 | +54 | verde | 678/678 | 34,7s / 36,7s checker + 2,8s prod + 19,0s teste / 12,3s / 16,7s / 139,1s | 487s (116×3s) | 67 no teste | mantida |
 
 Leitura da iteração 1: o passe de teste baixou 262→230 em 2,4s, typecheck e suíte
 verdes. Testes 208→176. `dataMerge.test.ts` 110→78. A visão mutável não cobre
@@ -110,3 +111,11 @@ que o isolamento reverteu. Projeção 763s cabe em 840s só com robô otimista a
 - Nested unknown no passe de teste: 5 mantidos. Final **131**/0, abaixo de 136.
 - tsc verde, suíte 678/678, 139,8s determinísticos. Projetado 533s ≤ 840s.
 - Testes restantes: 88. Produção: 43. Esta vira a nova melhor base.
+
+## Iteração 9 — detalhe
+
+- Cópia nova `/tmp/askesis-iter9`, 329 avisos conferidos antes.
+- Partial/união + window: 15 mantidos. Final **116**/0.
+- tsc verde, suíte 678/678, 139,1s. Projetado 487s ≤ 840s.
+- Testes 88→73. `push.test.ts` 6→2. `dataMerge.test.ts` 16→12.
+- `as unknown as T`: delta +54 no repositório (inclui casts da base A).
