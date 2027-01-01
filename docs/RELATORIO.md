@@ -304,3 +304,15 @@ funcionou de novo: parou cedo, gastando zero token de robô e ~3,7min.
 Não fechou. Próxima alavanca não é mais briefing nem só diagnóstico:
 é inferência pelo uso/chamadores (call sites, retorno, contrato) ou
 robô com edição estruturada sobre lista focal já reduzida pelo lote.
+
+
+## Faixa A — passe contextual e ciclo (2027-01-01)
+
+Ciclo em `docs/ciclo-fatiamento-lint-contexto.md`, branch `cursor/ciclo-contexto`.
+Medição em cópia isolada pré-lint, selo não forjado, robô não executado.
+
+Melhor corrida (iteração 10): avisos 329→224 no lote, 215 após o checker,
+136 no final. 183 `any` resolvidos, 48 `as unknown as T`. tsc app+testes
+verde, suíte 678/678, 128,8s determinísticos. Projeção ponta a ponta
+≈ 469s com robô a 2,5s/aviso — cabe em 840s só se essa taxa se repetir.
+Parada por 10 iterações. Não zerou o lint. Tokens e custo de robô: zero.
