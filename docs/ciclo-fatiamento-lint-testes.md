@@ -32,6 +32,7 @@ Cópia isolada, eslint JSON:
 | Iter | Ideia e porquê | Avisos lote / passe / final | `any` resolvidos | `as unknown as T` | tsc | suíte | Tempo lote / passe / prova / suíte / total | Ponta a ponta projetado | Reverts | Veredito |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 1 | Visão mutável em teste: `(x as any).campo` e `(x as any)[k]` viram `as unknown as { -readonly [K in keyof T]: T[K] }`. Maior perda restante da faixa: `dataMerge.test.ts` monta fixture escrevendo `habits`/`quests` readonly. | 262 / 230 / 230 | 32 | +32 | verde | 678/678 | 31,4s / 2,4s / 6,0s / 16,9s / 73,3s | 763s (230×3s) | 1 | mantida |
+| 2 | Construtor de fixture tipado + queda de `as any` redundante em teste quando o valor já é atribuível ao contexto. Depois da visão mutável, `dataMerge.test.ts` ainda tinha `makeHabit(... ) as any` e `times: […] as any` cujo contexto já aceitava o valor sem o cast. | 262 / 169 / 169 | 61 | +32 | verde | 678/678 | 30,8s / 3,9s / 6,1s / 16,6s / 74,1s | 581s (169×3s) | 2 | mantida |
 
 Leitura da iteração 1: o passe de teste baixou 262→230 em 2,4s, typecheck e suíte
 verdes. Testes 208→176. `dataMerge.test.ts` 110→78. A visão mutável não cobre
@@ -48,3 +49,12 @@ que o isolamento reverteu. Projeção 763s cabe em 840s só com robô otimista a
 - Prova final: lint 230/0, tsc app+testes verde, suíte 678/678.
 - Baseline já tinha 19 `as unknown as`; depois 51 (delta +32, igual ao passe).
 - Tempo determinístico 73,3s. Estimativa de robô 690s. Projetado 763s ≤ 840s.
+
+## Iteração 2 — detalhe
+
+- Cópia nova `/tmp/askesis-iter2`, 329 avisos conferidos antes.
+- Mesmo lote 262. Passe de teste: 32 visões mutáveis + 0 retornos de fixture + 61 casts redundantes; 2 reverts; 3,9s.
+- O retorno `makeHabit(): any` não mudou: o tipo de contexto é `Habit`, e `Habit` não está importado nesse arquivo (`typeNamesVisible` recusou). Sem o import, o cast `as any` no resultado ainda era redundante porque `any` é atribuível a `Habit`.
+- Prova final: lint 169/0, tsc verde, suíte 678/678. Testes 176→115. `dataMerge.test.ts` 78→19.
+- Tempo determinístico 74,1s. Estimativa de robô 507s. Projetado 581s ≤ 840s.
+- Restante da faixa: anotações `: any` / `let x: any` (i18n, fakes de SW, pentest), `(window as any)`, `null as any` em fronteira, spies sem `vi.mocked`.
