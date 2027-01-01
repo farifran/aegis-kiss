@@ -22,7 +22,7 @@ Prioridade desta faixa (coordenação): chegar a ≤127 avisos só com o lote, t
 |---|---|---|---|---|---|---|---|---|---|---|
 | 1 | Reconstrução incompleta do lote: mecânico, queda de cast, inferência contextual, Record→unknown, unknown. Isolamento por statement com fallback binário. Publicada cedo para as outras faixas verem o ponto de partida. Ainda longe de 127: unknown não segurou nada e o isolamento devolveu 474 tentativas. | 260 / — / 260 | 62 | 0 | verde | não rodada | 116,2s / 7,9s / — / 126,2s (sem suíte) | 126 + 260×2,52 ≈ 781s | 474 | incompleta |
 | 2 | Por que unknown segurou 0 e o isolamento devolveu 474: aplicar unknown em lote quebra tipo; o fallback revertia o arquivo e depois o lote inteiro. Sonda: unknown ocorrência a ocorrência segura 116/319. Isolamento sequencial do fim para o começo, mais reparo tsc revertendo o arquivo do erro e os importados sujos (`payload: any`→`unknown` em `cloud.ts` quebrava o teste). Lote 170 < 225 da faixa A. Combo único com passes da A: 141. | 170 / 154+teste 141 / 170 | 152 | 19 (=pré) | verde | 678/678 | 107,9s / 8,0s / 19,5s / 140,2s | 140 + 170×2,52 ≈ 569s | 522 | mantida |
-| 3 | Em andamento: medir uma vez o lote atual (170, já abaixo dos 224 da faixa E) com os passes de `f533087` por cima (checker + prod + teste). Sem reimplementar a faixa E. | — | — | — | — | — | — | — | — | em andamento |
+| 3 | Medição única: lote atual (170 < 224 da E) seguido dos passes de `f533087` (checker + prod + teste), sem reimplementar a faixa E. O lote sozinho continua 170; o combo fechou 96. | 170 / 154+147+96 / 96 | 226 | 68 | verde | 678/678 | 95,7s / 53,8s+14,9s+29,0s / 9,7s / 18,8s / 221,8s | 222 + 96×2,52 ≈ 464s | 522 no lote | mantida (medição) |
 
 Leitura da iteração 1: o lote reconstruído baixou 329→260, tsc verde, mas
 ficou no mesmo patamar das reconstruções fracas das outras faixas (~262), não
@@ -38,6 +38,10 @@ O reparo tsc devolveu `cloud.ts` inteiro porque `unknown` exportado quebrou
 200s, tsc e suíte verdes — medição única, código da A não entrou neste branch.
 Projeção 569s ≤ 840s. Maior perda restante: unknown em parâmetro exportado e
 casts que o isolamento ainda devolve (522).
+
+Leitura da iteração 3: o lote 170 já é mais forte que os 224 da E. Com os
+passes de f533087 por cima, o final caiu a 96, abaixo dos 116 da E sozinha,
+com tsc e 678/678 verdes em 222s. O lote ainda não chegou a 127 sozinho.
 
 ## Iteração 1 — detalhe
 
@@ -68,3 +72,17 @@ casts que o isolamento ainda devolve (522).
   141 avisos / 138 `any`, tsc verde, 678/678, 199,8s. Projeção ≈ 555s.
 - Logs lidos antes: A iter 8 final 146 (lote 225); B iter 3 descartada 161;
   E iter 6 descartada 156; C iter 1 final 297.
+
+## Iteração 3 — detalhe
+
+- Cópia: `/tmp/askesis-lote-iter3`, HEAD `86a34935`, 329 avisos conferidos antes.
+- Lote desta faixa: 329→170, igual à iteração 2 (95,7s). Já abaixo dos 224
+  em que o lote da faixa E para.
+- Passes de `cursor/ciclo-testes` @ `f533087`, sem cherry-pick neste branch:
+  checker 16 mantidos (154 avisos), prod 7 (147), teste 51 (96).
+- Recontagem eslint JSON: 96 avisos, 93 `any`, 0 erros, 28 arquivos.
+- tsc app+testes verde. Suíte 678/678. Tempo total 221,8s.
+- `as unknown as T`: 68 no fim do combo (a maior parte vem dos passes da E).
+- Projeção ponta a ponta ≈ 464s ≤ 840s.
+- Logs lidos: E iter 9 final 116 com lote 224; A avançou além de d92ea12f.
+  Esta medição não reimplementa Partial/união/window da E.
