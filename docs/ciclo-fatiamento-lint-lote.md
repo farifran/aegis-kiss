@@ -21,6 +21,7 @@ Prioridade desta faixa (coordenação): chegar a ≤127 avisos só com o lote, t
 | Iter | Ideia e porquê | Avisos lote / passe / final | `any` resolvidos | `as unknown as T` | tsc | suíte | Tempo lote / prova / suíte / total | Ponta a ponta (proj.) | Reverts | Veredito |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 1 | Reconstrução incompleta do lote: mecânico, queda de cast, inferência contextual, Record→unknown, unknown. Isolamento por statement com fallback binário. Publicada cedo para as outras faixas verem o ponto de partida. Ainda longe de 127: unknown não segurou nada e o isolamento devolveu 474 tentativas. | 260 / — / 260 | 62 | 0 | verde | não rodada | 116,2s / 7,9s / — / 126,2s (sem suíte) | 126 + 260×2,52 ≈ 781s | 474 | incompleta |
+| 2 | Por que unknown segurou 0 e o isolamento devolveu 474: aplicar unknown em lote quebra tipo; o fallback revertia o arquivo e depois o lote inteiro. Sonda: unknown ocorrência a ocorrência segura 116/319. Isolamento sequencial do fim para o começo, mais reparo tsc revertendo o arquivo do erro e os importados sujos (`payload: any`→`unknown` em `cloud.ts` quebrava o teste). Lote 170 < 225 da faixa A. Combo único com passes da A: 141. | 170 / 154+teste 141 / 170 | 152 | 19 (=pré) | verde | 678/678 | 107,9s / 8,0s / 19,5s / 140,2s | 140 + 170×2,52 ≈ 569s | 522 | mantida |
 
 Leitura da iteração 1: o lote reconstruído baixou 329→260, tsc verde, mas
 ficou no mesmo patamar das reconstruções fracas das outras faixas (~262), não
@@ -28,6 +29,14 @@ no 127 do braço original. Unknown foi tentado e revertido por inteiro. Tempo
 do lote 116s já passa dos ~100s. Suíte 678 ainda não medida nesta linha.
 Maior perda: o lote não tenta o próximo candidato depois do revert, não infere
 cadeia de uso/atribuição, e o unknown em lote quebra tipo e some.
+
+Leitura da iteração 2: unknown passou a segurar 70 ocorrências. Lote 329→170,
+abaixo dos 225 do lote da A, tsc verde, 678/678, 140s. Ainda acima de 127.
+O reparo tsc devolveu `cloud.ts` inteiro porque `unknown` exportado quebrou
+`analysis.test.ts`. Combo com checker+teste da A (d92ea12f) fechou 141 em
+200s, tsc e suíte verdes — medição única, código da A não entrou neste branch.
+Projeção 569s ≤ 840s. Maior perda restante: unknown em parâmetro exportado e
+casts que o isolamento ainda devolve (522).
 
 ## Iteração 1 — detalhe
 
@@ -38,3 +47,23 @@ cadeia de uso/atribuição, e o unknown em lote quebra tipo e some.
 - tsc app+testes verde. Suíte não executada neste push incompleto.
 - Logs lidos: faixa A iter 6 final 159 (lote deles ainda 225); faixa chamadores
   iter 2 final 161; faixa testes iter 3 final 168. Nenhuma chegou a 127 só no lote.
+
+## Iteração 2 — detalhe
+
+- Cópia: `/tmp/askesis-lote-iter2`, HEAD `86a34935`, 329 avisos conferidos antes.
+- Diagnóstico da iteração 1: lote de `unknown` gera dezenas de erros; isolamento
+  por statement não atribuía todos; fallback binário/arquivo zerava o ganho.
+  Sonda no pré-lint: `unknown` um a um, do fim do arquivo para o começo, manteve
+  116/319 em 22,5s. Em lote all-or-nothing por arquivo, só 7.
+- Lote: 7 mecânico + 64 quedas de cast + 8 Record + 29 infer + 70 unknown = 178
+  mantidos, 522 revertidos, 107,9s.
+- Reparo tsc: erros só em `analysis.test.ts` (`payload` unknown). Reverteu
+  `analysis.test.ts`, `analysis.ts`, `cloud.ts`, `persistence.ts`, `test-utils.ts`.
+- Recontagem eslint JSON: 170 avisos, 167 `any`, 0 erros, 38 arquivos.
+- tsc app+testes verde. Suíte vitest 678/678. `npm test` falha no guardrail de
+  audit deste ambiente; a conta 678 é o vitest, como nos braços anteriores.
+- Combo (cópia `/tmp/askesis-lote-iter2-combo`): mesmo lote 170; checker da A
+  (`d92ea12f`) 16 mantidos, 154 avisos; passe de teste da A 13 mantidos; final
+  141 avisos / 138 `any`, tsc verde, 678/678, 199,8s. Projeção ≈ 555s.
+- Logs lidos antes: A iter 8 final 146 (lote 225); B iter 3 descartada 161;
+  E iter 6 descartada 156; C iter 1 final 297.
