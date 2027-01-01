@@ -26,6 +26,8 @@ nem o passe de call-site das outras faixas.
 | 1 | Baseline da faixa: lote padrão e passe que indexa tipos declarados, casa `any` restante por alias/nome/propriedades e importa o nome real. A sonda no pré-lint mostrou 160/204 casts com tipo aparente nomeável (`AppState`, `HabitSchedule`, `HTMLScriptElement`). | 297 / 297 / 297 | 25 | 0 | verde | 678/678 | ~22s / ~6s / ~8s / ~18s / 54,1s | 54 + 297×2,5 ≈ 797s | 180 no passe | mantida (baseline) |
 | 2 | Isolar o passe por ocorrência e tentar o tipo aparente/contextual/nome com import. A perda da iteração 1 era o lote do passe reverter 180/180. Índice ainda puxou 5576 nomes porque `node_modules` cai dentro da raiz. | 297 / 272 / 272 | 50 | 0 | verde | 668/678 (10 falhas) | 19,8s / 340,2s / 7,0s / 18,0s / 388,0s | 388 + 272×2,5 ≈ 1068s (reprovado: >840s) | 305 | descartada |
 | 3 | Base A `@6580139` (136). Passe pelo símbolo do checker, índice só do projeto, Language Service único, validação em memória, deslocamento do import e confirmação de que o trecho é exatamente `any`. Interface local estendida tentada nos casts de propriedade não declarada. | 136 / 122 / 122 | 14 no passe | 48 da base A | verde | 678/678 | A 144,6s / passe 37,9s / extend 2,7s / prova 8,2s / suíte 19,4s / 215,1s | 215 + 122×2,5 ≈ 520s | 45 | mantida |
+| 4 | Base E `@f533087` (116) pedida no meio da medição; a corrida foi interrompida quando a base passou a ser o combo D+E (96). Sem número final. | — | — | — | — | — | interrompida | — | — | interrompida |
+| 5 | Medição anterior ao sha publicado: combo montado à mão + passe de tipos + interface estendida. Não é a base `fa9f7fe6`. | 96 / 87 / 85 | 11 | 68 | verde | 678/678 | 249,8s | 462s | 43 | não adotada como base |
 
 Leitura da iteração 1: prova verde em 54s, mas o lote segurou pouco (329→297) e o
 passe de tipos do projeto manteve 0 de 180 candidatos. O índice puxou 5576 nomes
@@ -75,3 +77,17 @@ Plano aplicado daqui em diante:
 - Recontagem eslint JSON: 122 avisos, 122 `any`, 0 innerHTML, 26 arquivos. tsc verde. Suíte 678/678.
 - Tempo determinístico 215,1s. Projeção ≈ 520s ≤ 840s. Abaixo de 136: mantida.
 - Amostra conferida: `(local as any).habits` permanece `habits`; imports novos incluem `Habit`, `Frequency`, `WorkerTaskType`, `Quote`.
+
+## Iteração 4 — detalhe
+
+- Cópia `/tmp/askesis-iter4` iniciada sobre a base E (116). Interrompida quando a coordenação trocou a base para o combo D+E (96). Sem prova final.
+
+## Iteração 5 — detalhe
+
+- Amostra `/tmp/askesis-sample-de`: D 170, D+E 96, passe 9 + extend 2, final 85, tsc verde, sem suíte. Primeira tentativa OOM no lote D; repetida com heap 6 GiB.
+- Cópia nova `/tmp/askesis-iter5`, HEAD `86a34935`, 329 avisos conferidos antes.
+- Base combinada reproduzida: lote D 170, passes E até 96.
+- Passe: 9 mantidos, 5 imports, 37 revertidos, 27,3s. Extend: 2 mantidos (`_loaded` leitura, `__overscroll_attached` leitura), 6,4s.
+- Recontagem eslint JSON: 85 avisos, 82 `any`, 3 innerHTML, 25 arquivos. tsc verde. Suíte 678/678.
+- Tempo determinístico 249,8s. Projeção ≈ 462s ≤ 840s. Abaixo de 96: mantida.
+- Restam escritas `(script as any)._loaded = true`, `(container as any).__overscroll_attached = true` e `(reg as any).sync`.
