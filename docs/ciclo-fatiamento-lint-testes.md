@@ -33,6 +33,7 @@ Cópia isolada, eslint JSON:
 |---|---|---|---|---|---|---|---|---|---|---|
 | 1 | Visão mutável em teste: `(x as any).campo` e `(x as any)[k]` viram `as unknown as { -readonly [K in keyof T]: T[K] }`. Maior perda restante da faixa: `dataMerge.test.ts` monta fixture escrevendo `habits`/`quests` readonly. | 262 / 230 / 230 | 32 | +32 | verde | 678/678 | 31,4s / 2,4s / 6,0s / 16,9s / 73,3s | 763s (230×3s) | 1 | mantida |
 | 2 | Construtor de fixture tipado + queda de `as any` redundante em teste quando o valor já é atribuível ao contexto. Depois da visão mutável, `dataMerge.test.ts` ainda tinha `makeHabit(... ) as any` e `times: […] as any` cujo contexto já aceitava o valor sem o cast. | 262 / 169 / 169 | 61 | +32 | verde | 678/678 | 30,8s / 3,9s / 6,1s / 16,6s / 74,1s | 581s (169×3s) | 2 | mantida |
+| 3 | Vínculo de módulo: `let fn: any` em teste recebe o tipo da atribuição `mod.fn`. Alvo: 10 anotações em `i18n.test.ts`. A faixa contextual já tinha tentado queda global de cast redundante; aqui o ganho da iteração 2 foi só em teste, e esta ideia é outra. | 262 / 168 / 168 | 1 | +32 | verde | 678/678 | 30,9s / 6,3s / 6,0s / 16,6s / 76,9s | 581s (168×3s) | 11 | mantida |
 
 Leitura da iteração 1: o passe de teste baixou 262→230 em 2,4s, typecheck e suíte
 verdes. Testes 208→176. `dataMerge.test.ts` 110→78. A visão mutável não cobre
@@ -58,3 +59,11 @@ que o isolamento reverteu. Projeção 763s cabe em 840s só com robô otimista a
 - Prova final: lint 169/0, tsc verde, suíte 678/678. Testes 176→115. `dataMerge.test.ts` 78→19.
 - Tempo determinístico 74,1s. Estimativa de robô 507s. Projetado 581s ≤ 840s.
 - Restante da faixa: anotações `: any` / `let x: any` (i18n, fakes de SW, pentest), `(window as any)`, `null as any` em fronteira, spies sem `vi.mocked`.
+
+## Iteração 3 — detalhe
+
+- Cópia nova `/tmp/askesis-iter3`, 329 avisos conferidos antes.
+- Passe de teste: 1 vínculo de módulo mantido (`compareStrings`), 11 revertidos; 6,3s.
+- `i18n.test.ts` 10→9. `t` e `format*` imprimem tipo longo ou nome pouco visível; `setLanguage('xx')` não cabe na união `'pt'|'en'|'es'`. Isolamento por statement reverte o grupo da linha.
+- Prova final: lint 168/0, tsc verde, suíte 678/678. Testes 115→114.
+- Tempo determinístico 76,9s. Projetado 581s ≤ 840s. Ganho pequeno, mas queda real com prova verde.
