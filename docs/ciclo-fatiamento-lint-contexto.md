@@ -22,6 +22,8 @@ robô frio em braços anteriores.
 | 2 | Revert da prova por linha, não por arquivo: um `unknown` exportado derrubava o arquivo inteiro e devolvia casts contextuais bons (252→259). Ideia distinta da medição. | 262 / 252 / 255 | 65 | 10 | verde | 678/678 | 33,2s / 37,6s / 13,0s / 17,8s / 115,6s | 116 + 255×2,5 ≈ 753s | 548 | kept |
 | 3 | Rodadas extras do tipo contextual: cada ocorrência tenta o 2º–4º candidato inferido, não só o primeiro. A perda restante era a escada parar no primeiro nome. | 260 / 250 / 253 | 67 | 10 | verde | 678/678 | 36,6s / 39,9s / 13,2s / 17,1s / 120,3s | 120 + 253×2,5 ≈ 753s | — | kept |
 | 4 | Remover `as any` quando o tipo da expressão já é atribuível ao contextual. Sonda: 49/204 casts. Classe nova, não um ajuste da rodada anterior. | 225 / 216 / 219 | 101 | 11 | verde | 678/678 | 36,9s / 37,6s / 13,2s / 17,1s / 118,3s | 118 + 219×2,5 ≈ 666s | — | kept |
+| 5 | Helper local `(x as any).prop` → `(x as T & { prop: unknown })`. Não repetiu a visão mutável da faixa de testes. | 225 / 216 / 219 | 101 | 11 | verde | 678/678 | 37,8s / 34,4s / 13,4s / 17,4s / 117,2s | 117 + 219×2,5 ≈ 665s | — | discarded: final igual a 219, sem ganho; commit revertido |
+| 6 | Cherry-pick do passe de teste vencedor da faixa E (visão mutável + fixture + cast redundante em teste), aplicado depois do checker contextual. Não é ideia nova desta faixa; é baseline melhor já medida em outra linha (169). | 225 / 216 / 159 | 161 | 43 | verde | 678/678 | 37,2s / 35,7s / 13,0s / 16,8s / 120,4s | 120 + 159×2,5 ≈ 518s | — | kept |
 
 Leitura da iteração 2: o final caiu de 259 para 255 com prova verde e tempo
 quase igual (+7s). O checker ainda só segura 10 ocorrências; a maior perda
@@ -58,3 +60,15 @@ pelo robô neste ciclo.
 - Lote 225, checker 216, final 219. Ganho real (253→219), tempo 118,3s.
 - tsc verde, suíte 678/678. `as unknown as T`: 11. Projeção ≈ 666s, dentro de 840s.
 - Melhor configuração até aqui: drop-cast + rodadas contextuais + revert por linha.
+
+## Iteração 5 — detalhe
+
+- Cópia nova `/tmp/askesis-iter5`. Final 219, igual à iteração 4. Descartada e revertida.
+
+## Iteração 6 — detalhe
+
+- Cópia nova `/tmp/askesis-iter6`, 329 avisos conferidos antes.
+- Lote 225, checker 216, passe de teste 156, final 159 após prova.
+- tsc verde, suíte 678/678, 120,4s. `as unknown as T`: 43.
+- Projeção ≈ 518s ≤ 840s com robô a 2,5s/aviso. Ainda restam 158 `any` e 1 innerHTML.
+- Logs lidos antes: faixa testes iter 3 = 168; faixa chamadores iter 2 = 161. Esta combinação ficou abaixo das duas.
