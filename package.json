@@ -60,7 +60,7 @@
     "aegis:bench:holdout": "node benchmarks/discovery/holdout_aegis.mjs",
     "aegis:test:legacy-imports": "node lib/substrates/test/test_legacy_imports.test.mjs",
     "aegis:test:corpus": "node --test benchmarks/corpus/corpus.test.mjs",
-    "test:fast": "node --test --test-concurrency=4 lib/substrates/test/test_unit_fast.test.mjs lib/substrates/test/test_workspace_skeleton.test.mjs lib/substrates/test/test_ts_resolver.test.mjs lib/substrates/test/test_issue_intake.test.mjs lib/lib/ambiguity_hunter.test.mjs lib/lib/detector_preset.test.mjs lib/lib/ast_languages.test.mjs lib/lib/compact_driver.test.mjs lib/lib/restored_draft.test.mjs lib/lib/friccoes_askesis.test.mjs lib/lib/installer_pendencias.test.mjs lib/lib/architecture_detection.test.mjs lib/lib/commit_layers.test.mjs lib/lib/host_capabilities.test.mjs",
+    "test:fast": "node --test --test-concurrency=4 lib/substrates/test/test_unit_fast.test.mjs lib/substrates/test/test_workspace_skeleton.test.mjs lib/substrates/test/test_ts_resolver.test.mjs lib/substrates/test/test_issue_intake.test.mjs lib/lib/ambiguity_hunter.test.mjs lib/lib/detector_preset.test.mjs lib/lib/ast_languages.test.mjs lib/lib/compact_driver.test.mjs lib/lib/restored_draft.test.mjs lib/lib/friccoes_askesis.test.mjs lib/lib/installer_pendencias.test.mjs lib/lib/architecture_detection.test.mjs lib/lib/commit_layers.test.mjs lib/lib/host_capabilities.test.mjs lib/lib/demand_slicing.test.mjs",
     "test:full": "npm run aegis:test",
     "prepublishOnly": "node --test lib/substrates/test/test_unit_fast.test.mjs",
     "pack:local": "node tools/pack-local.mjs"
