@@ -43,6 +43,17 @@ Leitura da iteração 3: o lote 170 já é mais forte que os 224 da E. Com os
 passes de f533087 por cima, o final caiu a 96, abaixo dos 116 da E sozinha,
 com tsc e 678/678 verdes em 222s. O lote ainda não chegou a 127 sozinho.
 
+## BASE COMBINADA
+
+Integração reproduzível neste branch: lote desta faixa + passes de
+`cursor/ciclo-testes` @ `f533087` (checker, prod, teste), citados da origem.
+Pipeline: `node lib/lib/lint_batch.mjs --root <cópia> --combined --suite`.
+
+Medição da base (cópia `/tmp/askesis-lote-base`, 329 avisos conferidos):
+lote 170, checker 154, prod 147, teste 96; tsc verde; 678/678; 230,9s.
+Recontagem eslint JSON: 96 avisos, 93 `any`, 0 erros. Projeção ≈ 473s ≤ 840s.
+O sha desta base é o commit de integração anotado abaixo após o push.
+
 ## Iteração 1 — detalhe
 
 - Cópia: `/tmp/askesis-lote-iter1`, HEAD `86a34935`, 329 avisos conferidos antes.
