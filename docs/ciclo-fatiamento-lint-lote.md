@@ -52,7 +52,8 @@ Pipeline: `node lib/lib/lint_batch.mjs --root <cópia> --combined --suite`.
 Medição da base (cópia `/tmp/askesis-lote-base`, 329 avisos conferidos):
 lote 170, checker 154, prod 147, teste 96; tsc verde; 678/678; 230,9s.
 Recontagem eslint JSON: 96 avisos, 93 `any`, 0 erros. Projeção ≈ 473s ≤ 840s.
-O sha desta base é o commit de integração anotado abaixo após o push.
+**BASE COMBINADA sha: `fa9f7fe656679dc06ad47bbec616c0d8a26351e1`**
+(`fa9f7fe6`). As outras faixas podem partir deste commit.
 
 ## Iteração 1 — detalhe
 
