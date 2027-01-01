@@ -35,6 +35,7 @@ Cópia isolada, eslint JSON:
 | 2 | Construtor de fixture tipado + queda de `as any` redundante em teste quando o valor já é atribuível ao contexto. Depois da visão mutável, `dataMerge.test.ts` ainda tinha `makeHabit(... ) as any` e `times: […] as any` cujo contexto já aceitava o valor sem o cast. | 262 / 169 / 169 | 61 | +32 | verde | 678/678 | 30,8s / 3,9s / 6,1s / 16,6s / 74,1s | 581s (169×3s) | 2 | mantida |
 | 3 | Vínculo de módulo: `let fn: any` em teste recebe o tipo da atribuição `mod.fn`. Alvo: 10 anotações em `i18n.test.ts`. A faixa contextual já tinha tentado queda global de cast redundante; aqui o ganho da iteração 2 foi só em teste, e esta ideia é outra. | 262 / 168 / 168 | 1 | +32 | verde | 678/678 | 30,9s / 6,3s / 6,0s / 16,6s / 76,9s | 581s (168×3s) | 11 | mantida |
 | 4 | Fake Request/Event/objeto de teste: parâmetro ou variável `any` cujos campos são lidos/chamados vira tipo estrutural com `unknown`. Alvo: `postMessage(msg: any)`, `req: any` de IndexedDB falso, handlers de evento. | 262 / 156 / 156 | 12 | +32 | verde | 678/678 | 30,8s / 7,4s / 6,1s / 16,4s / 77,1s | 545s (156×3s) | 17 | mantida |
+| 5 | `vi.mocked(fn)` no lugar de `(fn as any).mock`. Alvo: 3 leituras de `loadState.mock.calls` em teste. O isolamento reverteu as 3: o mock tipado do Vitest não fechou `calls[0][0]` sem outro cast. | 262 / 156 / 156 | 0 | +32 | verde | 678/678 | 31,3s / 8,6s / 6,1s / 16,7s / 78,7s | 547s (156×3s) | 20 | descartada |
 
 Leitura da iteração 1: o passe de teste baixou 262→230 em 2,4s, typecheck e suíte
 verdes. Testes 208→176. `dataMerge.test.ts` 110→78. A visão mutável não cobre
@@ -78,3 +79,9 @@ que o isolamento reverteu. Projeção 763s cabe em 840s só com robô otimista a
 - Prova final: lint 156/0, tsc verde, suíte 678/678. Testes 114→102.
 - Tempo determinístico 77,1s. Projetado 545s ≤ 840s.
 - A faixa contextual cherry-pickou este passe de teste no commit `c169ee39`; não repetir ideias já tentadas lá (queda global de cast, helper de membro).
+
+## Iteração 5 — detalhe
+
+- Cópia nova `/tmp/askesis-iter5`, 329 avisos conferidos antes.
+- `vi.mocked`: 0 mantidos, 3 revertidos. Final continua 156. Sem ganho.
+- Veredito: descartada. Próxima ideia precisa ser outra (Partial de fixture, `Promise<any>`, spies de parâmetro).
