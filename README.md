@@ -6,7 +6,7 @@ Aegis é um harness local para quem programa com IA. Ele fica ao redor do Modelo
 
 Feito para vibe coding solo e para qualquer pessoa que quer garantia sem burocracia pesada.
 
-![Fluxo do Aegis: Demanda, Mapa do Código, Detector de ambiguidades, Selo humano, Modelo de IA, Gate e Registro de evidência](docs/assets/aegis-fluxo.svg)
+![Fluxo do Aegis: Demanda, Mapa do Código, Detector de ambiguidades, Selo humano, Modelo de IA, Gate e Registro de evidência](https://raw.githubusercontent.com/farifran/aegis-kiss/main/docs/assets/aegis-fluxo.svg)
 
 ## O problema
 
@@ -103,9 +103,9 @@ Quem programa com IA e já pagou retrabalho por regra chutada ou código quebrad
 
 ## Documentação
 
-- Contrato de risco alto: [docs/contrato-risco-alto.md](docs/contrato-risco-alto.md)
-- MCP: [docs/mcp.md](docs/mcp.md)
-- Arquitetura deste repo: [ARCHITECTURE.md](ARCHITECTURE.md)
-- English summary: [README.en.md](README.en.md)
+- Contrato de risco alto: [docs/contrato-risco-alto.md](https://github.com/farifran/aegis-kiss/blob/main/docs/contrato-risco-alto.md)
+- MCP: [docs/mcp.md](https://github.com/farifran/aegis-kiss/blob/main/docs/mcp.md)
+- Arquitetura deste repo: [ARCHITECTURE.md](https://github.com/farifran/aegis-kiss/blob/main/ARCHITECTURE.md)
+- English summary: [README.en.md](https://github.com/farifran/aegis-kiss/blob/main/README.en.md)
 
 Licença Apache-2.0.
