@@ -37,6 +37,7 @@ Cópia isolada, eslint JSON:
 | 4 | Fake Request/Event/objeto de teste: parâmetro ou variável `any` cujos campos são lidos/chamados vira tipo estrutural com `unknown`. Alvo: `postMessage(msg: any)`, `req: any` de IndexedDB falso, handlers de evento. | 262 / 156 / 156 | 12 | +32 | verde | 678/678 | 30,8s / 7,4s / 6,1s / 16,4s / 77,1s | 545s (156×3s) | 17 | mantida |
 | 5 | `vi.mocked(fn)` no lugar de `(fn as any).mock`. Alvo: 3 leituras de `loadState.mock.calls` em teste. O isolamento reverteu as 3: o mock tipado do Vitest não fechou `calls[0][0]` sem outro cast. | 262 / 156 / 156 | 0 | +32 | verde | 678/678 | 31,3s / 8,6s / 6,1s / 16,7s / 78,7s | 547s (156×3s) | 20 | descartada |
 | 6 | Fixture `const x: any = { ... }` tipado pelo contexto de uso (Habit/AppState) ou pelo tipo do literal. Habit/AppState muitas vezes não estão importados; o tipo impresso do literal passa de 180 caracteres. | 262 / 156 / 156 | 0 | +32 | verde | 678/678 | 30,2s / 8,0s / 6,1s / 16,9s / 77,5s | 546s (156×3s) | 19 | descartada |
+| 7 | `any` aninhado em teste (`Promise<any>`, `Map<string, any>`, parâmetro restante) vira `unknown`, com isolamento. Distinto de vi.mocked e da fixture da iteração 6. | 262 / 150 / 150 | 6 | +32 | verde | 678/678 | 32,6s / 18,9s / 6,2s / 16,8s / 91,2s | 541s (150×3s) | 63 | mantida |
 
 Leitura da iteração 1: o passe de teste baixou 262→230 em 2,4s, typecheck e suíte
 verdes. Testes 208→176. `dataMerge.test.ts` 110→78. A visão mutável não cobre
@@ -92,3 +93,11 @@ que o isolamento reverteu. Projeção 763s cabe em 840s só com robô otimista a
 - Cópia nova `/tmp/askesis-iter6`, 329 avisos conferidos antes.
 - Partial/contexto de fixture: 0 mantidos. Final continua 156.
 - Duas iterações seguidas sem ganho (5 e 6). Código da 6 revertido.
+
+## Iteração 7 — detalhe
+
+- Cópia nova `/tmp/askesis-iter7`, 329 avisos conferidos antes.
+- Nested unknown: 6 mantidos, 63 revertidos no passe; 18,9s.
+- Prova final: lint 150/0, tsc verde, suíte 678/678. Testes 102→96.
+- Tempo determinístico 91,2s. Projetado 541s ≤ 840s.
+- Coordenação seguinte: adotar a combinação da faixa A (checker + este passe) como base, porque A mediu 146.
