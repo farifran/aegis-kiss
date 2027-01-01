@@ -3,7 +3,9 @@
 # =========================================================
 
 .harness/runtime/
+.harness/local.json
 .harness/local.env
+.harness/config/local.json
 .harness/config/*
 !.harness/config/project.json
 
