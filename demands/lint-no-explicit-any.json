@@ -10,7 +10,7 @@
   },
   "deterministicPass": {
     "kind": "lint-no-explicit-any",
-    "origin": "cursor/ciclo-tipos-projeto@ea831c2f (PR #398) sobre a BASE COMBINADA fa9f7fe6"
+    "origin": "cursor/ciclo-tipos-projeto@ea831c2f (PR #398) + cursor/ciclo-testes@5b9e7a56 (PR #395) sobre a BASE COMBINADA fa9f7fe6"
   },
   "proof": {
     "cheap": { "detector": true, "tsc": true },

@@ -18,18 +18,30 @@ Selo humano não forjado. Robô real não rodou neste ciclo (sem chave).
    `cursor/ciclo-tipos-projeto@ea831c2f`, PR #398): BASE COMBINADA
    `fa9f7fe6` (lote + checker + produção + teste) e, em seguida, o
    passe de tipos do projeto (símbolo do checker, import, posição
-   segura). Outros detectores podem não ter passe.
+   segura) e a reescrita contextual de teste
+   (`cursor/ciclo-testes@5b9e7a56`, PR #395). Outros detectores
+   podem não ter passe.
 3. **Unidades** (`engine.mjs`): pontos agrupados por arquivo;
    `planSlices` de `demand_slicing.mjs` mantém dependentes juntos;
-   ordenação pelos arquivos com mais pontos; N em paralelo (padrão 5).
+   arquivo com mais de 8 pontos vira subunidades por faixa de linhas;
+   pedidos em paralelo; aplicação e prova de cada subunidade em
+   separado. Ordenação pelos arquivos com mais pontos; N em paralelo
+   (padrão 5).
 4. **Robô** (`robot.mjs`): cliente OpenAI-compatível. Padrão OpenCode
    Go `glm-5.3`, `reasoning_effort: low`, `json_object`,
    `max_tokens: 16384`. Base URL, modelo e **nome** da env da chave
    são configuráveis. A chave nunca é logada.
 5. **Prova**: barata por unidade (detector da unidade + tsc do
-   programa reutilizado, erros atribuídos aos arquivos da unidade);
-   completa uma vez no fim (comandos da demanda). Unidade que quebra
-   é revertida e pode tentar de novo uma vez com o erro como contexto.
+   programa reutilizado). Erro em arquivo dependente é atribuído ao
+   arquivo editado que o causou. Se a prova da leva falha entre
+   arquivos, a leva não é desfeita inteira: as respostas já recebidas
+   voltam arquivo por arquivo, sem nova chamada, e ficam os que
+   passam sozinhos. A `budgetGuard` só conta "sem progresso" depois
+   dessa isolação. Completa uma vez no fim. Unidade que quebra pode
+   tentar de novo uma vez com o erro exato, inclusive de dependentes.
+   Troca de mecanismo de sanitização (`innerHTML` → `DOMParser`) ou
+   edição de código de segurança é rejeitada e marcada em
+   `robot.humanReview`.
 6. **Orçamento**: `budgetGuard` existente; parada por falta de
    progresso, teto de allowance ou tempo de parede. Relatório JSON
    com pontos antes/depois por etapa, chamadas, tokens, custo e tempo.
@@ -110,15 +122,16 @@ Cópias isoladas de Askesis `86a34935`. Sem robô, sem chave.
 |---|---|---|
 | Detector antes | 327 (filtro das regras da demanda; o pipeline interno viu 329 avisos / 0 erros / 43 arquivos) | 2,4s |
 | Base combinada `fa9f7fe6` | 96 | 193,3s |
-| Passe tipos do projeto (faixa C) | 87 (9 mantidos, 5 imports, 36 revertidos, 25,6s) | 25,6s |
-| Determinístico total (filho 6 GiB) | 87 | 228,6s |
-| Detector depois | 87 (84 `any` + 3 innerHTML, 25 arquivos) | 2,0s |
-| Prova completa | eslint 87/0, tsc app+test verde, suíte 678/678 | 24,8s |
-| Ponta a ponta `--no-robot` | 87 | 259,9s |
+| Passe tipos do projeto (faixa C) | 87 (9 mantidos, 5 imports, 36 revertidos) | 25,4s |
+| Reescrita contextual de teste (PR #395) | 82 (5 mantidos, 17 revertidos) | 6,4s |
+| Determinístico total (filho 6 GiB) | 82 | 238,1s |
+| Detector depois | 82 (79 `any` + 3 innerHTML, 25 arquivos) | 2,1s |
+| Prova completa | eslint 82/0, tsc app+test verde, suíte 678/678 | 24,9s |
+| Ponta a ponta `--no-robot` | 82 | 269,8s |
 
-A faixa C mediu 261,5s com suíte no pipeline; aqui a suíte ficou só
-na prova completa da varredura. Reuso da sessão do checker na base
-combinada: 193s contra 203,5s da medição publicada da faixa C.
+A faixa C sozinha tinha fechado 87 em 259,9s ponta a ponta. O passe
+de teste baixou para 82 com tsc e 678/678 verdes; o tempo subiu
+cerca de 10s, o próprio passe levou 6,4s. Mantido.
 
 ### tsc `noUncheckedIndexedAccess`
 
@@ -132,6 +145,22 @@ combinada: 193s contra 203,5s da medição publicada da faixa C.
 
 Sem robô os 428 erros do detector estrito permanecem: o tsc do
 projeto continua verde porque o flag extra não entra no tsconfig.
+
+## Lições do robô real (base 87)
+
+Medição do coordenador sobre Askesis `86a34935` + `ea831c2f`:
+87 → 37 → 15 avisos, 571s ponta a ponta, 50 chamadas, 382 mil
+tokens, US$0,18, tsc verde, 678/678. O runner local precisou de
+intervenção manual. O motor agora faz sozinho:
+
+1. Leva com erro entre arquivos: reaplica respostas arquivo a
+   arquivo e mantém os que passam sozinhos, sem nova chamada.
+2. `budgetGuard` não declara "sem progresso" antes dessa isolação.
+3. Arquivo grande: subunidades de até 8 pontos por faixa de linhas.
+4. Nova tentativa: erro exato da prova, inclusive de dependentes.
+5. Sanitização/`render/dom.ts`: rejeita e marca revisão humana.
+
+Os testes dessas regras usam robô falso, sem rede.
 
 ## Comando para o coordenador (robô real)
 
@@ -150,7 +179,10 @@ env `OPENCODE_API_KEY`. Para outro provedor, edite `robot.baseUrl`,
 ## O que não foi verificado
 
 - Robô real (sem chave neste ambiente).
-- `npm test` completo do Aegis; `test:fast` 92/92 verde, incluindo
+- `npm test` completo do Aegis; `test:fast` 98/98 verde, incluindo
   `sweep.test.mjs`.
+- Robô real depois destas regras automáticas: a medição 87 → 15
+  foi do coordenador, com intervenção manual; este ambiente não
+  repetiu o robô.
 - Selo humano do contrato Aegis: o protocolo pediu TTY e não foi
   forjado.
