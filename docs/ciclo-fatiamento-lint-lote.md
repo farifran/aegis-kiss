@@ -22,6 +22,7 @@ Prioridade desta faixa (coordenação): chegar a ≤127 avisos só com o lote, t
 |---|---|---|---|---|---|---|---|---|---|---|
 | 1 | Reconstrução incompleta do lote: mecânico, queda de cast, inferência contextual, Record→unknown, unknown. Isolamento por statement com fallback binário. Publicada cedo para as outras faixas verem o ponto de partida. Ainda longe de 127: unknown não segurou nada e o isolamento devolveu 474 tentativas. | 260 / — / 260 | 62 | 0 | verde | não rodada | 116,2s / 7,9s / — / 126,2s (sem suíte) | 126 + 260×2,52 ≈ 781s | 474 | incompleta |
 | 2 | Por que unknown segurou 0 e o isolamento devolveu 474: aplicar unknown em lote quebra tipo; o fallback revertia o arquivo e depois o lote inteiro. Sonda: unknown ocorrência a ocorrência segura 116/319. Isolamento sequencial do fim para o começo, mais reparo tsc revertendo o arquivo do erro e os importados sujos (`payload: any`→`unknown` em `cloud.ts` quebrava o teste). Lote 170 < 225 da faixa A. Combo único com passes da A: 141. | 170 / 154+teste 141 / 170 | 152 | 19 (=pré) | verde | 678/678 | 107,9s / 8,0s / 19,5s / 140,2s | 140 + 170×2,52 ≈ 569s | 522 | mantida |
+| 3 | Em andamento: medir uma vez o lote atual (170, já abaixo dos 224 da faixa E) com os passes de `f533087` por cima (checker + prod + teste). Sem reimplementar a faixa E. | — | — | — | — | — | — | — | — | em andamento |
 
 Leitura da iteração 1: o lote reconstruído baixou 329→260, tsc verde, mas
 ficou no mesmo patamar das reconstruções fracas das outras faixas (~262), não
