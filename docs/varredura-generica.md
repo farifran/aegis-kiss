@@ -23,10 +23,11 @@ Selo humano não forjado. Robô real não rodou neste ciclo (sem chave).
    podem não ter passe.
 3. **Unidades** (`engine.mjs`): pontos agrupados por arquivo;
    `planSlices` de `demand_slicing.mjs` mantém dependentes juntos;
-   arquivo com mais de 8 pontos vira subunidades por faixa de linhas;
-   pedidos em paralelo; aplicação e prova de cada subunidade em
-   separado. Ordenação pelos arquivos com mais pontos; N em paralelo
-   (padrão 5).
+   arquivo com mais de 8 pontos vira subunidades por faixa de linhas,
+   mesmo quando `planSlices` o agrupou com dependentes. Uma leva não
+   mistura duas subunidades do mesmo arquivo. Pedidos em paralelo;
+   aplicação e prova de cada subunidade em separado. Ordenação pelos
+   arquivos com mais pontos; N em paralelo (padrão 5).
 4. **Robô** (`robot.mjs`): cliente OpenAI-compatível. Padrão OpenCode
    Go `glm-5.3`, `reasoning_effort: low`, `json_object`,
    `max_tokens: 16384`. Base URL, modelo e **nome** da env da chave
@@ -41,7 +42,12 @@ Selo humano não forjado. Robô real não rodou neste ciclo (sem chave).
    tentar de novo uma vez com o erro exato, inclusive de dependentes.
    Troca de mecanismo de sanitização (`innerHTML` → `DOMParser`) ou
    edição de código de segurança é rejeitada e marcada em
-   `robot.humanReview`.
+   `robot.humanReview`. Na demanda tsc, asserção non-null `!` nova é
+   rejeitada: o ponto continua aberto. Prefira guarda, valor padrão
+   ou estreitamento. JSON vazio ou truncado do robô, do detector ou
+   do filho com heap maior não derruba a varredura; `--out` grava o
+   relatório parcial mesmo em falha. O stdout do filho é lido de
+   arquivo, não de pipe.
 6. **Orçamento**: `budgetGuard` existente; parada por falta de
    progresso, teto de allowance ou tempo de parede. Relatório JSON
    com pontos antes/depois por etapa, chamadas, tokens, custo e tempo.
@@ -162,6 +168,30 @@ intervenção manual. O motor agora faz sozinho:
 
 Os testes dessas regras usam robô falso, sem rede.
 
+## Medição real do coordenador em `733bf478`
+
+Cópias limpas do Askesis `86a34935`, robô real, chave só na máquina
+do coordenador.
+
+- Demanda tsc: saiu com código 1 depois de 547s,
+  `[AEGIS][ERROR] Unexpected end of JSON input`, e não gravou
+  `--out`. O disco ficou em 150 de 428 pontos, tsc e suíte 678/678
+  verdes. Causa: `JSON.parse` de stdout vazio ou truncado (resposta
+  do robô na nova tentativa, que não estava no `try` da leva). O
+  relatório parcial agora é sempre gravado.
+- Demanda lint: 46 pontos, robô em 512s (a medição manual tinha
+  chegado a 15 em 312s). `services/cloud.ts` entrou num grupo de
+  dependentes e não foi dividido; sobraram 22 avisos nele. 39
+  chamadas, 184 mil tokens de prompt (~4,7 mil por chamada). A
+  lentidão veio do paralelismo efetivo: o grupo grande era uma
+  unidade só, com arquivos pedidos em sequência, e cada chamada
+  levava o arquivo inteiro. A divisão por arquivo e por pontos
+  devolve essas subunidades à leva paralela.
+- A demanda tsc adicionou 62 asserções `!`, a maioria em testes.
+  Isso agora é rejeitado.
+
+## Comando para o coordenador (robô real)
+
 ## Comando para o coordenador (robô real)
 
 A chave só por env var. Não passe a chave na linha de comando.
@@ -178,11 +208,11 @@ env `OPENCODE_API_KEY`. Para outro provedor, edite `robot.baseUrl`,
 
 ## O que não foi verificado
 
-- Robô real (sem chave neste ambiente).
-- `npm test` completo do Aegis; `test:fast` 98/98 verde, incluindo
-  `sweep.test.mjs`.
-- Robô real depois destas regras automáticas: a medição 87 → 15
-  foi do coordenador, com intervenção manual; este ambiente não
-  repetiu o robô.
+- Robô real depois destas correções: este ambiente não tem a chave.
+  O coordenador precisa repetir as duas demandas.
+- `test:fast` 101/101 verde.
+- `npm test` local: 385/400. As 15 falhas já existiam em `733bf478`
+  (limites de linha, checkJs do `lib/` inteiro, holdout, selo).
+  Esta correção não acrescentou falha nova.
 - Selo humano do contrato Aegis: o protocolo pediu TTY e não foi
   forjado.

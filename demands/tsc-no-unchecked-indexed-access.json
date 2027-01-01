@@ -1,6 +1,6 @@
 {
   "id": "tsc-no-unchecked-indexed-access",
-  "instruction": "Fix every TypeScript error produced by the detector flag --noUncheckedIndexedAccess. Narrow indexed access (array[i], record[key]) with a local constant, optional chaining, or an explicit undefined check. Do not edit tsconfig or eslint config. Do not add @ts-ignore, @ts-expect-error, @ts-nocheck or eslint-disable. Do not skip or delete tests. Keep tsconfig.app.json and tsconfig.test.json green under the project's current compiler options, and keep the vitest suite passing.",
+  "instruction": "Fix every TypeScript error produced by the detector flag --noUncheckedIndexedAccess. Narrow indexed access (array[i], record[key]) with a local constant, optional chaining, a default value, or an explicit undefined check. NEVER add a non-null assertion (`!`); that hides the error and leaves the point unresolved. Do not edit tsconfig or eslint config. Do not add @ts-ignore, @ts-expect-error, @ts-nocheck or eslint-disable. Do not skip or delete tests. Keep tsconfig.app.json and tsconfig.test.json green under the project's current compiler options, and keep the vitest suite passing.",
   "detector": {
     "kind": "tsc",
     "options": {
@@ -22,6 +22,8 @@
     "wallMs": 840000,
     "noProgressWaves": 2
   },
+  "forbidNonNullAssertion": true,
+  "nonNullAssertionReviewThreshold": 0,
   "concurrency": 5,
   "robot": {
     "baseUrl": "https://opencode.ai/zen/go/v1",
