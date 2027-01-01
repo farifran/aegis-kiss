@@ -96,7 +96,7 @@ digest for both S4.1 (`record-review PASS`) and post-check S4.2 (`record-review 
 outside the core) queries any OpenAI-compatible endpoint, including local
 Ollama, and prints only `{reviewerId, verdict, reviewDigest}`.
 Trust surfaces distinguish mechanical proofs (`VERIFIED`) from human/review attestations (`ATTESTED`) under Option A (`LOCAL_NON_DRIFT`), leaving adversarial enforcement to CI + PR review.
-See [docs/contrato-risco-alto.md](docs/contrato-risco-alto.md) for adversarial
+See [docs/contrato-risco-alto.md](https://github.com/farifran/aegis-kiss/blob/main/docs/contrato-risco-alto.md) for adversarial
 and mutation-style guidance when writing high-risk scenarios.
 
 Full documentation (Portuguese): [README.md](README.md). License: Apache-2.0.

@@ -6,7 +6,7 @@ Aegis é um harness local para quem programa com IA. Ele fica ao redor do Modelo
 
 Feito para vibe coding solo e para qualquer pessoa que quer garantia sem burocracia pesada.
 
-![Fluxo do Aegis: Demanda, Mapa do Código, Detector de ambiguidades, Selo humano, Modelo de IA, Gate e Registro de evidência](docs/assets/aegis-fluxo.svg)
+![Fluxo do Aegis: Demanda, Mapa do Código, Detector de ambiguidades, Selo humano, Modelo de IA, Gate e Registro de evidência](https://raw.githubusercontent.com/farifran/aegis-kiss/main/docs/assets/aegis-fluxo.svg)
 
 ## O problema
 
@@ -67,7 +67,7 @@ npx aegis verify-contract                           # seu selo, no terminal
 npx aegis close                                     # implementou? gate completo e fechamento
 ```
 
-Tarefa trivial e bem especificada não precisa do fluxo inteiro: `npx aegis check --allow <arquivos>` roda só o gate. `npx aegis help` lista todos os comandos.
+Tarefa trivial e bem especificada não precisa do fluxo inteiro: `npx aegis check --allow <arquivos>` roda só o gate. `npx aegis help` lista todos os comandos. O holdout de discovery do próprio repo roda com `npm run aegis:bench:holdout`.
 
 O rascunho preenchido e o gate sintaxe/probe já vêm ligados: o template do contrato nasce da demanda e o `close` barra arquivo JS quebrado/truncado antes do stage. O Detector de ambiguidades é opt-in — sem config ele nunca roda, e o `doctor` avisa. O jeito curto é o preset no init (acima): adaptador OpenAI-compatível embutido, modelo do Detector sempre diferente do Modelo de IA que implementa, e a chave lida só pelo **nome** da variável de ambiente (`--detector-api-key-env`, padrão `OPENAI_API_KEY`; base com `--detector-base-url`) — o valor nunca é gravado. Na instalação, o CLI (preview e sucesso do `init`, e o `doctor`) mostra se essa env já está definida; se faltar, ele imprime o próximo passo exato no terminal onde o Aegis roda (ex.: `export OPENAI_API_KEY="<sua chave>"` no macOS/Linux, `$env:OPENAI_API_KEY="<sua chave>"` no PowerShell, depois `npx aegis doctor`). Nunca cole a chave no chat do modelo nem grave o valor em config/repo; para persistir, configure a env nas variáveis/segredos da IDE ou do sistema. Se o modelo treina com requisições, declare `--detector-trains` e o aviso fica explícito: só demanda sintética/não sensível. O preset chama a base direto (sem proxy); atrás de proxy corporativo, use o host próprio abaixo. Quem preferir host próprio continua podendo declarar o comando em `.harness/config/project.json` (recebe JSON `{model, robotModel, maxTokens, messages}` no stdin, responde o texto do modelo ou `{"content": "..."}`):
 
@@ -103,9 +103,9 @@ Quem programa com IA e já pagou retrabalho por regra chutada ou código quebrad
 
 ## Documentação
 
-- Contrato de risco alto: [docs/contrato-risco-alto.md](docs/contrato-risco-alto.md)
-- MCP: [docs/mcp.md](docs/mcp.md)
-- Arquitetura deste repo: [ARCHITECTURE.md](ARCHITECTURE.md)
-- English summary: [README.en.md](README.en.md)
+- Contrato de risco alto: [docs/contrato-risco-alto.md](https://github.com/farifran/aegis-kiss/blob/main/docs/contrato-risco-alto.md)
+- MCP: [docs/mcp.md](https://github.com/farifran/aegis-kiss/blob/main/docs/mcp.md)
+- Arquitetura deste repo: [ARCHITECTURE.md](https://github.com/farifran/aegis-kiss/blob/main/ARCHITECTURE.md)
+- English summary: [README.en.md](https://github.com/farifran/aegis-kiss/blob/main/README.en.md)
 
 Licença Apache-2.0.
